@@ -320,64 +320,125 @@ test('cloud backup reports a failure to read the saved browser data', async ({ p
   await expect(page.getByRole('status')).toHaveText('Your saved bookmarks and preferences could not be read.')
 })
 
-test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => {
-  await page.goto('/setting')
-  const origin = new URL(page.url()).origin
+const webDavTest = test.extend({
+  dav: async ({ page }, use) => {
+    await page.goto('/setting')
+    const origin = new URL(page.url()).origin
+    const resource = { file: undefined, etag: undefined, writes: [] }
+    const server = createServer(async (req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match, If-Match')
+      res.setHeader('Access-Control-Expose-Headers', 'ETag')
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204).end()
+      }
+      else if (req.method === 'PUT') {
+        const chunks = []
+        for await (const chunk of req)
+          chunks.push(chunk)
+        const match = req.headers['if-match']
+        const noneMatch = req.headers['if-none-match']
+        resource.writes.push({ match, noneMatch })
+        const exists = resource.file !== undefined
+        if ((noneMatch === '*' && exists) || (match !== undefined && (!exists || (match !== '*' && match !== resource.etag)))) {
+          res.writeHead(412).end()
+          return
+        }
+        resource.file = Buffer.concat(chunks)
+        res.writeHead(201).end()
+      }
+      else {
+        if (resource.etag !== undefined)
+          res.setHeader('ETag', resource.etag)
+        res.writeHead(resource.file ? 200 : 404).end(resource.file)
+      }
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+      await page.getByLabel('WebDAV file URL').fill(`http://127.0.0.1:${server.address().port}/backup.bin`)
+      await page.getByLabel('Encryption passphrase').fill('test passphrase')
+      await use(resource)
+    }
+    finally {
+      await new Promise(resolve => server.close(resolve))
+    }
+  },
+})
+
+webDavTest('WebDAV saves and restores an encrypted C2Tab backup', async ({ page, dav }) => {
   const original = await exportBackup(page)
-  let file
-  const dav = createServer(async (req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match')
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204).end()
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
+  const prefix = Buffer.from('C2Tab-v1\n')
+  expect(dav.file.subarray(0, prefix.length)).toEqual(prefix)
+  expect(dav.file.includes('"settings"')).toBe(false)
+
+  const newState = { ...original, data: [{ id: 1, name: 'Local edits', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, newState)
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  await failNextStorageWrite(page, 'settings')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+  expect(await exportBackup(page)).toEqual(newState)
+
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+  expect(await exportBackup(page)).toEqual(original)
+
+  dav.file[0] = 0
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
+})
+
+webDavTest('WebDAV requires one strong revision tag before confirming a replacement', async ({ page, dav }) => {
+  const save = page.getByRole('button', { name: 'Save to cloud' })
+  const status = page.getByRole('status')
+  await save.click()
+  await expect(status).toHaveText('Encrypted backup saved.')
+  expect(dav.writes).toEqual([{ noneMatch: '*', match: undefined }])
+  const initial = dav.file
+
+  const confirmations = []
+  let changeDuringConfirmation = false
+  page.on('dialog', async (dialog) => {
+    confirmations.push(dialog.message())
+    if (changeDuringConfirmation) {
+      dav.etag = '"other-device"'
+      dav.file = initial
     }
-    else if (req.method === 'PUT') {
-      const chunks = []
-      for await (const chunk of req)
-        chunks.push(chunk)
-      file = Buffer.concat(chunks)
-      res.writeHead(201).end()
-    }
-    else {
-      res.writeHead(file ? 200 : 404).end(file)
-    }
+    await dialog.accept()
   })
-  await new Promise(resolve => dav.listen(0, '127.0.0.1', resolve))
-  try {
-    const fileUrl = `http://127.0.0.1:${dav.address().port}/backup.bin`
-    await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
-    await page.getByLabel('WebDAV file URL').fill(fileUrl)
-    await page.getByLabel('Encryption passphrase').fill('test passphrase')
-    await page.getByRole('button', { name: 'Save to cloud' }).click()
-    await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
-    const prefix = Buffer.from('C2Tab-v1\n')
-    expect(file.subarray(0, prefix.length)).toEqual(prefix)
-    expect(file.includes('"settings"')).toBe(false)
-
-    const newState = { ...original, data: [{ id: 1, name: 'Local edits', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
-    page.once('dialog', dialog => dialog.accept())
-    await importBackup(page, newState)
-    await expect(page.getByRole('status')).toHaveText('Backup restored.')
-
-    await failNextStorageWrite(page, 'settings')
-    page.once('dialog', dialog => dialog.accept())
-    await page.getByRole('button', { name: 'Load from cloud' }).click()
-    await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
-    expect(await exportBackup(page)).toEqual(newState)
-
-    page.once('dialog', dialog => dialog.accept())
-    await page.getByRole('button', { name: 'Load from cloud' }).click()
-    await expect(page.getByRole('status')).toHaveText('Backup restored.')
-    expect(await exportBackup(page)).toEqual(original)
-
-    file[0] = 0
-    await page.getByRole('button', { name: 'Load from cloud' }).click()
-    await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
+  for (const tag of ['*', undefined, 'W/"rev"', 'rev', '"a", "b"', '"a b"']) {
+    dav.etag = tag
+    await save.click()
+    await expect(save).toBeEnabled()
+    await expect(status).toHaveText('The WebDAV service must expose a strong ETag to replace an existing backup.')
+    expect(confirmations).toEqual([])
+    expect(dav.writes).toHaveLength(1)
+    expect(dav.file).toEqual(initial)
   }
-  finally {
-    await new Promise(resolve => dav.close(resolve))
+
+  for (const tag of ['""', '"*"', '"a,b\\c"', '"\xE9"']) {
+    dav.etag = tag
+    await save.click()
+    await expect(save).toBeEnabled()
+    await expect(status).toHaveText('Encrypted backup saved.')
+    expect(confirmations.splice(0)).toEqual(['Replace the backup at this address?'])
+    expect(dav.writes.at(-1)).toEqual({ match: tag, noneMatch: undefined })
   }
+
+  dav.etag = '"before-confirmation"'
+  changeDuringConfirmation = true
+  await save.click()
+  await expect(status).toHaveText('The remote file changed. Load it before saving again.')
+  expect(dav.writes.at(-1)).toEqual({ match: '"before-confirmation"', noneMatch: undefined })
+  expect(dav.file).toEqual(initial)
 })
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {

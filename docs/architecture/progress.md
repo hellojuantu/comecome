@@ -184,3 +184,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## MCP tool registry
 
 - Put each tool's public schema and read or write handler in one registry. Listing tools and dispatching calls use the same permissions per session. The SQLite test checks both tool lists, rejects otherwise valid writes from a read-only session, and verifies that its catalog and revision stay intact.
+
+## WebDAV revision validation
+
+- Validate the server's ETag before asking to replace a backup. A single quoted strong tag is sent unchanged in `If-Match`. The browser test checks rejected headers and simulates a second device saving during confirmation so the outdated write receives HTTP 412 and preserves the newer file.
