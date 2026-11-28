@@ -27,6 +27,8 @@
 - Added regression checks for page width and favicon sources.
 - Switched the bookmark editor dialog to `rem` spacing and left the root font size to the browser.
 - Added browser checks to CI for six bookmark columns on desktop, three on mobile, bookmark contents and order after switching back to the custom catalog, and X as the first bookmark in the global Social group.
+- Removed the extra Vue macro plugin and updated Vue. The build and production dependency audit passed.
+- Replaced string inspection for imports and dropdowns with compiler parsing. The dependency check reads explicit first-party imports and rejects browser dependencies outside `src`.
 
 ## Reviewed and closed
 
@@ -46,4 +48,4 @@
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify a host that supports the documented MCP protocol before promoting local connections from beta.
-- Test Vue and the macro plugin together before changing the locked Vue version. A lock refresh that selected the patched server renderer stopped the production build in `unplugin-vue-setup-component-pre` while redefining a source offset.
+- Verify updates to development tooling separately from the shipped app. The production dependency audit passed after the Vue update. A full audit still reports entries in development packages.

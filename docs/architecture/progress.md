@@ -80,3 +80,13 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes. Both backup formats read the latest saved state.
 - Verified the production build in Chromium and WebKit at desktop and handset widths. Chromium covers the touch drag fixture. A separate WebKit run used a real HTTP WebDAV endpoint to check encrypted upload, restore, and rejection of corrupted data.
 - Refreshed PostCSS and its supporting dependencies in the npm lockfile. The production dependency audit reported two remaining Vue-related entries. The task list records the build failure from updating Vue in isolation.
+
+## Compiler and editor boundaries
+
+- Removed the extra Vue macro plugin and updated Vue. A clean npm install and production build passed. The production dependency audit reported no remaining entries.
+- Made imports of app components, stores, and composables explicit. The dependency check now reads TypeScript imports and Vue blocks. Its tests cover out-of-tree imports, cycles, preset ownership, and dropdown ownership.
+- Made the browser preview and the companion use the same model-input redaction rule. Verified the request body with an in-memory model transport.
+- Bound the bookmark editor's draft and save to the same opened session. Browser checks cover saves waiting for a lock, the browser history, and Quick saves arriving in the same tab.
+- Added a return link from Local connections to About using the same layout as bookmark import.
+- Moved Restore defaults to the left of the preferences action bar. The WebDAV form uses a compact width and the same neutral control colors as the bookmark editor. Browser tests cover compact layouts, palette changes, and reset confirmation.
+- Added npm and arXiv shortcuts to the home input. Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.

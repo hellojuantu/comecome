@@ -15,7 +15,9 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
 | `/setting/connections` | Optional desktop catalog sharing |
 
-Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft.
+Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. On Preferences, **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
+
+Bookmark import and Local connections use the same layout for their return links. Local connections returns to About even when opened directly.
 
 ```mermaid
 flowchart TD
@@ -48,14 +50,14 @@ flowchart TD
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
 
-`scripts/check-imports.mjs` checks dependency direction and detects cycles. Domain modules take data as input and have no dependency on the browser, pages, or Pinia. Adapters handle third-party services. Add behavior to the module that already owns it, and check that ownership before importing across layers.
+Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries, detect cycles, and reserve the preset and native dropdowns for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
 
 ## State ownership and data contracts
 
 | State | Owner | Behavior and compatibility |
 | --- | --- | --- |
 | Built-in bookmarks and preferences | `src/preset.json` and `domain/preset.ts` | Callers receive fresh copies of the defaults. |
-| Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. Saving bookmark edits updates the custom catalog and selects it. `/add` appends to Quick saves. Edits compare their original snapshot inside the catalog lock. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
+| Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. An editor session records the original tree and revision when it opens. Saving locks its controls and compares that revision inside the catalog lock. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
 | Saved preferences | Settings store and the `settings` key in `localStorage` | Saving a preference draft merges its changed fields into the latest stored settings under an exclusive lock. The site store takes the catalog lock before sharing a write with settings. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
@@ -67,11 +69,12 @@ flowchart TD
 - The launcher ranks tools and bookmark matches while you type. Enter opens the selected service, a command, or the highlighted result. ChatGPT is the default service. The destination receives the query when you submit it. Daily bookmarks rotate at local midnight.
 - Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. If all sources fail, the bookmark shows an initial and the link still works.
 - WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and asks for confirmation. A strong ETag prevents a write if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
-- The hosted app does not store API keys. For optional model actions, the local companion reads credentials from its process environment and checks the selected provider before it sends the request.
+- Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
 
 ## Build and automated checks
 
-- `npm ci` installs dependencies from the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. Vite plugins generate type declarations for Vue components and automatic imports.
+- `npm ci` installs dependencies from the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. The Vue compiler handles the standard single-file component macros. Vite plugins generate type declarations for third-party components and automatic imports.
+- Squash each pull request into `main`. Keep the independent commits on the work branch during review.
 - The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also builds the site and runs Playwright against the production build in Chromium. Coverage includes six bookmark columns on desktop, three on mobile, shared save controls, and custom bookmark content and order after switching catalogs.
 - The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
 

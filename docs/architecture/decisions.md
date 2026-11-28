@@ -20,7 +20,7 @@ Group headings appear as plain text on the homepage. A gray or theme-colored bac
 
 ## Search launcher
 
-The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Gemini, Perplexity, and Google. Enter opens the selected destination or the highlighted suggestion. `@bookmarks` searches personal bookmarks in the browser. `@github` searches GitHub repositories. The launcher builds destination URLs at submission.
+The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Gemini, Perplexity, and Google. Enter opens the selected destination or the highlighted suggestion. `@bookmarks` searches personal bookmarks in the browser. `@github`, `@npm`, and `@arxiv` search repositories, packages, and papers. The launcher builds destination URLs at submission.
 
 The slash menu uses the same input and suggestions list. `/add` opens the same bookmark form used in the editor and saves to Quick saves after confirmation. `/settings` opens Preferences. Neither action sends text to a provider.
 
@@ -89,6 +89,10 @@ The UnoCSS configuration keeps the two shortcuts used by the pages, `flex-center
 ## Build tools
 
 Pages use Vue single-file components and SCSS. With no JSX, TSX, or Less files, the project removed the corresponding plugins and the `less` dependency.
+
+The app uses the standard Vue single-file component macros. Removing the extra macro plugin let the current Vue renderer build with the existing Vite configuration. App code imports its own components, stores, and composables directly, so the dependency check can read the import statements that the build uses.
+
+The palette colors interactive accents on the home page. Bookmark editing and backup controls use neutral borders, surfaces, and focus indicators that follow light or dark appearance. Error and deletion states use their own colors.
 
 ## Homepage clock
 
