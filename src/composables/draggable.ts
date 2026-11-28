@@ -1,4 +1,4 @@
-import { isSmScreen } from "./app"
+const isSmScreen = useMediaQuery('(min-width: 640px)')
 
 export function useDrag() {
   const settingStore = useSettingStore()

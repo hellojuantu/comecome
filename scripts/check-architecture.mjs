@@ -79,6 +79,9 @@ if (existsSync(join(src, 'pages/setting')))
 if (existsSync(join(src, 'components/TheDoc.vue')))
   failures.push('TheDoc only wrapped the home page')
 
+if (existsSync(join(src, 'composables/app.ts')))
+  failures.push('the 640px query belongs with drag')
+
 const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'utf8')
 if (!provider.includes('useMessage'))
   failures.push('toast messages must stay on the message provider')
@@ -88,6 +91,10 @@ if (!home.includes('"name": "setting"'))
   failures.push('the home page must keep the setting child route')
 if (!home.includes('mobile-doc'))
   failures.push('the home page must keep the mobile-doc shell')
+
+const drag = readFileSync(join(src, 'composables/draggable.ts'), 'utf8')
+if (!drag.includes('(min-width: 640px)'))
+  failures.push('drag must keep the 640px delay breakpoint')
 
 if (failures.length) {
   for (const line of failures)

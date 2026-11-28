@@ -30,6 +30,10 @@
 
 `TheDoc` 只有首页一个调用方，模板里是三层没有逻辑的 div。这些 class 现在直接写在首页上，窄屏的 `mobile-doc` 宽度规则不变。
 
+## 拖拽延迟
+
+640 像素以上的拖拽没有延迟，更窄的屏幕延迟 100 毫秒。这条判断只在拖拽里使用，不再单独放一个文件。
+
 ## 色彩模式
 
 深色开关只由 `toggleSiteStyle` 按当前色彩模式写入 `isDark`。没有调用方的 `toggleDark` 和 `useSiteStyle` 已删除。旧拼写 `toggleSiteSytle` 不能再出现。
