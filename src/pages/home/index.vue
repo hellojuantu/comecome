@@ -49,9 +49,6 @@ function saveBookmarks() {
     <AboutComeCome v-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
-      <p v-if="settingStore.isEditingBookmarks && settingStore.catalogSource !== 'custom' && siteStore.customCatalog" class="editor-source">
-        {{ t('正在编辑自定义目录', 'Editing your custom catalog') }}
-      </p>
       <SiteContainer />
       <SettingsActions v-if="settingStore.isEditingBookmarks" :save-label="t('保存书签', 'Save bookmarks')" @save="saveBookmarks" />
     </template>
@@ -94,13 +91,6 @@ function saveBookmarks() {
   border-bottom-color: var(--text-c);
   color: var(--text-c);
   font-weight: 650;
-}
-
-.editor-source {
-  width: min(100%, 1050px);
-  margin: 0 auto 12px;
-  color: var(--text-c-1);
-  font-size: 14px;
 }
 
 @media (max-width: 700px) {
