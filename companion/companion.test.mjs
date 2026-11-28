@@ -133,8 +133,13 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   assert.deepEqual(initial, { revision: '0', catalog: null })
   const reader = await stdio(t, file)
   const writer = await stdio(t, file, true)
-  assert.deepEqual((await reader.request('tools/list')).result.tools.map(tool => tool.name), ['list_bookmarks', 'search_bookmarks'])
-  assert.equal((await reader.call('add_bookmark', {})).error.code, -32602)
+  const readable = (await reader.request('tools/list')).result.tools
+  const writable = (await writer.request('tools/list')).result.tools
+  assert.deepEqual(readable.map(tool => tool.name), ['list_bookmarks', 'search_bookmarks'])
+  assert.deepEqual(writable.map(tool => tool.name), ['list_bookmarks', 'search_bookmarks', 'add_bookmark', 'organize_bookmarks'])
+  assert.deepEqual(readable, writable.slice(0, 2))
+  for (const tool of writable)
+    assert.deepEqual(Object.keys(tool).sort(), ['description', 'inputSchema', 'name'])
   assert.equal((await writer.call('add_bookmark', { title: 'X', url: 'x.com', categoryName: 'Daily', groupName: 'Apps', revision: '0' })).result.isError, true)
   const write = (catalog, revision) => api('catalog', 'PUT', { catalog }, { 'If-Match': revision })
   const shared = await (await write(sample, '"0"')).json()
@@ -143,17 +148,15 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const matches = answer(await reader.call('search_bookmarks', { query: 'dev' })).matches
   assert.deepEqual(matches[0].position, { category: 0, group: 0, site: 0 })
   const args = { categoryName: 'Work', groupName: 'Tools', title: 'Demo', url: 'example.org', revision: shared.revision }
+  assert.equal((await reader.call('add_bookmark', args)).error.code, -32602)
+  const destination = { categoryName: args.categoryName, groupName: args.groupName }
+  const positions = [{ category: 0, group: 0, site: 1 }, { category: 0, group: 0, site: 0 }]
+  assert.equal((await reader.call('organize_bookmarks', { ...destination, positions, revision: shared.revision })).error.code, -32602)
+  assert.deepEqual(await (await api('catalog', 'GET')).json(), shared)
   assert.equal((await writer.call('add_bookmark', { ...args, url: 'javascript:alert(1)' })).result.isError, true)
   const added = answer(await writer.call('add_bookmark', args))
   assert.equal((await write([], shared.revision)).status, 412)
-  const move = {
-    revision: added.revision,
-    categoryName: 'Work',
-    groupName: 'Tools',
-    positions: [
-      { category: 0, group: 0, site: 1 }, { category: 0, group: 0, site: 0 },
-    ],
-  }
+  const move = { ...destination, positions, revision: added.revision }
   const moved = answer(await writer.call('organize_bookmarks', move))
   const current = await (await api('catalog', 'GET')).json()
   assert.deepEqual(current.catalog[1].groupList[0].siteList.map(site => site.name), ['Demo', 'Second', 'First'])
@@ -168,7 +171,9 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const latest = await (await api('catalog', 'GET')).json()
   assert.equal(latest.revision, wonByAgent ? answer(agentWrite).revision : (await browserWrite.json()).revision)
   const revoked = await (await write(null, latest.revision)).json()
-  assert.deepEqual(answer(await reader.call('list_bookmarks', {})), revoked)
+  const revokedList = await reader.call('list_bookmarks', {})
+  assert.equal(revokedList.result.content[0].text, JSON.stringify({ catalog: revoked.catalog, revision: revoked.revision }))
+  assert.deepEqual(answer(await reader.call('search_bookmarks', { query: 'dev' })), { revision: revoked.revision, matches: [] })
   assert.equal((await writer.call('add_bookmark', { ...args, revision: revoked.revision })).result.isError, true)
 })
 

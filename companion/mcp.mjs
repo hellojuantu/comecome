@@ -45,9 +45,10 @@ function session(actions) {
     else if (method === 'tools/call') {
       try {
         fields(params, ['name'], ['arguments', '_meta'])
-        if (!actions.tools.some(tool => tool.name === params.name))
+        const tool = actions.lookup(params.name)
+        if (!tool)
           return fault(id, -32602, 'Unknown tool.')
-        const answer = actions.call(params.name, params.arguments ?? {})
+        const answer = tool(params.arguments ?? {})
         result = { content: [{ type: 'text', text: JSON.stringify(answer) }] }
       }
       catch (error) {

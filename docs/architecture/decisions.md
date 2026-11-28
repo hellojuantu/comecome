@@ -34,6 +34,10 @@ The optional local companion supports model-assisted bookmark organization. The 
 
 The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the browser's current saved catalog after confirmation. It uses the catalog lock and checks the SQLite revision when writing the shared copy.
 
+## MCP tool permissions
+
+Each MCP tool records its public schema and its read or write handler in `companion/bookmark-tools.mjs`. The same registry determines which tools a session lists and which calls it dispatches. Write handlers require `--write`. The default session also opens SQLite in read-only mode. Every write uses the supplied catalog revision and checks it again when replacing the saved row.
+
 ## First-use navigation
 
 The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. About leads to the optional desktop MCP setup.

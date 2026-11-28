@@ -180,3 +180,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Launcher event handling
 
 - Use the existing VueUse core composable to dismiss launcher suggestions when the user clicks or taps outside the search area. Removed the VueUse components dependency. The mobile browser test uses an iPhone profile to exercise WebKit's synthesized click and covers dismissing and reopening suggestions with the same input.
+
+## MCP tool registry
+
+- Put each tool's public schema and read or write handler in one registry. Listing tools and dispatching calls use the same permissions per session. The SQLite test checks both tool lists, rejects otherwise valid writes from a read-only session, and verifies that its catalog and revision stay intact.
