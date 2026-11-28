@@ -1,6 +1,8 @@
 import type { ModelBookmark } from '../types/site'
 
 export const MODEL_BOOKMARK_BATCH_SIZE = 50
+export const MODEL_BOOKMARK_TITLE_LIMIT = 512
+export const MODEL_BOOKMARK_URL_LIMIT = 8192
 
 export function toModelBookmark(bookmark: ModelBookmark): ModelBookmark {
   const { origin, pathname } = new URL(bookmark.url)

@@ -6,7 +6,7 @@ import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import { modelBookmarks, previewDuplicates, previewImport, previewOrganization } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
-import { MODEL_BOOKMARK_BATCH_SIZE } from '@/domain/model-bookmark'
+import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT } from '@/domain/model-bookmark'
 import type { LocalModelProvider } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -46,7 +46,8 @@ const batchOptions = computed(() => Array.from({ length: batches.value }, (_, va
   label: `${value * batchSize + 1}–${Math.min((value + 1) * batchSize, outgoing.value.length)}`,
 })))
 const selection = computed(() => outgoing.value.slice(batch.value * batchSize, (batch.value + 1) * batchSize))
-const eligible = computed(() => selection.value.length && selection.value.every(site => site.title.trim() && site.title.length <= 512 && site.url.length <= 8192))
+const eligible = computed(() => selection.value.length && selection.value.every(site =>
+  site.title.trim() && site.title.length <= MODEL_BOOKMARK_TITLE_LIMIT && site.url.length <= MODEL_BOOKMARK_URL_LIMIT))
 let generation = 0
 if (isLocalCompanionOrigin()) {
   onMounted(async () => {
@@ -200,7 +201,7 @@ async function apply() {
           {{ t('发送并预览建议', 'Send and preview suggestions') }}
         </button>
         <p v-if="!eligible">
-          {{ t('发送给模型的书签名称须为 1–512 个字符，网址最多 8192 个字符。', 'Model titles must be 1–512 characters and URLs up to 8,192 characters.') }}
+          {{ t(`发送给模型的书签名称须为 1–${MODEL_BOOKMARK_TITLE_LIMIT} 个字符，网址最多 ${MODEL_BOOKMARK_URL_LIMIT} 个字符。`, `Model titles must be 1–${MODEL_BOOKMARK_TITLE_LIMIT} characters and URLs up to ${MODEL_BOOKMARK_URL_LIMIT.toLocaleString('en-US')} characters.`) }}
         </p>
       </details>
     </div>

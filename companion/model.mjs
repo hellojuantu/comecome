@@ -1,4 +1,4 @@
-import { MODEL_BOOKMARK_BATCH_SIZE, toModelBookmark } from '../src/domain/model-bookmark.ts'
+import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, toModelBookmark } from '../src/domain/model-bookmark.ts'
 import { isLocalModelProvider, localModelProviders } from '../src/types/companion.ts'
 import { InputError, array, fields, id, integer, label, list, object, readJson, string, webUrl } from './contract.mjs'
 
@@ -12,7 +12,11 @@ const organize = {
     fields(value, ['bookmarks'])
     const bookmarks = list(value.bookmarks, 1, MODEL_BOOKMARK_BATCH_SIZE).map((item) => {
       fields(item, ['id', 'title', 'url'])
-      return toModelBookmark({ id: id(item.id), title: label(item.title), url: webUrl(item.url) })
+      return toModelBookmark({
+        id: id(item.id),
+        title: label(item.title, MODEL_BOOKMARK_TITLE_LIMIT),
+        url: webUrl(item.url, MODEL_BOOKMARK_URL_LIMIT),
+      })
     })
     if (new Set(bookmarks.map(item => item.id)).size !== bookmarks.length)
       throw new InputError('Bookmark IDs must be unique.')

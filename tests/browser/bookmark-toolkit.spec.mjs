@@ -139,6 +139,32 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   expect(catalog[0].groupList[1]).toMatchObject({ name: 'Research', siteList: [{ id: 3, name: 'Example', url: privateCatalog[0].groupList[0].siteList[0].url, tags: ['reading'] }] })
 })
 
+for (const { name, titleLength, urlLength, allowed } of [
+  { name: 'at both limits', titleLength: 512, urlLength: 8192, allowed: true },
+  { name: 'one character over the title limit', titleLength: 513, urlLength: 8192, allowed: false },
+  { name: 'one character over the URL limit', titleLength: 512, urlLength: 8193, allowed: false },
+]) {
+  test(`model submission ${name}`, async ({ page }) => {
+    const catalog = structuredClone(archive)
+    const site = catalog[0].groupList[0].siteList[0]
+    site.name = 't'.repeat(titleLength)
+    site.url = 'https://example.org/'.padEnd(urlLength, 'a')
+    await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+    await openImport(page, catalog)
+    await page.getByText('Organize with a model', { exact: true }).click()
+    const send = page.getByRole('button', { name: 'Send and preview suggestions' })
+    if (allowed) {
+      await page.route('**/api/c2tab/model/organize', route => route.fulfill({ json: { groups: [{ name: 'Personal', bookmarkIds: [0] }] } }))
+      await send.click()
+      await expect(page.getByText('The model suggested no changes.')).toBeVisible()
+    }
+    else {
+      await expect(send).toBeDisabled()
+      await expect(page.getByText('Model titles must be 1–512 characters and URLs up to 8,192 characters.')).toBeVisible()
+    }
+  })
+}
+
 test('the model batch picker sends only the chosen range after confirmation', async ({ page }) => {
   const sites = Array.from({ length: 53 }, (_, i) => ({ id: i + 3, name: `Item ${i + 1}`, url: `https://library.example/${i + 1}` }))
   const seed = [{ id: 1, name: 'Library', groupList: [{ id: 2, name: 'Reading', siteList: sites }] }]
