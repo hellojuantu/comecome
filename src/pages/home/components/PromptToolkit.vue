@@ -134,7 +134,7 @@ function fill(name: string, event: Event) {
       <h2 v-else>
         {{ t('提示词库', 'Prompt library') }}
       </h2>
-      <button v-if="!draft && !loadError" class="tool-button primary" type="button" :disabled="writing" @click="edit()">
+      <button v-if="!draft && !loadError && templates.length" class="tool-button" type="button" :disabled="writing" @click="edit()">
         {{ t('新增提示词', 'New prompt') }}
       </button>
     </header>
@@ -160,9 +160,12 @@ function fill(name: string, event: Event) {
         </button>
       </div>
     </form>
-    <p v-else-if="!templates.length" class="tool-description">
-      {{ t('在这里保存常用提示词。', 'Save prompts you use often here.') }}
-    </p>
+    <div v-else-if="!templates.length" class="tool-intro">
+      <p class="tool-description">{{ t('在这里保存常用提示词。', 'Save prompts you use often here.') }}</p>
+      <button class="tool-button primary" type="button" :disabled="writing" @click="edit()">
+        {{ t('新增提示词', 'New prompt') }}
+      </button>
+    </div>
     <div v-else class="library-columns">
       <div class="tool-form">
         <label class="tool-field">{{ t('查找提示词', 'Find prompts') }}<input v-model="query" type="search" :placeholder="t('标题、分类或内容', 'Title, category, or text')"></label>

@@ -139,7 +139,7 @@ async function previewModel() {
       <h2 v-else>
         {{ t('工作空间', 'Workspaces') }}
       </h2>
-      <button v-if="store.library && !draft" type="button" class="tool-button" :class="{ primary: !store.active }" :disabled="loading" @click="edit()">
+      <button v-if="store.library && !draft && store.active" type="button" class="tool-button" :disabled="loading" @click="edit()">
         {{ t('新建工作空间', 'New workspace') }}
       </button>
     </header>
@@ -212,9 +212,12 @@ async function previewModel() {
           </li>
         </ul>
       </div>
-      <p v-else class="tool-description">
-        {{ t('把同一项任务用到的链接放在一起，一次打开。', 'Keep the links for one task together and open them in one go.') }}
-      </p>
+      <div v-else class="tool-intro">
+        <p class="tool-description">{{ t('把同一项任务用到的链接放在一起，一次打开。', 'Group the links you open together for a task.') }}</p>
+        <button type="button" class="tool-button primary" :disabled="loading" @click="edit()">
+          {{ t('新建工作空间', 'New workspace') }}
+        </button>
+      </div>
       <form class="tool-form workspace-starters" @submit.prevent="previewLocal">
         <label class="tool-field">
           {{ t('你想做什么？', 'What are you working on?') }}

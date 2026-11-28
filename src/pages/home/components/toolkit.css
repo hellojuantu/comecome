@@ -35,6 +35,7 @@
 .tool-panel h3 { font-size: 1rem; font-weight: 650; }
 .tool-description { max-width: 64ch; color: var(--text-c-1); }
 .tool-form { gap: 1rem; }
+.tool-intro { display: grid; justify-items: start; gap: 1rem; margin-top: -.5rem; }
 
 .tool-field { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 550; }
 
