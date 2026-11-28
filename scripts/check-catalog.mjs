@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { filterCatalog, mergeCatalog, restoreCatalogMetadata, SITES_PER_GROUP } from '../src/domain/catalog.ts'
+import { filterCatalog, restoreCatalogMetadata, SITES_PER_GROUP } from '../src/domain/catalog.ts'
 
 const { data, previewGroups } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
 const sites = tree => tree.flatMap(category => category.groupList.flatMap(group => group.siteList))
@@ -22,13 +22,6 @@ const original = oldRow.siteList[0]
 const custom = { ...original, url: 'https://example.com/custom' }
 delete custom.region
 oldRow.siteList[0] = custom
-const { data: augmented, added } = mergeCatalog(legacy, data, 'all')
-assert.equal(added, 1)
-assert.equal(augmented[0].groupList.length, legacy[0].groupList.length)
-assert.equal(augmented[0].groupList[0].siteList.length, oldRow.siteList.length + 1)
-assert.ok(sites(augmented).some(site => site.url === custom.url))
-assert.ok(sites(augmented).some(site => site.url === original.url))
-assert.equal(mergeCatalog(augmented, data, 'all').added, 0)
 const raw = structuredClone(data[0])
 const known = raw.groupList[0].siteList[0]
 delete known.region

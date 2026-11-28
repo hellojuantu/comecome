@@ -19,27 +19,37 @@ import {
 function loadData(): Category[] | undefined {
   return readSiteTree(parseStoredJson<unknown>(localStorage.getItem('cache')))
 }
+
 export const useSiteStore = defineStore('site', () => {
   const settingStore = useSettingStore()
   const factory = copyPreset().data
+  const builtIn = {
+    mainland: filterCatalog(factory, 'mainland'),
+    global: filterCatalog(factory, 'global'),
+  }
   const cached = loadData()
-  const saved = ref(cached ? restoreCatalogMetadata(cached, factory) : factory)
+  const customCatalog = ref(cached && restoreCatalogMetadata(cached, factory))
   const draft = ref<Category[]>()
-  const data = computed(() => draft.value ?? saved.value)
+  const visibleData = computed(() => {
+    const source = settingStore.catalogSource
+    return source === 'custom'
+      ? customCatalog.value ?? builtIn[settingStore.languageCatalogSource]
+      : builtIn[source]
+  })
+  const data = computed(() => draft.value ?? visibleData.value)
   const cateIndex = ref(0)
+  const currentCateData = computed(() => data.value[cateIndex.value] ?? { groupList: [] })
 
   watch(() => settingStore.isEditingBookmarks, (editing) => {
-    draft.value = editing ? copySiteTree(saved.value) : undefined
-    cateIndex.value = Math.min(cateIndex.value, Math.max(0, data.value.length - 1))
+    draft.value = editing ? copySiteTree(customCatalog.value ?? visibleData.value) : undefined
   }, { immediate: true, flush: 'sync' })
 
-  const setCateIndex = (i: number) => cateIndex.value = i
+  watch(() => settingStore.catalogSource, () => { cateIndex.value = 0 })
+  watch(() => data.value.length, length => {
+    cateIndex.value = Math.min(cateIndex.value, Math.max(0, length - 1))
+  }, { flush: 'sync' })
 
-  const visibleData = computed(() => filterCatalog(saved.value, settingStore.catalogSource))
-  const currentCateData = computed(() => {
-    const source = settingStore.isEditingBookmarks ? data.value : visibleData.value
-    return source[cateIndex.value] ?? { groupList: [] }
-  })
+  const setCateIndex = (i: number) => cateIndex.value = i
 
   function addSiteAt(groupIndex: number, site: Omit<Site, 'id'> & { id?: number }) {
     addSite(data.value, cateIndex.value, groupIndex, site)
@@ -68,16 +78,35 @@ export const useSiteStore = defineStore('site', () => {
   function deleteCate() {
     deleteCategory(data.value, cateIndex.value)
   }
+  function persistCustomCatalog(value?: Category[]) {
+    if (value === undefined)
+      localStorage.removeItem('cache')
+    else
+      localStorage.setItem('cache', JSON.stringify(value))
+    customCatalog.value = value
+  }
+
+  function setCustomCatalog(value?: Category[]) {
+    persistCustomCatalog(value && restoreCatalogMetadata(value, factory))
+  }
+
+  function startCustomCatalog() {
+    if (customCatalog.value !== undefined)
+      return
+
+    const saved = loadData()
+    if (saved)
+      customCatalog.value = restoreCatalogMetadata(saved, factory)
+    else
+      persistCustomCatalog(copySiteTree(visibleData.value))
+  }
+
   function saveEdits() {
-    if (draft.value)
-      saved.value = draft.value
+    if (draft.value) {
+      persistCustomCatalog(draft.value)
+      settingStore.setSettings({ catalogSource: 'custom' })
+    }
   }
-
-  function setData(value: Category[]) {
-    saved.value = restoreCatalogMetadata(value, factory)
-  }
-
-  watch(saved, value => localStorage.setItem('cache', JSON.stringify(value)))
 
   return {
     data,
@@ -94,7 +123,9 @@ export const useSiteStore = defineStore('site', () => {
     deleteSite: deleteSiteAt,
     deleteGroup: deleteGroupAt,
     deleteCate,
-    setData,
+    customCatalog,
+    startCustomCatalog,
+    setCustomCatalog,
     saveEdits,
   }
 })

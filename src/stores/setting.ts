@@ -1,7 +1,7 @@
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { CatalogSource, Language, Settings } from '@/types'
+import type { BuiltInCatalogSource, Language, Settings } from '@/types'
 import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
@@ -29,7 +29,8 @@ function loadSettings(): Settings {
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
-  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value)
+  const isAbout = computed(() => route.name === 'settings-about')
+  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
   const settings = reactive(loadSettings())
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
@@ -41,14 +42,8 @@ export const useSettingStore = defineStore('setting', () => {
 
   const locale = computed(() => resolveLocale(settings.locale))
 
-  function resolveCatalogSource(source: Settings['catalogSource'], language = locale.value): CatalogSource {
-    if (source !== 'language')
-      return source
-
-    return language === 'zh-CN' ? 'mainland' : 'global'
-  }
-
-  const catalogSource = computed(() => resolveCatalogSource(settings.catalogSource))
+  const languageCatalogSource = computed<BuiltInCatalogSource>(() => locale.value === 'zh-CN' ? 'mainland' : 'global')
+  const catalogSource = computed(() => settings.catalogSource === 'language' ? languageCatalogSource.value : settings.catalogSource)
 
   function t(zh: string, en: string): string {
     return locale.value === 'zh-CN' ? zh : en
@@ -79,9 +74,9 @@ export const useSettingStore = defineStore('setting', () => {
     theme,
     isSetting,
     isEditingBookmarks,
+    isAbout,
     catalogSource,
-    resolveCatalogSource,
-    resolveLocale,
+    languageCatalogSource,
     settings,
     locale,
     t,

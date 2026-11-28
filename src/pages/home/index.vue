@@ -8,6 +8,7 @@ import SiteContainer from './components/SiteContainer.vue'
 
 defineOptions({ name: 'HomePage' })
 
+const AboutComeCome = defineAsyncComponent(() => import('./components/AboutComeCome.vue'))
 const MainSetting = defineAsyncComponent(() => import('./components/MainSetting.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
@@ -34,6 +35,9 @@ function saveBookmarks() {
       <RouterLink to="/setting/bookmarks" exact-active-class="settings-current">
         {{ t('编辑书签', 'Edit bookmarks') }}
       </RouterLink>
+      <RouterLink to="/setting/about" exact-active-class="settings-current">
+        {{ t('关于', 'About') }}
+      </RouterLink>
       <button v-if="settingStore.isEditingBookmarks" type="button" class="save-bookmarks" @click="saveBookmarks">
         {{ t('保存书签', 'Save bookmarks') }}
       </button>
@@ -44,10 +48,15 @@ function saveBookmarks() {
       <MainSearch />
     </div>
 
-    <MainSetting v-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
-    <SiteContainer v-else />
+    <AboutComeCome v-if="settingStore.isAbout" />
+    <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
+    <template v-else>
+      <p v-if="settingStore.isEditingBookmarks && settingStore.catalogSource !== 'custom' && siteStore.customCatalog" class="editor-source">
+        {{ t('正在编辑自定义目录', 'Editing your custom catalog') }}
+      </p>
+      <SiteContainer />
+    </template>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
-    <TheFooter />
   </main>
 </template>
 
@@ -88,6 +97,13 @@ function saveBookmarks() {
   font-weight: 650;
 }
 
+.editor-source {
+  width: min(100%, 1050px);
+  margin: 0 auto 12px;
+  color: var(--text-c-1);
+  font-size: 14px;
+}
+
 .save-bookmarks {
   align-self: center;
   margin-left: auto;
@@ -101,6 +117,11 @@ function saveBookmarks() {
 }
 
 @media (max-width: 700px) {
+  .settings-nav {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+
   .home-page {
     padding: 13px 12px 24px;
   }
@@ -123,6 +144,11 @@ function saveBookmarks() {
     {
       "name": "edit-bookmarks",
       "path": "setting/bookmarks",
+      "component": "@/components/Blank.vue"
+    },
+    {
+      "name": "settings-about",
+      "path": "setting/about",
       "component": "@/components/Blank.vue"
     }
   ]

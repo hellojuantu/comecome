@@ -1,21 +1,14 @@
-import type { CatalogSource } from '../types/setting'
+import type { BuiltInCatalogSource } from '../types/setting'
 import type { Category, Group, Site } from '../types/site'
 
 export const SITES_PER_GROUP = 6
 
-export function isSiteInCatalogSource(site: Site, source: CatalogSource) {
-  return source === 'all' || !site.region || site.region === source
-}
-
-export function filterCatalog(data: Category[], source: CatalogSource): Category[] {
-  if (source === 'all')
-    return data
-
+export function filterCatalog(data: Category[], source: BuiltInCatalogSource): Category[] {
   return data.map(category => ({
     ...category,
     groupList: category.groupList.map(group => ({
       ...group,
-      siteList: group.siteList.filter(site => isSiteInCatalogSource(site, source)),
+      siteList: group.siteList.filter(site => !site.region || site.region === source),
     })).filter(group => group.siteList.length > 0),
   }))
 }
@@ -83,16 +76,6 @@ export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): 
   })
 }
 
-function urlKey(value: string) {
-  try {
-    const url = new URL(value)
-    return url.host.replace(/^www\./, '') + url.pathname.replace(/\/$/, '') + url.search + url.hash
-  }
-  catch {
-    return value
-  }
-}
-
 function sameLabel(left: Category | Group, right: Category | Group) {
   return left.name === right.name || left.name === right.enName || left.enName === right.name
 }
@@ -103,55 +86,4 @@ function availableId(records: { id: number }[], proposed: number) {
   while (used.has(id))
     id += 1
   return id
-}
-
-function findCatalogRow(groups: Group[], group: Group): Group {
-  const existing = groups.find(item => sameLabel(item, group))
-  if (existing)
-    return existing
-
-  const row = { ...group, id: availableId(groups, group.id), siteList: [] }
-  groups.push(row)
-  return row
-}
-
-export function mergeCatalog(current: Category[], catalog: Category[], source: CatalogSource) {
-  const data = current.map(category => ({
-    ...category,
-    groupList: category.groupList.map(group => ({ ...group, siteList: [...group.siteList] })),
-  }))
-  const seen = new Set(data.flatMap(category => category.groupList.flatMap(group => group.siteList.map(site => urlKey(site.url)))))
-  let added = 0
-
-  for (const category of catalog) {
-    for (const group of category.groupList) {
-      const additions = group.siteList.filter((site) => {
-        if (!isSiteInCatalogSource(site, source))
-          return false
-
-        const key = urlKey(site.url)
-        if (seen.has(key))
-          return false
-
-        seen.add(key)
-        return true
-      })
-      if (!additions.length)
-        continue
-
-      let destination = data.find(item => sameLabel(item, category))
-      if (!destination) {
-        destination = { ...category, id: availableId(data, category.id), groupList: [] }
-        data.push(destination)
-      }
-
-      const row = findCatalogRow(destination.groupList, group)
-      for (const site of additions) {
-        row.siteList.push({ ...site, id: availableId(row.siteList, site.id) })
-        added += 1
-      }
-    }
-  }
-
-  return { data, added }
 }

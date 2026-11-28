@@ -1,5 +1,6 @@
 export type Language = 'zh-CN' | 'en'
-export type CatalogSource = 'all' | 'mainland' | 'global'
+export type BuiltInCatalogSource = 'mainland' | 'global'
+export type CatalogSource = BuiltInCatalogSource | 'custom'
 
 export interface Settings {
   catalogSource: CatalogSource | 'language'

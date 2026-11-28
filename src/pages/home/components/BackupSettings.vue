@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMessage } from 'naive-ui'
-import { readBackup } from '@/domain/backup'
+import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { copyPreset } from '@/domain/preset'
 import { normalizeSettings } from '@/stores/setting'
@@ -22,24 +22,26 @@ onBeforeUnmount(() => {
 })
 
 function snapshot() {
-  return JSON.stringify({ data: siteStore.data, settings: settingStore.settings })
+  return writeBackup(siteStore.customCatalog, settingStore.settings)
 }
 
-function apply(data: Backup) {
+function apply(data: Backup['data'], settings: Backup['settings']) {
   siteStore.setCateIndex(0)
-  siteStore.setData(data.data)
-  settingStore.setSettings(data.settings)
+  siteStore.setCustomCatalog(data ?? undefined)
+  settingStore.setSettings(settings)
 }
 
 function restore(json: string) {
   const backup = readBackup(json, normalizeSettings)
-  const count = backup.data.reduce((n, category) =>
+  const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
-  if (active && window.confirm(t(
-    `用备份中的 ${count} 个站点和偏好替换当前数据？`,
-    `Replace your current links and settings with this backup of ${count} links?`,
-  ))) {
-    apply(backup)
+  const prompt = count === undefined
+    ? t('此备份没有个人目录。清除本机的个人目录并恢复备份中的来源和偏好？',
+      'This backup has no personal directory. Clear the local personal directory and restore the saved source and preferences?')
+    : t(`用备份中的 ${count} 个个人站点替换本机的个人目录，并恢复来源和偏好？`,
+        `Replace your personal directory with ${count} links and restore the saved source and preferences?`)
+  if (active && window.confirm(prompt)) {
+    apply(backup.data, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
   }
 }
@@ -70,8 +72,8 @@ async function importFile() {
 }
 
 function reset() {
-  if (window.confirm(t('恢复出厂目录和偏好？这将替换当前数据。', 'Replace your current links and preferences with the defaults?'))) {
-    apply(copyPreset())
+  if (window.confirm(t('删除本机保存的个人目录，并恢复默认目录来源和偏好？', 'Delete your saved personal directory and restore the default directory source and preferences?'))) {
+    apply(null, copyPreset().settings)
     message.success(t('已恢复默认设置。', 'Defaults restored.'))
     router.push('/')
   }

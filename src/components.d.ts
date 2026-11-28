@@ -19,6 +19,5 @@ declare module '@vue/runtime-core' {
     NModal: typeof import('naive-ui')['NModal']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
-    TheFooter: typeof import('./components/TheFooter/index.vue')['default']
   }
 }

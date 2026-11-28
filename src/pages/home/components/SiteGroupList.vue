@@ -2,7 +2,7 @@
 import CatalogList from './CatalogList.vue'
 import Favicon from './Favicon.vue'
 import type { Group, Site } from '@/types'
-import { isSiteInCatalogSource, SITES_PER_GROUP } from '@/domain/catalog'
+import { SITES_PER_GROUP } from '@/domain/catalog'
 import { PREVIEW_GROUPS } from '@/domain/preset'
 
 const modalStore = useModalStore()
@@ -24,14 +24,6 @@ const groups = computed(() => {
   const current = siteStore.currentCateData.groupList
   return settingStore.isEditingBookmarks || showMore.value ? current : current.slice(0, PREVIEW_GROUPS)
 })
-function siteIsVisible(site: Site) {
-  return isSiteInCatalogSource(site, settingStore.catalogSource)
-}
-
-function visibleSiteCount(group: Group) {
-  return group.siteList.filter(siteIsVisible).length
-}
-
 const hasMore = computed(() => !settingStore.isEditingBookmarks && siteStore.currentCateData.groupList.length > PREVIEW_GROUPS)
 watch(() => siteStore.cateIndex, () => { showMore.value = false })
 </script>
@@ -53,7 +45,6 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
     >
       <template #item="{ element: group, index: i }: { element: Group, index: number }">
         <div
-          v-show="!group.siteList.length || visibleSiteCount(group) > 0"
           :class="{
             'group__header--line': groups.length !== i + 1
           }"
@@ -90,7 +81,7 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
               @end="handleEnd"
             >
               <template #item="{ element: site, index }: { element: Site, index: number }">
-                <div v-show="siteIsVisible(site)" min-w-0>
+                <div min-w-0>
                   <component
                     :is="settingStore.isEditingBookmarks ? 'button' : 'a'"
                     class="site__handle site-link"
@@ -112,7 +103,7 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
                 </div>
               </template>
               <template #footer>
-                <div v-if="!settingStore.isDragging && settingStore.isEditingBookmarks && visibleSiteCount(group) < SITES_PER_GROUP" class="add-slot">
+                <div v-if="!settingStore.isDragging && settingStore.isEditingBookmarks && group.siteList.length < SITES_PER_GROUP" class="add-slot">
                   <button class="add-chip" type="button" :aria-label="t('添加站点', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">+</button>
                 </div>
               </template>

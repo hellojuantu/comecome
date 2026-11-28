@@ -4,7 +4,7 @@ ComeCome 是静态部署的 Vue 单页导航。浏览器保存目录和偏好，
 
 ## 入口与依赖
 
-`index.html` 加载 `src/main.ts`，后者注册 Pinia 和 Vue Router。`/` 显示搜索与目录，`/setting` 显示偏好与备份，`/setting/bookmarks` 提供书签编辑。三条路径共享首页外壳。设置存储向页面提供路由状态。
+`index.html` 加载 `src/main.ts`，后者注册 Pinia 和 Vue Router。`/` 显示搜索与目录，`/setting` 显示偏好与备份，`/setting/bookmarks` 提供书签编辑。`/setting/about` 显示项目简介和源码链接。四条路径共享首页外壳。设置存储向页面提供路由状态。
 
 ```mermaid
 flowchart TD
@@ -24,12 +24,12 @@ flowchart TD
 
 | 模块 | 对外职责 |
 | --- | --- |
-| 页面和公共组件 | 首页显示搜索和目录。设置修改偏好、补齐出厂目录并管理备份。编辑器修改和排序目录。 |
+| 页面和公共组件 | 首页显示搜索和目录。设置选择目录来源、修改偏好并管理备份。编辑器修改和排序目录。 |
 | `stores/site.ts` | 公开当前分类、完整目录和按来源显示的目录。调用站点树写操作，并将更改保存到浏览器。 |
 | `stores/setting.ts` | 归一化旧设置，保存偏好，并提供当前语言、目录来源和路由状态。 |
 | `stores/modal.ts` | 跟踪正在编辑的对象、表单值和编辑操作。站点树修改由站点存储执行。 |
 | `domain/preset.ts` 和 `domain/settings-merge.ts` | 发放出厂数据副本，为已有偏好补齐新增字段。 |
-| `domain/site-tree.ts` 和 `domain/catalog.ts` | 管理站点树的解码与增删改、目录补齐和地区投影。补齐以网址判断是否已有条目，再按分类和分组归并。 |
+| `domain/site-tree.ts` 和 `domain/catalog.ts` | 管理站点树的解码与增删改、地区目录投影与旧目录读取。 |
 | `domain/backup.ts` 和 `domain/stored-json.ts` | 解码用户备份与浏览器 JSON。备份先校验再替换当前数据。 |
 | `utils/search-engine` 和 `utils/types/search.ts` | 搜索地址由引擎表定义，联想适配器解析各提供商的响应。 |
 | `utils/favicon.ts` 和 `utils/cloud-backup.ts` | 前者解析图标来源，后者实现 WebDAV 加密备份传输及错误分类。 |
@@ -42,10 +42,10 @@ flowchart TD
 | 状态 | 所有者 | 兼容性 |
 | --- | --- | --- |
 | 出厂书签和偏好 | `src/preset.json` 和 `domain/preset.ts` | 只读素材。调用方得到新副本。 |
-| 用户目录 | 站点存储，浏览器键 `cache` | 按来源显示只改变读取结果，浏览和编辑共享来源规则。编辑草稿在保存时替换用户目录。添加出厂链接保留用户目录。缓存和备份复用站点树解码。破损缓存回退到出厂目录，合法的空目录保持为空。导入与重置经确认后可替换目录。 |
+| 用户目录 | 站点存储，浏览器键 `cache` | 内置来源从出厂书签读取。切换来源保留用户目录。编辑保存时更新自定义目录。缓存和备份复用站点树解码。破损缓存回退到出厂目录，合法的空目录保持为空。导入与重置经确认后可替换目录。 |
 | 持久偏好 | 设置存储，浏览器键 `settings` | 页面草稿在用户保存后提交。旧 JSON 缺少新字段时补默认值，已有 `false` 保持原意。应用外壳从 `siteStyle` 派生当前明暗，只在自动模式下跟随系统。 |
 | 当前分类、编辑对象、筛选和输入 | 站点存储、编辑存储和页面组件 | 与长久保存的目录分开。关闭页面后可重新计算。 |
-| 本地备份 | JSON 字段 `data` 和 `settings` | 导出完整目录和偏好，不包含最近使用记录或 WebDAV 凭证。 |
+| 本地备份 | JSON 字段 `version`、`data` 和 `settings` | 导出自定义目录和偏好。尚无自定义目录时导出空值，不包含最近使用记录或 WebDAV 凭证。 |
 | WebDAV 备份 | 用户指定的资源及浏览器 Web Crypto | `ComeCome-v1` 封装。AES-GCM 数据经 PBKDF2 派生密钥保护。凭证和口令留在设置会话内。 |
 
 ## 外部边界与错误处理

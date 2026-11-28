@@ -2,15 +2,17 @@
 import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
-import CatalogSettings from './CatalogSettings.vue'
 
 const settingStore = useSettingStore()
+const siteStore = useSiteStore()
 const { t } = settingStore
 const router = useRouter()
 const draft = reactive({ ...settingStore.settings })
 watch(() => ({ ...settingStore.settings }), saved => Object.assign(draft, saved))
 
 function save() {
+  if (draft.catalogSource === 'custom')
+    siteStore.startCustomCatalog()
   settingStore.setSettings(draft)
   router.push('/')
 }
@@ -19,6 +21,18 @@ const languageOptions = computed(() => [
   { label: '简体中文', value: 'zh-CN' },
   { label: 'English', value: 'en' },
 ])
+const catalogSources = computed(() => [
+  { label: t('跟随界面语言', 'Match display language'), value: 'language' },
+  { label: t('中国大陆', 'Mainland China'), value: 'mainland' },
+  { label: t('国际', 'Global'), value: 'global' },
+  { label: t('自定义', 'Custom'), value: 'custom' },
+])
+
+function setCatalogSource(source: string) {
+  if (source === 'language' || source === 'mainland' || source === 'global' || source === 'custom')
+    draft.catalogSource = source
+}
+
 const colorModeOptions = computed(() => siteStyleList.map(item => ({
   label: t(item.name, item.enName === 'auto' ? 'System appearance' : item.enName === 'dark' ? 'Dark' : 'Light'),
   value: item.enName,
@@ -68,7 +82,13 @@ const searchSwitches = computed(() => [
     </div>
 
     <div class="preference-data">
-      <CatalogSettings v-model="draft.catalogSource" :language="settingStore.resolveLocale(draft.locale)" />
+      <section aria-labelledby="catalog-heading">
+        <h3 id="catalog-heading">{{ t('站点目录', 'Bookmark catalog') }}</h3>
+        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
+        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
+          {{ t('自定义目录单独保存，可在「编辑书签」中管理。', 'Your custom catalog is saved separately. Manage it in Edit bookmarks.') }}
+        </p>
+      </section>
       <BackupSettings />
     </div>
     <div class="preference-actions">
@@ -100,6 +120,8 @@ const searchSwitches = computed(() => [
   font-weight: 650;
   letter-spacing: -.02em;
 }
+.preference-data h3 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
+.catalog-note { margin: 6px 0 0; color: var(--text-c-1); font-size: 14px; }
 .preference-data {
   align-items: start;
   margin-top: 27px;
