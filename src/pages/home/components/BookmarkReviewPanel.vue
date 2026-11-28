@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReviewRow } from '@/domain/bookmark-review'
 
-const props = defineProps<{ changes: ReviewRow[]; isImport: boolean }>()
+const props = defineProps<{ changes: ReviewRow[]; emptyMessage: string }>()
 defineEmits<{ (event: 'apply' | 'cancel'): void }>()
 
 const { t } = useSettingStore()
@@ -47,7 +47,7 @@ function toggle(kind: Kind) {
       {{ t(`个人目录有 ${changes.length} 项待确认的更改。`, `${changes.length} proposed change${changes.length === 1 ? '' : 's'} to your personal bookmarks.`) }}
     </p>
     <p v-else class="summary">
-      {{ isImport ? t('没有要导入的新书签或文件夹。', 'No new bookmarks or folders to import.') : t('你的书签已整理完毕。', 'Your bookmarks are already organized.') }}
+      {{ emptyMessage }}
     </p>
     <div v-if="changes.length" class="groups">
       <div v-for="group in groups" :key="group.kind" class="review-group">

@@ -18,6 +18,11 @@ export interface BookmarkFolder {
   sites: Omit<Site, 'id'>[]
 }
 
+type Label = (item: { name: string; enName?: string }) => string
+
+const importedCategory = { name: '导入的书签', enName: 'Imported bookmarks' }
+const unfiledGroup = { name: '未归档', enName: 'Unfiled' }
+
 function allocateIds(catalog: Category[]) {
   const used = new Set<number>()
   for (const category of catalog) {
@@ -40,28 +45,30 @@ function importKey(site: Pick<Site, 'name' | 'url' | 'tags'>) {
   return JSON.stringify([site.name, site.url, [...site.tags ?? []].sort()])
 }
 
-export function previewImport(base: Category[], folders: BookmarkFolder[], categoryName: string, rootLabel: string): BookmarkReview {
+export function previewImport(base: Category[], folders: BookmarkFolder[], label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
   const allocate = allocateIds(catalog)
   const changes: ReviewRow[] = []
-  const category = catalog.find(item => item.name === categoryName) ?? { id: allocate(), name: categoryName, groupList: [] }
+  const category = catalog.find(item => item.name === importedCategory.name && item.enName === importedCategory.enName)
+    ?? { ...importedCategory, id: allocate(), groupList: [] }
   if (!catalog.includes(category))
     catalog.push(category)
 
   // Match repeated folder names by occurrence. A second import adds only new entries.
   const available = new Map<string, Group[]>()
   for (const group of category.groupList) {
-    const list = available.get(group.name) ?? []
+    const key = JSON.stringify([group.name, group.enName])
+    const list = available.get(key) ?? []
     list.push(group)
-    available.set(group.name, list)
+    available.set(key, list)
   }
   for (const folder of folders) {
-    const name = folder.path.length ? folder.path.join(' › ') : rootLabel
-    let group = available.get(name)?.shift()
+    const folderName: Pick<Group, 'name' | 'enName'> = folder.path.length ? { name: folder.path.join(' › ') } : unfiledGroup
+    let group = available.get(JSON.stringify([folderName.name, folderName.enName]))?.shift()
     if (!group) {
-      group = { id: allocate(), name, siteList: [] }
+      group = { id: allocate(), ...folderName, siteList: [] }
       category.groupList.push(group)
-      changes.push({ kind: 'folder', title: name, detail: categoryName })
+      changes.push({ kind: 'folder', title: label(group), detail: label(category) })
     }
     const counts = new Map<string, number>()
     for (const site of group.siteList) {
@@ -76,7 +83,7 @@ export function previewImport(base: Category[], folders: BookmarkFolder[], categ
         continue
       }
       group.siteList.push({ ...site, id: allocate() })
-      changes.push({ kind: 'add', title: site.name, detail: name, url: site.url })
+      changes.push({ kind: 'add', title: site.name, detail: label(group), url: site.url })
     }
   }
   return { catalog, changes }
@@ -86,7 +93,6 @@ function entries(catalog: Category[]) {
   return catalog.flatMap(category => category.groupList.flatMap(group => group.siteList.map(site => ({ category, group, site }))))
 }
 
-type Label = (item: { name: string; enName?: string }) => string
 interface Suggestion { group?: string; title?: string; tags?: string[] }
 
 function modelAddress(url: string) {
@@ -148,58 +154,36 @@ export function readModelSuggestions(raw: unknown, ids: number[]): Map<number, S
   return suggestions
 }
 
-export function localSuggestions(base: Category[], preset: Category[], label: Label): Map<number, Suggestion> {
-  const known = new Map<string, string>()
-  for (const { site, group } of entries(preset)) {
-    const host = new URL(site.url).hostname
-    // Shared hosts can have many unrelated projects. Only classify unambiguous hosts.
-    const name = label(group)
-    known.set(host, (known.has(host) && known.get(host) !== name) ? '' : name)
+export function previewDuplicates(base: Category[], label: Label): BookmarkReview {
+  const catalog = copySiteTree(base)
+  const changes: ReviewRow[] = []
+  for (const category of catalog) {
+    for (const group of category.groupList) {
+      const seen = new Set<string>()
+      group.siteList = group.siteList.filter((site) => {
+        const key = JSON.stringify([importKey(site), site.enName, site.bgColor, site.favicon])
+        if (seen.has(key)) {
+          changes.push({ kind: 'duplicate', title: label(site), detail: label(group), url: site.url })
+          return false
+        }
+        seen.add(key)
+        return true
+      })
+    }
   }
-  return new Map(entries(base).map(({ site }, id) => {
-    const url = new URL(site.url)
-    const group = known.get(url.hostname)
-    const cleaned = label(site).trim().replace(/\s+/g, ' ')
-    const title = (!cleaned || cleaned === site.url) ? url.hostname : cleaned
-    return [id, { group, title, tags: group ? [group] : [] }]
-  }))
+  return { catalog, changes }
 }
 
-export function previewOrganization(base: Category[], suggestions: Map<number, Suggestion>, label: Label, removeExactDuplicates: boolean): BookmarkReview {
+export function previewOrganization(base: Category[], suggestions: Map<number, Suggestion>, label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
   const allocate = allocateIds(catalog)
   const changes: ReviewRow[] = []
   const rows = entries(catalog)
-  const duplicates = new Set<Site>()
-  const intentionallyRepeatedUrls = new Set<string>()
-  if (removeExactDuplicates) {
-    const seenUrls = new Set<string>()
-    for (const category of catalog) {
-      for (const group of category.groupList) {
-        const seen = new Set<string>()
-        for (const site of group.siteList) {
-          const key = JSON.stringify([importKey(site), site.enName, site.bgColor, site.favicon])
-          if (seen.has(key)) {
-            duplicates.add(site)
-            changes.push({ kind: 'duplicate', title: label(site), detail: label(group), url: site.url })
-            continue
-          }
-          seen.add(key)
-          // A URL kept in two folders or with different metadata is a deliberate copy.
-          // Preserve both entries as filed so a later pass cannot collapse them.
-          if (seenUrls.has(site.url))
-            intentionallyRepeatedUrls.add(site.url)
-          seenUrls.add(site.url)
-        }
-        group.siteList = group.siteList.filter(site => !duplicates.has(site))
-      }
-    }
-  }
   const moving = new Set<Site>()
   const arrivals: { target: Group; site: Site }[] = []
   rows.forEach(({ category, group, site }, id) => {
     const suggestion = suggestions.get(id)
-    if (!suggestion || duplicates.has(site) || intentionallyRepeatedUrls.has(site.url))
+    if (!suggestion)
       return
     const title = label(site)
     if (suggestion.title && suggestion.title !== title) {

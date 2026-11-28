@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('local organization keeps intentionally filed copies and reaches a stable preview', async ({ page }) => {
+test('finding duplicates preserves groups, order, titles, tags and intentional copies', async ({ page }) => {
   const spotify = { name: 'Spotify', url: 'https://open.spotify.com/', tags: ['favorite'] }
   const album = { name: 'My album', url: 'https://open.spotify.com/album/example', tags: ['listening'] }
   const archive = [{
@@ -24,8 +24,8 @@ test('local organization keeps intentionally filed copies and reaches a stable p
   await page.goto('/')
   await page.evaluate(data => localStorage.setItem('cache', JSON.stringify(data)), archive)
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
-  await page.goto('/tools/bookmarks')
-  const preview = page.getByRole('button', { name: 'Organize bookmarks' })
+  await page.goto('/setting/bookmarks/import')
+  const preview = page.getByRole('button', { name: 'Find duplicates' })
   const apply = page.getByRole('button', { name: 'Apply changes' })
 
   await preview.click()
@@ -34,14 +34,13 @@ test('local organization keeps intentionally filed copies and reaches a stable p
   await apply.click()
 
   const organized = await saved()
-  const [personal, work, music] = organized[0].groupList
-  expect(personal.siteList).toEqual(archive[0].groupList[0].siteList.filter(site => [3, 5, 6].includes(site.id)))
-  expect(work).toEqual(archive[0].groupList[1])
-  expect(music).toMatchObject({ name: 'Music', siteList: [{ id: 7, tags: ['running', 'Music'] }] })
+  const expected = structuredClone(archive)
+  expected[0].groupList[0].siteList.splice(1, 1)
+  expect(organized).toEqual(expected)
 
   await page.reload()
   await preview.click()
-  await expect(page.getByText('Your bookmarks are already organized.')).toBeVisible()
+  await expect(page.getByText('No exact duplicates in the same folder.')).toBeVisible()
   await expect(apply).toHaveCount(0)
   expect(await saved()).toEqual(organized)
 })

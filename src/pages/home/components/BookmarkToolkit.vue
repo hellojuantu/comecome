@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
 import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '@/domain/browser-bookmarks'
-import { localSuggestions, modelBookmarks, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
+import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
-import { copyPreset } from '@/domain/preset'
 import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestLocalModel } from '@/utils/local-companion'
 
 const settings = useSettingStore()
@@ -13,11 +12,18 @@ const base = computed(() => sites.customCatalog ?? [])
 const fileInput = ref<HTMLInputElement>()
 const review = shallowRef<BookmarkReview>()
 const source = ref<'import' | 'local' | 'model'>('import')
-const reviewTitle = computed(() => source.value === 'import'
-  ? t('审阅导入', 'Review import')
-  : t('审阅整理建议', 'Review changes'))
+const reviewTitle = computed(() => ({
+  import: t('审阅导入', 'Review import'),
+  local: t('重复书签', 'Duplicate bookmarks'),
+  model: t('审阅整理建议', 'Review suggestions'),
+})[source.value])
+const emptyMessage = computed(() => ({
+  import: t('没有要导入的新书签或文件夹。', 'No new bookmarks or folders to import.'),
+  local: t('未找到同一文件夹中的完全相同的副本。', 'No exact duplicates in the same folder.'),
+  model: t('模型没有建议更改。', 'The model suggested no changes.'),
+})[source.value])
 const importButton = ref<HTMLButtonElement>()
-const organizeButton = ref<HTMLButtonElement>()
+const duplicatesButton = ref<HTMLButtonElement>()
 const modelButton = ref<HTMLButtonElement>()
 const titleElement = ref<HTMLHeadingElement>()
 const personalCount = computed(() => base.value.reduce((total, category) =>
@@ -71,8 +77,7 @@ async function importHtml() {
     if (request !== generation)
       return
     const { folders, skipped } = parseBrowserBookmarks(html)
-    const name = file.name.replace(/\.html?$/i, '') || t('浏览器书签', 'Browser bookmarks')
-    review.value = previewImport(base.value, folders, name, t('未归档', 'Unfiled'))
+    review.value = previewImport(base.value, folders, bookmarkLabel)
     if (skipped)
       status.value = t(`已跳过 ${skipped} 个非网页链接。`, `Skipped ${skipped} links without an HTTP or HTTPS address.`)
   }
@@ -85,10 +90,9 @@ async function importHtml() {
   }
 }
 
-function organize() {
+function findDuplicates() {
   begin('local')
-  const suggestions = localSuggestions(base.value, copyPreset().data, bookmarkLabel)
-  review.value = previewOrganization(base.value, suggestions, bookmarkLabel, true)
+  review.value = previewDuplicates(base.value, bookmarkLabel)
 }
 
 async function organizeWithModel() {
@@ -103,7 +107,7 @@ async function organizeWithModel() {
     if (request !== generation)
       return
     const suggestions = readModelSuggestions(raw, bookmarks.map(site => site.id))
-    review.value = previewOrganization(base.value, suggestions, bookmarkLabel, false)
+    review.value = previewOrganization(base.value, suggestions, bookmarkLabel)
   }
   catch (error) {
     if (request === generation && error instanceof LocalCompanionError && error.code === 'model-changed') {
@@ -128,7 +132,7 @@ watch(review, async (next, previous) => {
   if (next)
     titleElement.value?.focus()
   else if (previous)
-    ({ import: importButton, local: organizeButton, model: modelButton })[source.value].value?.focus()
+    ({ import: importButton, local: duplicatesButton, model: modelButton })[source.value].value?.focus()
 })
 
 function apply() {
@@ -151,21 +155,21 @@ function apply() {
 </script>
 
 <template>
-  <section class="tool-panel bookmark-toolkit" :aria-label="t('书签整理', 'Bookmark organizer')">
+  <section class="tool-panel bookmark-toolkit" :aria-label="t('导入书签', 'Import bookmarks')">
     <div v-show="!review" class="landing">
       <header class="tool-header">
-        <h2>{{ t('书签整理', 'Bookmark organizer') }}</h2>
+        <h2>{{ t('导入书签', 'Import bookmarks') }}</h2>
       </header>
       <p class="tool-description">
         {{ personalCount ? t(`个人目录中有 ${personalCount} 个书签。`, `${personalCount} personal bookmark${personalCount === 1 ? '' : 's'}.`) : t('从浏览器导出 HTML 文件，导入到个人目录。', 'Import an HTML file exported from your browser.') }}
       </p>
       <div class="tool-actions">
         <button ref="importButton" class="tool-button primary" type="button" :disabled="pending" @click="fileInput?.click()">
-          <span i-carbon:upload aria-hidden="true" />{{ t('导入书签', 'Import bookmarks') }}
+          <span i-carbon:upload aria-hidden="true" />{{ t('选择 HTML 文件', 'Choose HTML file') }}
         </button>
         <input ref="fileInput" type="file" accept=".htm,.html,text/html" hidden @change="importHtml">
-        <button v-if="personalCount" ref="organizeButton" class="tool-button" type="button" :disabled="pending" @click="organize">
-          {{ t('整理书签', 'Organize bookmarks') }}
+        <button v-if="personalCount" ref="duplicatesButton" class="tool-button" type="button" :disabled="pending" @click="findDuplicates">
+          {{ t('查找重复书签', 'Find duplicates') }}
         </button>
       </div>
       <details v-if="provider && batches" class="model">
@@ -188,7 +192,7 @@ function apply() {
           {{ t('发送并预览建议', 'Send and preview suggestions') }}
         </button>
         <p v-if="!eligible">
-          {{ t('此范围内有名称超过 512 个字符、名称为空或网址超过 8192 个字符的书签，可使用本机整理。', 'Local organization supports this selection. Model titles must be 1–512 characters and URLs up to 8,192 characters.') }}
+          {{ t('发送给模型的书签名称须为 1–512 个字符，网址最多 8192 个字符。', 'Model titles must be 1–512 characters and URLs up to 8,192 characters.') }}
         </p>
       </details>
     </div>
@@ -198,7 +202,7 @@ function apply() {
           {{ reviewTitle }}
         </h2>
       </header>
-      <BookmarkReviewPanel :changes="review.changes" :is-import="source === 'import'" @apply="apply" @cancel="reset">
+      <BookmarkReviewPanel :changes="review.changes" :empty-message="emptyMessage" @apply="apply" @cancel="reset">
         <p v-if="status" role="status">
           {{ status }}
         </p>
