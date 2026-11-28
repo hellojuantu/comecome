@@ -1,7 +1,7 @@
 
 # ComeCome
 
-[ComeCome](https://c2tab.com/) is a minimal browser start page for searching the web and organizing bookmarks.
+[ComeCome](https://c2tab.com/) is a browser start page for web search and bookmarks.
 
 ![ComeCome home page](public/img/index.png)
 
@@ -9,7 +9,7 @@
 
 ## Features
 
-- Edit bookmarks and drag them to reorder them.
+- Edit bookmarks or drag them into a new order.
 - Choose a search engine and get suggestions from supported engines.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. ComeCome keeps your custom catalog when you switch sources.
