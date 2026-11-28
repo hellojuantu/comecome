@@ -166,6 +166,29 @@ test('@gemini opens the Chrome shortcut URL and leaves the selected destination 
   expect(clipboard).toEqual([])
 })
 
+for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
+  test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
+    const { input, picker, outbound } = await launch({ page, context })
+    await picker.selectOption('claude')
+    await input.fill(term)
+    expect(outbound).toEqual([])
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === term)
+  })
+}
+
+test('asking for a personal bookmark keeps even an unmatched query local', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  await input.fill('find my saved private project not in the catalog')
+  await input.press('Enter')
+  await expect(page.getByRole('status')).toContainText('No matching bookmarks')
+  await expect(page).toHaveURL('/')
+  expect(outbound).toEqual([])
+  await input.fill('find my saved Private Atlas')
+  await input.press('Enter')
+  await expect(page).toHaveURL('https://project.example/atlas')
+})
+
 test('bookmark commands and natural queries search the saved catalog privately', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
   const choices = page.getByRole('listbox').getByRole('option')

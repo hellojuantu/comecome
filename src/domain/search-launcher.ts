@@ -10,6 +10,18 @@ type Query =
   | { kind: 'command'; command: Command; term: string }
   | { kind: 'choices'; commands: Command[] }
 
+function asksForSavedBookmark(term: string) {
+  if (/^my (?:saved|bookmarks?)\b|^(?:在?我的(?:书签|收藏)|我(?:保存|收藏)的)/i.test(term))
+    return true
+
+  const asksToFind = /^(?:(?:please|can you|could you|help me|i want to)\s+)*(?:find|show|open|search|look for|where(?:'s| is| are)|which of my)\b/i.test(term)
+  if (asksToFind)
+    return /\b(?:my (?:saved|bookmarks?|links?|sites?|tools?|pages?)|that (?:bookmark|site|tool|page|link)|i (?:saved|bookmarked|use))\b/i.test(term)
+
+  const asksToFindInChinese = /^(?:请|麻烦|帮我|我想|能不能|你能|可以)*(?:找|查|搜|打开|显示)/.test(term)
+  return asksToFindInChinese && /那个|那条|我的(?:书签|收藏)|我(?:之前|以前|曾经)?(?:保存|收藏)/.test(term)
+}
+
 export function parseLauncherQuery(value: string): Query {
   const term = value.trim()
   if (term.startsWith('@')) {
@@ -22,7 +34,7 @@ export function parseLauncherQuery(value: string): Query {
   }
 
   let intent: Intent = 'web'
-  if (/\b(?:bookmarks?|my saved|that (?:site|tool)|(?:site|tool|page) I (?:saved|use)|(?:find|show|open) (?:me )?(?:my |the |a |that )(?:site|tool|page))\b|书签|收藏夹|我收藏|帮我找|找那个/i.test(term))
+  if (asksForSavedBookmark(term))
     intent = 'bookmarks'
   else if (/\b(?:research|studies|study|papers?|citations?|evidence|systematic review)\b|研究|文献|论文|综述|证据/i.test(term))
     intent = 'research'
