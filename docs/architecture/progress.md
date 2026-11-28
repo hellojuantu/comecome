@@ -161,3 +161,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Quick Add dialog lifetime
 
 - Moved the visibility, error, and saving state to the dialog session that owns each submission. A write can finish after navigating away. A new dialog remains editable even if the earlier write is still queued, and stays open when that write completes.
+
+## Browser verification
+
+- Share one browser test fixture that fails the next write to a selected storage key. The editor, import, preferences, and backup tests all use it to verify rollback and retry.
+- Run the browser suite in Chromium and WebKit in CI. The test that injects touch events through CDP runs in Chromium. Both engines test WebDAV against the same local HTTP fixture.

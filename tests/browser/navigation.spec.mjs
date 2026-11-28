@@ -182,7 +182,8 @@ for (const width of [639, 640]) {
 test.describe('mobile bookmark editing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context }) => {
+  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Touch event injection uses the Chrome DevTools Protocol.')
     await page.goto('/setting/bookmarks')
     const bookmarks = page.locator('.site-grid').first().getByRole('button')
     await expect(bookmarks).toHaveCount(6)

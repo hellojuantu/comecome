@@ -116,7 +116,7 @@ The clock displays hours and minutes. The project removed unused lunar and Grego
 
 ## Continuous integration
 
-Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and runs the Chromium browser checks. Development and CI use npm and the same `package-lock.json`.
+Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and tests that build in Chromium and WebKit. The simulated long-press drag runs in Chromium because it uses the Chrome DevTools Protocol. Development and CI use npm and the same `package-lock.json`.
 
 ## Dependency direction
 

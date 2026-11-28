@@ -46,11 +46,12 @@ npm run check:types
 npm run build
 ```
 
-The browser tests use the production build. Install the Chromium headless shell once, then run the tests after building.
+The browser tests use the production build. Install the browsers once, then run the tests after building.
 
 ```sh
-npx playwright install --only-shell chromium
+npx playwright install --only-shell chromium webkit
 npm run check:browser
+npm run check:browser -- --browser=webkit
 ```
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
