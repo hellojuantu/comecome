@@ -74,9 +74,9 @@ function scoreBookmark({ site, category, group }: BookmarkSearchResult, url: URL
   return score / terms.length
 }
 
-export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language): BookmarkSearchResult[] {
+export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language, browseWhenEmpty = false): BookmarkSearchResult[] {
   const phrase = normalize(query.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, ''))
-  if (!phrase)
+  if (!phrase && (!browseWhenEmpty || query.trim()))
     return []
 
   const words = new Intl.Segmenter(locale, { granularity: 'word' }).segment(phrase)
@@ -87,9 +87,11 @@ export function searchBookmarks(catalog: readonly Category[], query: string, loc
       for (const site of group.siteList) {
         const result = { site, category, group }
         const url = new URL(site.url)
-        const score = scoreBookmark(result, url, phrase, terms, locale)
+        const score = phrase ? scoreBookmark(result, url, phrase, terms, locale) : 1
         if (score > (ranked.get(url.href)?.score ?? 0))
           ranked.set(url.href, { result, score })
+        if (!phrase && ranked.size === 5)
+          return [...ranked.values()].map(item => item.result)
       }
     }
   }

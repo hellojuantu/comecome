@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '../src/domain/bookmark-mention.ts'
 import { searchBookmarks } from '../src/domain/bookmark-search.ts'
 
 const group = {
@@ -42,6 +43,31 @@ assert.equal(hit.category, category)
 assert.equal(hit.group, group)
 assert.equal(hit.site, group.siteList[2])
 assert.deepEqual(catalog, original)
+assert.deepEqual(searchBookmarks(catalog, '', 'en', true).map(({ site }) => site.id), [1, 2, 3, 4, 5])
+assert.deepEqual(searchBookmarks(catalog, '?!', 'en', true), [])
+
+for (const text of ['mail@example.org', 'https://user@example.org', 'text @target done'])
+  assert.equal(bookmarkMentionAt(text, text.length, []), undefined)
+
+const draft = 'Compare (@remainder) with the original'
+const range = bookmarkMentionAt(draft, 11, [])
+assert.deepEqual(range, { start: 9, end: 19, term: 'r' })
+const reference = { label: 'Site [A]', url: 'https://example.org/v(2)?q=x#top' }
+const inserted = insertBookmarkMention(draft, range, reference)
+assert.equal(inserted.value, 'Compare (@Site [A]) with the original')
+assert.equal(inserted.cursor, 18)
+assert.equal(bookmarkMentionAt(inserted.value, inserted.cursor, [inserted.mention]), undefined)
+assert.equal(expandBookmarkMentions(inserted.value, [inserted.mention]), 'Compare ([Site \\[A\\]](https://example.org/v%282%29?q=x#top)) with the original')
+
+const moved = `Please ${inserted.value}`
+assert.equal(expandBookmarkMentions(moved, retainBookmarkMentions(inserted.value, moved, [inserted.mention])), 'Please Compare ([Site \\[A\\]](https://example.org/v%282%29?q=x#top)) with the original')
+const edited = inserted.value.replace('Site', 'Sits')
+assert.deepEqual(retainBookmarkMentions(inserted.value, edited, [inserted.mention]), [])
+
+const duplicateText = `@Site [A] ${inserted.value}`
+const shifted = retainBookmarkMentions(inserted.value, duplicateText, [inserted.mention])
+assert.equal(shifted[0].start, 19)
+assert.equal(expandBookmarkMentions(duplicateText, shifted), '@Site [A] Compare ([Site \\[A\\]](https://example.org/v%282%29?q=x#top)) with the original')
 
 const { data } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
 assert.ok(searchBookmarks(data, '部署静态网站', 'zh-CN').some(({ site }) => site.url === 'https://vercel.com/'))

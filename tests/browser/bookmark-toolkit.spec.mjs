@@ -281,7 +281,7 @@ test('a new user can import into a personal directory without copying the built-
   await expect(page.getByRole('button', { name: 'Find duplicates' })).toBeVisible()
   await page.goto('/')
   const input = page.getByRole('search').locator('input[role="combobox"]')
-  await input.fill('@bookmarks Separate fragment')
+  await input.fill('@separate')
   await expect(page.getByRole('listbox').getByRole('option', { name: /Separate fragment/ })).toBeVisible()
 })
 

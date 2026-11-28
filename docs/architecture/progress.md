@@ -89,4 +89,5 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Bound the bookmark editor's draft and save to the same opened session. Browser checks cover saves waiting for a lock, the browser history, and Quick saves arriving in the same tab.
 - Added a return link from Local connections to About using the same layout as bookmark import.
 - Moved Restore defaults to the left of the preferences action bar. The WebDAV form uses a compact width and the same neutral control colors as the bookmark editor. Browser tests cover compact layouts, palette changes, and reset confirmation.
-- Added npm and arXiv shortcuts to the home input. Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
+- Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
+- Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.

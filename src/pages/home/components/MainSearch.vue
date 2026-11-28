@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { vOnClickOutside } from '@vueuse/components'
 import AppSelect from '@/components/AppSelect.vue'
+import type { BookmarkMention } from '@/domain/bookmark-mention'
+import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
 import { searchBookmarks } from '@/domain/bookmark-search'
 import type { Provider } from '@/domain/search-launcher'
 import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
@@ -18,10 +22,16 @@ const sites = useSiteStore()
 const { t } = settings
 const input = ref<HTMLInputElement>()
 const query = ref('')
+const mentions = ref<BookmarkMention[]>([])
+const caret = ref<number>()
+let editSelection: { start: number; end: number } | undefined
+const composing = ref(false)
 const active = ref(false)
 const selectedIndex = ref(-1)
 const provider = ref<Provider>('chatgpt')
-const providerOptions = providers.map(value => ({ label: destinations[value].label, value }))
+const providerOptions = computed(() => providers
+  .filter(value => value !== 'google' || !mentions.value.length)
+  .map(value => ({ label: destinations[value].label, value })))
 const platform = computed(() => destinations[provider.value])
 const platformIcon = computed(() => {
   const host = siteHost(platform.value.home)
@@ -31,30 +41,41 @@ const placeholder = computed(() => provider.value === 'google'
   ? t('用 Google 搜索', 'Search Google')
   : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
 const parsed = computed(() => parseLauncherQuery(query.value))
-const bookmarks = computed(() => {
-  const search = parsed.value
-  if ((search.kind !== 'text' && !(search.kind === 'command' && search.command === 'bookmarks')) || !search.term)
-    return []
-  return searchBookmarks(sites.customCatalog ?? sites.visibleData, search.term, settings.locale)
+const activeMention = computed(() => {
+  if (active.value && !composing.value && caret.value !== undefined && parsed.value.kind === 'text')
+    return bookmarkMentionAt(query.value, caret.value, mentions.value)
+  return undefined
 })
 
 type Option =
-  | { kind: 'link'; label: string; url: string; detail?: string }
-  | { kind: 'command'; label: string; prefix: string }
+  | { kind: 'link' | 'mention'; label: string; url: string; detail?: string }
   | { kind: 'addBookmark'; label: string; detail: string; url: string }
   | { kind: 'openSettings'; label: string; detail: string }
+
+function bookmarkOptions(term: string, kind: 'mention' | 'link'): Option[] {
+  const catalog = kind === 'mention' ? sites.visibleData : (sites.customCatalog ?? sites.visibleData)
+  return searchBookmarks(catalog, term, settings.locale, kind === 'mention').map(({ site, category, group }) => ({
+    kind,
+    label: settings.bookmarkLabel(site),
+    url: site.url,
+    detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), kind === 'mention' ? siteHost(site.url) : undefined].filter(Boolean).join(' · '),
+  }))
+}
 
 function toolOption(tool: Parameters<typeof toolAction>[0], term: string): Option {
   return { kind: 'link', ...toolAction(tool, term) }
 }
 
 const options = computed<Option[]>(() => {
-  if (!active.value || !query.value.trim())
+  if (!active.value || composing.value || !query.value.trim())
+    return []
+
+  if (activeMention.value)
+    return bookmarkOptions(activeMention.value.term, 'mention')
+  if (mentions.value.length)
     return []
 
   const search = parsed.value
-  if (search.kind === 'choices')
-    return search.commands.map(name => ({ kind: 'command', label: `@${name}`, prefix: `@${name} ` }))
   if (search.kind === 'actions') {
     return search.names.map(name => name === 'add'
       ? { kind: 'addBookmark', label: '/add', detail: t('添加书签', 'Add a bookmark'), url: search.argument }
@@ -63,17 +84,7 @@ const options = computed<Option[]>(() => {
   if (search.kind === 'unknownAction')
     return []
 
-  const local = bookmarks.value.map(({ site, category, group }): Option => ({
-    kind: 'link',
-    label: settings.bookmarkLabel(site),
-    url: site.url,
-    detail: `${settings.bookmarkLabel(category)} · ${settings.bookmarkLabel(group)}`,
-  }))
-  if (search.kind === 'command') {
-    if (!search.term)
-      return []
-    return search.command === 'bookmarks' ? local : [toolOption(search.command, search.term)]
-  }
+  const local = bookmarkOptions(search.term, 'link')
   if (search.intent === 'bookmarks')
     return local
 
@@ -88,8 +99,8 @@ const submitLabel = computed(() => {
   const search = parsed.value
   if (selected.value)
     return selected.value.label
-  if (search.kind === 'command' && search.command !== 'bookmarks')
-    return destinations[search.command].label
+  if (mentions.value.length)
+    return placeholder.value
   if (search.kind === 'actions' && options.value.length === 1)
     return options.value[0].label
   if (search.kind !== 'text' || search.intent === 'bookmarks')
@@ -97,25 +108,60 @@ const submitLabel = computed(() => {
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
 })
 const hint = computed(() => {
-  if (!active.value || options.value.length)
+  if (!active.value || composing.value || options.value.length)
     return ''
   if (!query.value.trim())
-    return t('输入 @ 查看快捷指令，输入 / 查看操作。', 'Type @ for shortcuts or / for actions.')
+    return t('输入 @ 引用书签，输入 / 查看操作。', 'Type @ to mention a bookmark or / for actions.')
   const search = parsed.value
-  if (search.kind === 'unknownAction')
-    return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
-  if (search.kind === 'choices')
-    return t('没有这个指令。输入 @ 查看指令。', 'Unknown command. Type @ to see commands.')
-  if (search.kind === 'command' && !search.term)
-    return t(`在 @${search.command} 后输入关键词。`, `Type your query after @${search.command}.`)
-  if ((search.kind === 'command' && search.command === 'bookmarks') || (search.kind === 'text' && search.intent === 'bookmarks'))
+  if (activeMention.value || (!mentions.value.length && search.kind === 'text' && search.intent === 'bookmarks'))
     return t('没有找到匹配的书签。', 'No matching bookmarks.')
+  if (!mentions.value.length && search.kind === 'unknownAction')
+    return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
   return ''
 })
 
-watch([query, provider], () => {
-  selectedIndex.value = -1
+watch([query, provider, activeMention], () => {
+  selectedIndex.value = activeMention.value ? 0 : -1
 }, { flush: 'sync' })
+
+function syncCaret() {
+  const start = input.value?.selectionStart
+  caret.value = start === input.value?.selectionEnd ? start ?? undefined : undefined
+}
+
+function setQuery(value: string, start?: number) {
+  if (query.value === value)
+    return
+  mentions.value = retainBookmarkMentions(query.value, value, mentions.value, start)
+  query.value = value
+}
+
+function rememberEdit() {
+  const field = input.value
+  if (field && field.selectionStart !== null && field.selectionEnd !== null)
+    editSelection = { start: field.selectionStart, end: field.selectionEnd }
+}
+
+function onInput() {
+  const field = input.value
+  if (!field)
+    return
+  const selection = editSelection
+  editSelection = undefined
+  if (selection && selection.start < selection.end && query.value === field.value)
+    mentions.value = mentions.value.filter(item => item.end <= selection.start || item.start >= selection.end)
+  const start = selection ? Math.min(selection.start, field.selectionStart ?? selection.start) : undefined
+  setQuery(field.value, start)
+  syncCaret()
+  active.value = true
+}
+
+function activate() {
+  syncCaret()
+  active.value = true
+}
+
+useEventListener(document, 'selectionchange', syncCaret)
 
 function dismiss() {
   active.value = false
@@ -132,12 +178,21 @@ function open(url: string) {
 }
 
 function choose(option: Option) {
-  if (option.kind === 'command') {
-    query.value = option.prefix
+  if (option.kind === 'mention') {
+    const range = activeMention.value
+    if (!range)
+      return
+    const inserted = insertBookmarkMention(query.value, range, option)
+    setQuery(inserted.value, range.start)
+    mentions.value = [...mentions.value, inserted.mention].sort((a, b) => a.start - b.start)
+    if (provider.value === 'google')
+      provider.value = 'chatgpt'
+    caret.value = inserted.cursor
     input.value?.focus()
+    nextTick(() => input.value?.setSelectionRange(inserted.cursor, inserted.cursor))
   }
   else if (option.kind === 'addBookmark' || option.kind === 'openSettings') {
-    query.value = ''
+    setQuery('')
     dismiss()
     input.value?.blur()
     if (option.kind === 'addBookmark')
@@ -151,20 +206,32 @@ function choose(option: Option) {
 }
 
 function submit() {
-  active.value = true
+  if (composing.value)
+    return
   if (selected.value) {
     choose(selected.value)
     return
   }
+  if (activeMention.value) {
+    if (options.value[0])
+      choose(options.value[0])
+    return
+  }
+  if (mentions.value.length) {
+    open(toolAction(provider.value, expandBookmarkMentions(query.value, mentions.value).trim()).url)
+    return
+  }
   const search = parsed.value
-  if (search.kind === 'choices' || search.kind === 'unknownAction')
+  if (search.kind === 'unknownAction')
     return
   if (search.kind === 'actions') {
+    active.value = true
     if (options.value.length === 1)
       choose(options.value[0])
     return
   }
-  if (search.kind === 'command' || search.intent === 'bookmarks') {
+  if (search.intent === 'bookmarks') {
+    active.value = true
     if (options.value[0])
       choose(options.value[0])
     return
@@ -177,8 +244,11 @@ function navigate(event: KeyboardEvent, step: number) {
     return
   event.preventDefault()
   active.value = true
-  const count = options.value.length + 1
-  selectedIndex.value = (selectedIndex.value + 1 + step + count) % count - 1
+  const first = activeMention.value ? 0 : -1
+  const count = options.value.length - first
+  if (!options.value.length)
+    return
+  selectedIndex.value = first + (selectedIndex.value - first + step + count) % count
   nextTick(() => document.getElementById(`web-option-${selectedIndex.value}`)?.scrollIntoView({ block: 'nearest' }))
 }
 
@@ -208,15 +278,16 @@ useEventListener('keydown', (event: KeyboardEvent) => {
         </template>
       </AppSelect>
       <input
-        ref="input" v-model="query" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
+        ref="input" :value="query" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
         role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="!!options.length"
         :aria-activedescendant="selected ? `web-option-${selectedIndex}` : undefined" aria-keyshortcuts="/ Control+K Meta+K"
-        @input="active = true" @focus="active = true" @keydown.enter="(event) => { if (!event.isComposing && event.keyCode !== 229) submit() }"
+        @beforeinput="rememberEdit" @input="onInput" @focus="activate" @click="activate" @keyup="syncCaret"
+        @compositionstart="composing = true" @compositionend="composing = false; onInput()" @keydown.enter="(event) => { if (!event.isComposing && event.keyCode !== 229) submit() }"
         @keydown.down.exact="navigate($event, 1)" @keydown.up.exact="navigate($event, -1)"
         @keydown.ctrl.n.exact="navigate($event, 1)" @keydown.ctrl.p.exact="navigate($event, -1)"
         @keydown.esc="dismiss"
       >
-      <button v-if="query" type="button" class="search-action clear-query" :aria-label="t('清空搜索', 'Clear search')" @click="query = ''; input?.focus()">
+      <button v-if="query" type="button" class="search-action clear-query" :aria-label="t('清空搜索', 'Clear search')" @click="setQuery(''); input?.focus()">
         <span i-carbon:close aria-hidden="true" />
       </button>
       <button type="button" class="search-action" :aria-label="submitLabel" @click="submit">
@@ -227,7 +298,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"
           @mousedown.prevent @click="choose(item)"
         >
-          <span>{{ item.label }}</span><small v-if="item.kind !== 'command' && item.detail">{{ item.detail }}</small>
+          <span>{{ item.label }}</span><small v-if="item.detail">{{ item.detail }}</small>
         </li>
       </ul>
       <div v-if="hint" class="suggestions launcher-status" role="status">

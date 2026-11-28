@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 
-const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.npmjs\.com|arxiv\.org|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
+const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
 
-async function launch({ page, context }, preferences = {}) {
-  await page.addInitScript((settings) => {
+async function launch({ page, context }, preferences = {}, additionalSites = []) {
+  await page.addInitScript(({ settings, additionalSites }) => {
     localStorage.setItem('settings', JSON.stringify(settings))
     localStorage.setItem('cache', JSON.stringify([{
       id: 1,
@@ -15,10 +15,11 @@ async function launch({ page, context }, preferences = {}) {
         siteList: [
           { id: 3, name: 'Private Atlas', url: 'https://project.example/atlas' },
           { id: 4, name: 'Vercel', url: 'https://vercel.com/' },
+          ...additionalSites,
         ],
       }],
     }]))
-  }, { locale: 'en', catalogSource: 'global', openInNewTab: false, ...preferences })
+  }, { settings: { locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }, additionalSites })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
   await page.addInitScript(() => {
@@ -46,7 +47,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
   await expect(picker).toHaveAccessibleName('Destination')
   await expect(picker).toHaveValue('chatgpt')
-  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Google'])
+  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
   const icon = page.getByRole('search').locator('.provider-icon')
   await expect(icon).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#chatgpt\.com$/)
   await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
@@ -72,7 +73,6 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
 
 for (const [id, label, action, host, path] of [
   ['claude', 'Claude', 'Ask Claude', 'claude.ai', '/new'],
-  ['gemini', 'Gemini', 'Ask Gemini', 'gemini.google.com', '/app'],
   ['perplexity', 'Perplexity', 'Ask Perplexity', 'www.perplexity.ai', '/search'],
   ['google', 'Google', 'Search Google', 'www.google.com', '/search'],
 ]) {
@@ -124,7 +124,7 @@ for (const locale of ['en', 'zh-CN']) {
     await page.waitForTimeout(350)
     expect(outbound).toEqual([])
     await input.press('Enter')
-    await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === term && url.searchParams.get('hints') === 'search')
+    await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === term)
     expect(outbound).toHaveLength(1)
     expect(clipboard).toEqual([])
   })
@@ -142,50 +142,96 @@ test('a technical question offers GitHub and a keyboard choice opens the matchin
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
 })
 
-test('the @ menu puts personal bookmarks first, followed by source shortcuts', async ({ page, context }) => {
-  const { input, picker, outbound } = await launch({ page, context })
-  await picker.selectOption('gemini')
-  await input.fill('@')
+test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
+  await picker.selectOption('claude')
+  await input.fill('Explain @ver')
   const choices = page.getByRole('listbox').getByRole('option')
-  await expect(choices).toHaveText(['@bookmarks', '@github', '@npm', '@arxiv'])
+  await expect(choices).toHaveCount(1)
+  await expect(choices.first()).toContainText('Vercel')
   await input.press('ArrowDown')
   await input.press('Enter')
-  await expect(input).toHaveValue('@bookmarks ')
-  await input.fill('@g')
-  await expect(choices).toHaveText(['@github'])
-  await choices.click()
-  await expect(input).toHaveValue('@github ')
-  const term = 'example C++ & 中文'
-  await input.fill(`@github ${term}`)
+  await expect(input).toHaveValue('Explain @Vercel ')
+  await expect(page).toHaveURL('/')
   expect(outbound).toEqual([])
+  await input.type('deployment')
   await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term && url.searchParams.get('type') === 'Repositories')
+  await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === 'Explain [Vercel](https://vercel.com/) deployment')
+  expect(outbound).toHaveLength(1)
+  expect(clipboard).toEqual([])
 })
 
-for (const [command, label, expectedURL] of [
-  ['npm', 'npm', 'https://www.npmjs.com/search?q=C%2B%2B+%26+100%25+%E4%B8%AD%E6%96%87'],
-  ['arxiv', 'arXiv', 'https://arxiv.org/search/?query=C%2B%2B+%26+100%25+%E4%B8%AD%E6%96%87&searchtype=all'],
-]) {
-  test(`@${command} opens the encoded query and keeps the selected AI destination`, async ({ page, context }) => {
-    await page.setViewportSize({ width: 320, height: 680 })
-    const { input, picker, outbound } = await launch({ page, context }, { openInNewTab: true })
-    await picker.selectOption('gemini')
-    await input.fill(`@${command[0]}`)
-    const option = page.getByRole('option', { name: `@${command}`, exact: true })
-    await option.click()
-    await expect(input).toHaveValue(`@${command} `)
-    await input.press('Enter')
-    await expect(page.getByRole('status')).toContainText(`Type your query after @${command}`)
-    await input.fill(`@${command} C++ & 100% 中文`)
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(label)
-    expect(outbound).toEqual([])
-    const popup = page.waitForEvent('popup')
-    await input.press('Enter')
-    await expect(await popup).toHaveURL(expectedURL)
-    await expect(picker).toHaveValue('gemini')
-    expect(outbound).toEqual([expectedURL])
-  })
-}
+test('a mention switches Google to ChatGPT and retains the requested action', async ({ page, context }) => {
+  const { input, picker, outbound } = await launch({ page, context })
+  await picker.selectOption('google')
+  await input.fill('Summarize @ver')
+  await page.getByRole('listbox').getByRole('option').filter({ hasText: 'Vercel' }).click()
+  await expect(picker).toHaveValue('chatgpt')
+  await expect(input).toHaveValue('Summarize @Vercel ')
+  await input.type('and explain deployment')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Summarize [Vercel](https://vercel.com/) and explain deployment' && !url.searchParams.has('hints'))
+})
+
+test('mention results follow the active directory and send the requested task', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, { catalogSource: 'global' })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@private')
+  await expect(choices.filter({ hasText: 'Private Atlas' })).toHaveCount(0)
+  await input.fill('@x')
+  await choices.filter({ has: page.getByText('X', { exact: true }) }).click()
+  await expect(input).toHaveValue('@X ')
+  await input.pressSequentially('explain how Lists work')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[X](https://x.com/) explain how Lists work')
+})
+
+test('bare @ lists active catalog bookmarks and Escape dismisses the results', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@')
+  await expect(choices).toHaveCount(2)
+  await expect(choices.nth(0)).toContainText('Private Atlas')
+  await expect(choices.nth(1)).toContainText('Vercel')
+  await input.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(input).toHaveValue('@')
+  expect(outbound).toEqual([])
+})
+
+test('multiple inline mentions retain their text and become links when sent', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('Compare @ver')
+  await choices.filter({ hasText: 'Vercel' }).click()
+  await input.type('and @pri')
+  await choices.filter({ hasText: 'Private Atlas' }).click()
+  await expect(input).toHaveValue('Compare @Vercel and @Private Atlas ')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Compare [Vercel](https://vercel.com/) and [Private Atlas](https://project.example/atlas)')
+})
+
+test('removing one of two same-title mentions keeps only the selected URL', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, {}, [
+    { id: 5, name: 'Guide', url: 'https://alpha.example/guide' },
+    { id: 6, name: 'Guide', url: 'https://beta.example/guide' },
+  ])
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@gui')
+  await choices.filter({ hasText: 'alpha.example' }).click()
+  await input.pressSequentially('@gui')
+  await choices.filter({ hasText: 'beta.example' }).click()
+  await expect(input).toHaveValue('@Guide @Guide ')
+  await input.evaluate(field => field.setSelectionRange(0, 7))
+  await input.press('Backspace')
+  await input.press('End')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[Guide](https://beta.example/guide)')
+})
 
 for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
   test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
@@ -210,34 +256,14 @@ test('asking for a personal bookmark keeps even an unmatched query local', async
   await expect(page).toHaveURL('https://project.example/atlas')
 })
 
-test('bookmark commands and natural queries search the saved catalog privately', async ({ page, context }) => {
+test('natural bookmark queries search the saved catalog privately', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('帮我找那个部署静态网站的工具')
   await expect(choices).toHaveCount(1)
   await expect(choices.first()).toContainText('Vercel')
-  await page.waitForTimeout(250)
   await input.fill('Private Atlas')
   await expect(choices.filter({ hasText: 'Private Atlas' })).toContainText('Work · Projects')
-  await page.waitForTimeout(250)
-  await input.fill('@bookmarks missing-secret')
-  await expect(page.getByRole('status')).toContainText('No matching bookmarks')
-  await input.press('Enter')
-  await page.waitForTimeout(250)
-  expect(outbound).toEqual([])
-  await input.fill('@bookmarks Private Atlas')
-  await choices.first().click()
-  await expect(page).toHaveURL('https://project.example/atlas')
-})
-
-test('unsupported commands keep the prompt local', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  for (const command of ['chatgpt', 'claude', 'gemini', 'perplexity', 'google', 'unknown']) {
-    await input.fill(`@${command} private text`)
-    await input.press('Enter')
-    await expect(page.getByRole('status')).toContainText('Unknown command')
-    await expect(input).toHaveValue(`@${command} private text`)
-  }
   expect(outbound).toEqual([])
 })
 
@@ -280,12 +306,12 @@ test.describe('mobile actions', () => {
     await page.setViewportSize({ width: 320, height: 680 })
     const { input, outbound, clipboard } = await launch({ page, context })
     await input.tap()
-    await expect(page.getByRole('status')).toHaveText('Type @ for shortcuts or / for actions.')
+    await expect(page.getByRole('status')).toBeVisible()
     await input.fill('@')
     const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
-    await expect(choices).toHaveText(['@bookmarks', '@github', '@npm', '@arxiv'])
-    await choices.first().tap()
-    await expect(input).toHaveValue('@bookmarks ')
+    await expect(choices).toHaveCount(2)
+    await choices.filter({ hasText: 'Vercel' }).tap()
+    await expect(input).toHaveValue('@Vercel ')
     await input.fill('/s')
     await expect(choices).toHaveText(['/settingsOpen preferences'])
     await choices.first().tap()
@@ -298,7 +324,7 @@ test.describe('mobile actions', () => {
 
 test('retired, unknown and invalid actions stay local', async ({ page, context }) => {
   const { input, outbound, clipboard } = await launch({ page, context })
-  for (const value of ['/summarize private notes', '/compare A B', '/translate secret', '/mystery', '/settings extra', '@gemini /add', '@github /settings']) {
+  for (const value of ['/summarize private notes', '/compare A B', '/translate secret', '/mystery', '/settings extra']) {
     await input.fill(value)
     await input.press('Enter')
     await expect(page.getByRole('status')).toBeVisible()

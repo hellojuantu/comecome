@@ -14,8 +14,8 @@ A minimal start page for the AI era.
 ## Features
 
 - Edit bookmarks or drag them into a new order.
-- ChatGPT is the default destination. Use the icon selector to switch to Claude, Gemini, Perplexity, or Google. Press Enter to open your question in the selected service.
-- Type `@` to find saved bookmarks, search GitHub repositories, look up npm packages, or find arXiv papers. Type `/` to add a bookmark or open preferences.
+- ChatGPT is the default destination. Use the icon selector to switch to Claude, Perplexity, or Google. Press Enter to open the selected service with your question.
+- Type `@` to find a bookmark and attach its link to an AI question. For example, select `@Vercel` and ask how to deploy a static site. Type `/` to add a bookmark or open preferences.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day.

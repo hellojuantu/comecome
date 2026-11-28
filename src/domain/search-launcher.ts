@@ -1,8 +1,6 @@
-export const providers = ['chatgpt', 'claude', 'gemini', 'perplexity', 'google'] as const
+export const providers = ['chatgpt', 'claude', 'perplexity', 'google'] as const
 export type Provider = typeof providers[number]
-const commands = ['bookmarks', 'github', 'npm', 'arxiv'] as const
-type Command = typeof commands[number]
-type Tool = Provider | Exclude<Command, 'bookmarks'>
+type Tool = Provider | 'github'
 
 const actions = ['add', 'settings'] as const
 type Action = typeof actions[number]
@@ -10,8 +8,6 @@ type Action = typeof actions[number]
 type Intent = 'web' | 'code' | 'research' | 'bookmarks'
 type Query =
   | { kind: 'text'; term: string; intent: Intent }
-  | { kind: 'command'; command: Command; term: string }
-  | { kind: 'choices'; commands: Command[] }
   | { kind: 'actions'; names: Action[]; argument: string }
   | { kind: 'unknownAction' }
 
@@ -29,18 +25,6 @@ function asksForSavedBookmark(term: string) {
 
 export function parseLauncherQuery(value: string): Query {
   const term = value.trim()
-  if (term.startsWith('@')) {
-    const name = term.slice(1).split(/\s+/, 1)[0]
-    const argument = term.slice(1 + name.length).trimStart()
-    const command = commands.find(item => item === name.toLowerCase())
-    if (command) {
-      if (argument.startsWith('/'))
-        return { kind: 'unknownAction' }
-      return { kind: 'command', command, term: argument }
-    }
-    return { kind: 'choices', commands: argument ? [] : commands.filter(item => item.startsWith(name.toLowerCase())) }
-  }
-
   if (term.startsWith('/')) {
     const name = term.slice(1).split(/\s+/, 1)[0].toLowerCase()
     const argument = term.slice(1 + name.length).trim()
@@ -60,19 +44,16 @@ export function parseLauncherQuery(value: string): Query {
 }
 
 export const destinations = {
-  chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '?hints=search', termParam: 'q' },
-  claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new', termParam: 'q' },
-  gemini: { label: 'Gemini', home: 'https://gemini.google.com/', query: 'app', termParam: 'q' },
-  perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o', termParam: 'q' },
-  google: { label: 'Google', home: 'https://www.google.com/', query: 'search', termParam: 'q' },
-  github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories', termParam: 'q' },
-  npm: { label: 'npm', home: 'https://www.npmjs.com/', query: 'search', termParam: 'q' },
-  arxiv: { label: 'arXiv', home: 'https://arxiv.org/', query: 'search/?query=&searchtype=all', termParam: 'query' },
-} satisfies Record<Tool, { label: string; home: string; query: string; termParam: string }>
+  chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '' },
+  claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new' },
+  perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o' },
+  google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
+  github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories' },
+} satisfies Record<Tool, { label: string; home: string; query: string }>
 
 export function toolAction(tool: Tool, term: string) {
   const destination = destinations[tool]
   const url = new URL(destination.query, destination.home)
-  url.searchParams.set(destination.termParam, term)
+  url.searchParams.set('q', term)
   return { label: destination.label, url: url.href }
 }
