@@ -30,7 +30,7 @@
 
 ## Reviewed and closed
 
-- Keep the search suggestion parsers separate. The providers return different response structures.
+- The launcher runs suggestions locally and only opens a provider after submission.
 - Skip a repository-wide `eslint --fix`. Existing lint findings include `==` comparisons alongside formatting issues, and a blanket rewrite could change behavior.
 - Keep the gray background on group headings in the editor. On the home page, the headings use plain text, as on 0x3.
 
@@ -43,3 +43,4 @@
 ## Open work
 
 - Replace checks that match source text with checks of observable behavior where practical. Retain the checks for dependency direction and data boundaries.
+- Try task checkpoints in workspaces. Let users save selected links and a short next step, then measure the time to find the right page on return.

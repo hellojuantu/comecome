@@ -213,7 +213,9 @@ async function previewModel() {
         </ul>
       </div>
       <div v-else class="tool-intro">
-        <p class="tool-description">{{ t('把同一项任务用到的链接放在一起，一次打开。', 'Group the links you open together for a task.') }}</p>
+        <p class="tool-description">
+          {{ t('把同一项任务用到的链接放在一起，一次打开。', 'Group the links you open together for a task.') }}
+        </p>
         <button type="button" class="tool-button primary" :disabled="loading" @click="edit()">
           {{ t('新建工作空间', 'New workspace') }}
         </button>

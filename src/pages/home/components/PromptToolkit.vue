@@ -161,7 +161,9 @@ function fill(name: string, event: Event) {
       </div>
     </form>
     <div v-else-if="!templates.length" class="tool-intro">
-      <p class="tool-description">{{ t('在这里保存常用提示词。', 'Save prompts you use often here.') }}</p>
+      <p class="tool-description">
+        {{ t('在这里保存常用提示词。', 'Save prompts you use often here.') }}
+      </p>
       <button class="tool-button primary" type="button" :disabled="writing" @click="edit()">
         {{ t('新增提示词', 'New prompt') }}
       </button>

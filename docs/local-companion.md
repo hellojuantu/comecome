@@ -4,13 +4,13 @@ Run the companion when you want C2Tab to use an installed model or share a bookm
 
 ## Start the app
 
-Use Node.js 22.18 or later. From the checkout, run:
+Use Node.js 22.18 or later. Run these commands from the checkout.
 
 ```sh
 npm ci
 npm run build
 mkdir -p "$HOME/.c2tab"
-node companion/server.mjs --file "$HOME/.c2tab/catalog.sqlite"
+npm run companion -- --file "$HOME/.c2tab/catalog.sqlite"
 ```
 
 Stop any C2Tab development or preview server using port 1890 first. Keep the SQLite file outside the build directory. The local app starts with model access off and an empty shared catalog.
@@ -32,11 +32,11 @@ For OpenAI, supply your own `OPENAI_API_KEY` in the companion process environmen
 node companion/server.mjs --file "$HOME/.c2tab/catalog.sqlite" --provider openai
 ```
 
-Requesting a suggestion sends the workspace description, or up to 50 selected bookmark titles, URLs and IDs, to OpenAI. Your provider account pays for the request. The companion requests `store: false` and keeps the key out of browser storage, API responses, catalog exports and the built site. Review suggestions before applying them. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+Requesting a suggestion sends the workspace description or up to 50 selected bookmark titles, URLs, and IDs to OpenAI. The organizer removes usernames, passwords, query strings, and fragments from URLs. If the provider changes while the page is open, the app shows the new recipient before you can send again. Your provider account pays for the request. The companion requests `store: false` and keeps the key out of browser storage, API responses, catalog exports and the built site. Review suggestions before applying them. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ## Connect an MCP client
 
-Share a catalog from the local site's settings. Configure your desktop MCP client to launch Node with the paths to this checkout and the same SQLite file. Use absolute paths, including the Node executable if your desktop client has a different PATH.
+In the local app, open **Tools** and select **Local connections**. Share the custom catalog you want the MCP client to use. Configure your desktop MCP client to launch Node with the paths to this checkout and the same SQLite file. Use absolute paths, including the Node executable if your desktop client has a different PATH.
 
 ```json
 {

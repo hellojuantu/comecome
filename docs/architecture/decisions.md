@@ -18,13 +18,11 @@ The site store owns the selected category because navigation reads it. The edit 
 
 Group headings appear as plain text on the homepage. A gray or theme-colored background marks an editable heading in settings.
 
-## Search engines
+## Search launcher
 
-`searchList` defines the engines available in the search picker. Each suggestion adapter must have a caller in `search-engine/index.js`. The project removed the unused Qiuwen Baike adapter because the picker had no entry for it.
+The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Gemini, Perplexity, and Google. Enter opens the selected destination or the highlighted action. An `@` command can route one query to another destination. The launcher builds the destination URL from the submitted text. Provider requests start when the user submits an action.
 
-The five suggestion providers return different data. Baidu reads `g[].q`, Bing reads `AS.Results`, Google and Wikipedia read array elements, and Sogou uses its own `window.sug` callback. Each adapter keeps its own parser. A shared request function would only wrap a single call and leave the parsing unchanged.
-
-Searches use the address and query parameter name in `searchList`. The adapters only supply suggestions. The project removed their unused `target()` methods, including the unused Bing `mkt` parameter. It also removed the `s` shortcut field. Only a commented-out shortcut handler had read it, and Wikipedia and Sogou shared the same value.
+The optional local companion is a separate entry point for organizing bookmarks and drafting workspaces. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
 
 ## Homepage shell
 
@@ -32,7 +30,7 @@ Only the homepage used `TheDoc`, which wrapped its content in three divs. The ho
 
 ## Settings store
 
-The Pinia store ID is `setting`. The store owns theme, search, icon, and color preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
+The Pinia store ID is `setting`. The store owns the theme, icon, color mode, language, and catalog preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
 
 ## Drag delay
 
@@ -100,7 +98,7 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 ## Catalogs, editing, and appearance
 
-- The built-in catalogs for mainland China and international users are read-only views. Settings selects which catalog to display. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
+- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
 - The preferences page holds the unsaved form. The settings store saves the preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
-- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. Backups and older local data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
+- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
