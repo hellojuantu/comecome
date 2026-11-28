@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 
 const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
 
@@ -109,20 +110,6 @@ test('keyboard users can switch the destination and send the existing question',
   await expect(input).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(url => url.hostname === 'www.perplexity.ai' && url.searchParams.get('q') === 'nearest library')
-})
-
-test('slash actions wait for an AI destination when Google is selected', async ({ page, context }) => {
-  const { input, picker, outbound } = await launch({ page, context })
-  await picker.selectOption('google')
-  await input.fill('/summarize Friday notes')
-  await input.press('Enter')
-  await expect(page.getByRole('status')).toHaveText('Choose an AI to run a slash action.')
-  expect(outbound).toHaveLength(0)
-
-  await picker.selectOption('gemini')
-  await expect(page.getByRole('search').locator('.provider-icon')).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#gemini\.google\.com$/)
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'gemini.google.com' && url.searchParams.get('q') === 'Summarize the following text:\n\nFriday notes')
 })
 
 for (const locale of ['en', 'zh-CN']) {
@@ -238,68 +225,54 @@ test('the submit button opens a new tab with the question when new tabs are enab
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('the keyboard / shortcut lists actions and runs summarize on the active provider', async ({ page, context }) => {
-  await page.setViewportSize({ width: 320, height: 680 })
+test('the body / shortcut opens the local action menu; Enter selects the highlighted action', async ({ page, context }) => {
   const { input, picker, outbound, clipboard } = await launch({ page, context })
-  await picker.selectOption('claude')
+  await picker.selectOption('google')
   await input.blur()
   await page.keyboard.press('/')
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('/')
-  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['/summarize', '/translate', '/compare'])
+  const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+  await expect(choices).toHaveText(['/addAdd a bookmark', '/settingsOpen preferences'])
   await input.press('ArrowDown')
   await input.press('Enter')
-  await expect(input).toHaveValue('/summarize ')
-  await input.press('Enter')
-  await expect(page.getByRole('status')).toContainText('Add text after /summarize')
+  await expect(choices).toHaveCount(0)
   expect(outbound).toEqual([])
-  await input.fill('/summarize R&D + C#')
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.pathname === '/new' && url.searchParams.get('q') === 'Summarize the following text:\n\nR&D + C#')
   expect(clipboard).toEqual([])
+})
+
+test('add hands the bookmark form an empty string or the full URL', () => {
+  const url = 'https://example.org/docs?q=C%2B%2B&lang=en#intro'
+  expect(parseLauncherQuery('/add')).toEqual({ kind: 'actions', names: ['add'], argument: '' })
+  expect(parseLauncherQuery(`/add ${url}`)).toEqual({ kind: 'actions', names: ['add'], argument: url })
+  expect(parseLauncherQuery('/settings')).toEqual({ kind: 'actions', names: ['settings'], argument: '' })
 })
 
 test.describe('mobile actions', () => {
   test.use({ hasTouch: true })
 
-  test('touch discovery and slash actions use the destination from the selector', async ({ page, context }) => {
+  test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 680 })
-    const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+    const { input, outbound, clipboard } = await launch({ page, context })
     await input.tap()
     await expect(page.getByRole('status')).toHaveText('Type @ for shortcuts or / for actions.')
     await input.fill('@')
-    const shortcuts = page.getByRole('listbox').getByRole('option')
-    await expect(shortcuts).toHaveText(['@bookmarks', '@github'])
-    await shortcuts.first().tap()
+    const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+    await expect(choices).toHaveText(['@bookmarks', '@github'])
+    await choices.first().tap()
     await expect(input).toHaveValue('@bookmarks ')
-    await picker.selectOption('gemini')
-    await input.fill('/com')
-    const choice = page.getByRole('option', { name: '/compare' })
-    await expect(choice).toBeInViewport()
-    await choice.tap()
-    await expect(input).toHaveValue('/compare ')
-    await input.fill('/compare A & B')
+    await input.fill('/s')
+    await expect(choices).toHaveText(['/settingsOpen preferences'])
+    await choices.first().tap()
+    await expect(choices).toHaveCount(0)
     expect(outbound).toEqual([])
-    const popup = page.waitForEvent('popup')
-    await input.press('Enter')
-    await expect(await popup).toHaveURL(url => url.hostname === 'gemini.google.com' && url.pathname === '/app' && url.searchParams.get('q') === 'Compare the following items and explain their key differences:\n\nA & B')
-    await expect(picker).toHaveValue('gemini')
     expect(clipboard).toEqual([])
   })
 })
 
-for (const [argument, language] of [['你好', 'English'], ['--to Brazilian Portuguese: 你好', 'Brazilian Portuguese']]) {
-  test(`/translate sends the specified text and target language (${language})`, async ({ page, context }) => {
-    const { input } = await launch({ page, context })
-    await input.fill(`/translate ${argument}`)
-    await input.press('Enter')
-    await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === `Translate the following text into ${language}:\n\n你好`)
-  })
-}
-
-test('incomplete and unknown actions retain the input without an external request', async ({ page, context }) => {
+test('retired, unknown and invalid actions stay local', async ({ page, context }) => {
   const { input, outbound, clipboard } = await launch({ page, context })
-  for (const value of ['/compare', '/mystery do something', '/translate --to Spanish:', '@gemini /translate', '@claude /unknown text', '@github /compare A B']) {
+  for (const value of ['/summarize private notes', '/compare A B', '/translate secret', '/mystery', '/settings extra', '@gemini /add', '@github /settings']) {
     await input.fill(value)
     await input.press('Enter')
     await expect(page.getByRole('status')).toBeVisible()

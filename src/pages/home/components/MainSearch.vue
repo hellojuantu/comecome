@@ -7,6 +7,10 @@ import { destinations, parseLauncherQuery, providers, toolAction } from '@/domai
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
 import { siteHost } from '@/utils/favicon'
 
+const emit = defineEmits<{
+  (event: 'addBookmark', url: string): void
+  (event: 'openSettings'): void
+}>()
 const settings = useSettingStore()
 const sites = useSiteStore()
 const { t } = settings
@@ -35,6 +39,8 @@ const bookmarks = computed(() => {
 type Option =
   | { kind: 'link'; label: string; url: string; detail?: string }
   | { kind: 'command'; label: string; prefix: string }
+  | { kind: 'addBookmark'; label: string; detail: string; url: string }
+  | { kind: 'openSettings'; label: string; detail: string }
 
 function toolOption(tool: Parameters<typeof toolAction>[0], term: string): Option {
   return { kind: 'link', ...toolAction(tool, term) }
@@ -46,11 +52,13 @@ const options = computed<Option[]>(() => {
 
   const search = parsed.value
   if (search.kind === 'choices')
-    return search.choices.map(choice => ({ kind: 'command', ...choice }))
-
-  if (search.kind === 'action')
-    return (search.prompt && provider.value !== 'google') ? [toolOption(provider.value, search.prompt)] : []
-  if (search.kind === 'invalidActionTarget')
+    return search.commands.map(name => ({ kind: 'command', label: `@${name}`, prefix: `@${name} ` }))
+  if (search.kind === 'actions') {
+    return search.names.map(name => name === 'add'
+      ? { kind: 'addBookmark', label: '/add', detail: t('添加书签', 'Add a bookmark'), url: search.argument }
+      : { kind: 'openSettings', label: '/settings', detail: t('打开偏好设置', 'Open preferences') })
+  }
+  if (search.kind === 'unknownAction')
     return []
 
   const local = bookmarks.value.map(({ site, category, group }): Option => ({
@@ -80,8 +88,8 @@ const submitLabel = computed(() => {
     return selected.value.label
   if (search.kind === 'command' && search.command !== 'bookmarks')
     return destinations[search.command].label
-  if (search.kind === 'action')
-    return platform.value.label
+  if (search.kind === 'actions' && options.value.length === 1)
+    return options.value[0].label
   if (search.kind !== 'text' || search.intent === 'bookmarks')
     return t('搜索', 'Search')
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
@@ -92,17 +100,8 @@ const hint = computed(() => {
   if (!query.value.trim())
     return t('输入 @ 查看快捷指令，输入 / 查看操作。', 'Type @ for shortcuts or / for actions.')
   const search = parsed.value
-  if (search.kind === 'choices' && search.marker === '/')
+  if (search.kind === 'unknownAction')
     return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
-  if (search.kind === 'invalidActionTarget')
-    return t('请直接输入 / 开始操作。', 'Start with / to run an action.')
-  if (search.kind === 'action' && provider.value === 'google')
-    return t('选择 AI 平台来执行斜杠操作。', 'Choose an AI to run a slash action.')
-  if (search.kind === 'action' && !search.prompt) {
-    if (search.name === 'translate')
-      return t('输入要翻译的文字。默认译为英语，可用 --to French: 指定目标语言。', 'Add text to translate into English, or use --to French: followed by your text.')
-    return t(`在 /${search.name} 后输入内容。`, `Add text after /${search.name}.`)
-  }
   if (search.kind === 'choices')
     return t('没有这个指令。输入 @ 查看指令。', 'Unknown command. Type @ to see commands.')
   if (search.kind === 'command' && !search.term)
@@ -135,6 +134,15 @@ function choose(option: Option) {
     query.value = option.prefix
     input.value?.focus()
   }
+  else if (option.kind === 'addBookmark' || option.kind === 'openSettings') {
+    query.value = ''
+    dismiss()
+    input.value?.blur()
+    if (option.kind === 'addBookmark')
+      emit('addBookmark', option.url)
+    else
+      emit('openSettings')
+  }
   else {
     open(option.url)
   }
@@ -147,9 +155,14 @@ function submit() {
     return
   }
   const search = parsed.value
-  if (search.kind === 'choices' || search.kind === 'invalidActionTarget')
+  if (search.kind === 'choices' || search.kind === 'unknownAction')
     return
-  if (search.kind === 'command' || search.kind === 'action' || search.intent === 'bookmarks') {
+  if (search.kind === 'actions') {
+    if (options.value.length === 1)
+      choose(options.value[0])
+    return
+  }
+  if (search.kind === 'command' || search.intent === 'bookmarks') {
     if (options.value[0])
       choose(options.value[0])
     return
@@ -212,7 +225,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"
           @mousedown.prevent @click="choose(item)"
         >
-          <span>{{ item.label }}</span><small v-if="item.kind === 'link' && item.detail">{{ item.detail }}</small>
+          <span>{{ item.label }}</span><small v-if="item.kind !== 'command' && item.detail">{{ item.detail }}</small>
         </li>
       </ul>
       <div v-if="hint" class="suggestions launcher-status" role="status">
