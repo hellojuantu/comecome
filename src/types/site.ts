@@ -3,6 +3,7 @@ export interface Site {
   name: string
   enName?: string
   url: string
+  tags?: string[]
   favicon?: string
   bgColor?: string
   region?: 'mainland' | 'global'

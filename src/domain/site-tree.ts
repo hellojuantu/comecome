@@ -8,7 +8,7 @@ export function copySiteTree(categories: Category[]): Category[] {
     ...category,
     groupList: category.groupList.map(group => ({
       ...group,
-      siteList: group.siteList.map(site => ({ ...site })),
+      siteList: group.siteList.map(site => site.tags ? { ...site, tags: [...site.tags] } : { ...site }),
     })),
   }))
 }
@@ -118,7 +118,7 @@ function isNamedRecord(value: unknown): value is Record<string, unknown> {
     && typeof value.name === 'string' && (value.enName === undefined || typeof value.enName === 'string')
 }
 
-function isWebUrl(value: unknown, base?: string): boolean {
+export function isWebUrl(value: unknown, base?: string): boolean {
   if (typeof value !== 'string')
     return false
   try {
@@ -136,8 +136,9 @@ function isBookmarkIcon(value: unknown): boolean {
 function isSite(value: unknown): value is Site {
   if (!isNamedRecord(value) || !isWebUrl(value.url))
     return false
-  const { favicon, bgColor, region } = value
+  const { favicon, bgColor, region, tags } = value
   return isBookmarkIcon(favicon) && (bgColor === undefined || typeof bgColor === 'string')
+    && (tags === undefined || (Array.isArray(tags) && tags.every(tag => typeof tag === 'string')))
     && (region === undefined || region === 'mainland' || region === 'global')
 }
 

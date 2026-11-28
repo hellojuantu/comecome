@@ -16,8 +16,8 @@ import {
   updateSite,
 } from '@/domain/site-tree'
 
-function loadData(): Category[] | undefined {
-  return readSiteTree(parseStoredJson<unknown>(localStorage.getItem('cache')))
+function loadData(raw: string | null): Category[] | undefined {
+  return readSiteTree(parseStoredJson<unknown>(raw))
 }
 
 export const useSiteStore = defineStore('site', () => {
@@ -27,7 +27,8 @@ export const useSiteStore = defineStore('site', () => {
     mainland: filterCatalog(factory, 'mainland'),
     global: filterCatalog(factory, 'global'),
   }
-  const cached = loadData()
+  let catalogCache = localStorage.getItem('cache')
+  const cached = loadData(catalogCache)
   const customCatalog = ref(cached && restoreCatalogMetadata(cached, factory))
   if (customCatalog.value !== undefined)
     settingStore.restoreLegacyCatalogSource()
@@ -83,10 +84,12 @@ export const useSiteStore = defineStore('site', () => {
     deleteCategory(data.value, cateIndex.value)
   }
   function persistCustomCatalog(value?: Category[]) {
-    if (value === undefined)
+    const raw = value === undefined ? null : JSON.stringify(value)
+    if (raw === null)
       localStorage.removeItem('cache')
     else
-      localStorage.setItem('cache', JSON.stringify(value))
+      localStorage.setItem('cache', raw)
+    catalogCache = raw
     customCatalog.value = value
   }
 
@@ -94,15 +97,26 @@ export const useSiteStore = defineStore('site', () => {
     persistCustomCatalog(value && restoreCatalogMetadata(value, factory))
   }
 
+  function setCustomCatalogIfCurrent(value?: Category[]): boolean {
+    if (localStorage.getItem('cache') !== catalogCache)
+      return false
+    setCustomCatalog(value)
+    return true
+  }
+
   function startCustomCatalog() {
     if (customCatalog.value !== undefined)
       return
 
-    const saved = loadData()
-    if (saved)
+    const raw = localStorage.getItem('cache')
+    const saved = loadData(raw)
+    if (saved) {
+      catalogCache = raw
       customCatalog.value = restoreCatalogMetadata(saved, factory)
-    else
+    }
+    else {
       persistCustomCatalog(copySiteTree(visibleData.value))
+    }
   }
 
   function saveEdits() {
@@ -130,6 +144,7 @@ export const useSiteStore = defineStore('site', () => {
     customCatalog,
     startCustomCatalog,
     setCustomCatalog,
+    setCustomCatalogIfCurrent,
     saveEdits,
   }
 })
