@@ -112,11 +112,11 @@ export const useSiteStore = defineStore('site', () => {
     }
   }
 
-  function saveEdits() {
-    if (draft.value) {
-      setCustomCatalog(draft.value)
-      settingStore.setSettings({ catalogSource: 'custom' })
-    }
+  function saveEdits(): boolean {
+    if (!draft.value || !setCustomCatalogIfCurrent(draft.value))
+      return false
+    settingStore.setSettings({ catalogSource: 'custom' })
+    return true
   }
 
   return {
