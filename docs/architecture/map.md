@@ -52,7 +52,7 @@ flowchart TD
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
 | `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse exported folders and prepare import or organization previews. Import matches exact contents for same-name folders before pairing remaining folders in order. |
-| `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the limits on model bookmark batches, titles, and URLs. |
+| `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the item, UTF-8 byte, title, and URL limits for model requests. The domain module prepares model input and calculates the ordered batch ranges. |
 | `pages/home/local-companion.ts` | Parses shared catalog snapshots and model suggestions before they reach the settings panels. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |

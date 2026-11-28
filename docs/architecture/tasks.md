@@ -39,6 +39,7 @@
 - Consolidated browser storage and lock ownership. The concurrent reset and theme save regression covers the custom catalog staying deleted.
 - Reserve exact folder content matches when a browser export reorders folders with the same displayed name. Keep the existing catalog and backup formats.
 - Assign render keys in `CatalogList.vue` so bookmarks with repeated numeric IDs remain distinct on the start page and in the editor. Preserve the existing storage and shared API formats.
+- Use the shared model request limit to create ordered batches by UTF-8 JSON byte size. Keep the selected range usable after a catalog edit and require a separate send for each range.
 
 ## Reviewed and closed
 
@@ -55,7 +56,6 @@
 ## Open work
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
-- Share the model request byte limit between the browser and the companion. A batch of 50 bookmarks can meet the per-field limits but exceed the 512 KiB HTTP limit after JSON escaping. An exercised batch sent 564,455 bytes and received HTTP 413. Size batches by the encoded body and keep the existing server limit.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify connection setup and tool use in a desktop AI app before promoting local connections from beta.

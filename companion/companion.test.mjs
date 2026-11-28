@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
@@ -8,6 +9,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { MODEL_BOOKMARK_REQUEST_BYTES } from '../src/domain/model-bookmark.ts'
 import { catalogLimit } from './contract.mjs'
 import { createModel } from './model.mjs'
 import { startCompanion } from './server.mjs'
@@ -170,6 +172,30 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   assert.equal((await writer.call('add_bookmark', { ...args, revision: revoked.revision })).result.isError, true)
 })
 
+test('model POST accepts the UTF-8 request limit and rejects one more byte before calling the model', async (t) => {
+  const payload = { bookmarks: [{ id: 1, title: '文献', url: 'https://example.org/research' }] }
+  const calls = []
+  const { origin, route } = await fixture(t, {
+    provider: 'ollama',
+    organizeBookmarks(body) {
+      calls.push(body)
+      return { groups: [{ name: 'Reading', bookmarkIds: [1] }], titles: {}, tags: {} }
+    },
+  })
+  const post = body => route('/api/c2tab/model/organize', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-c2tab-model-provider': 'ollama' },
+    body,
+  })
+  const json = JSON.stringify(payload)
+  const atLimit = json + ' '.repeat(MODEL_BOOKMARK_REQUEST_BYTES - Buffer.byteLength(json))
+  assert.equal((await post(atLimit)).status, 200)
+  const rejected = await post(`${atLimit} `)
+  assert.equal(rejected.status, 413)
+  assert.deepEqual(await rejected.json(), { error: 'Request exceeds the size limit.' })
+  assert.deepEqual(calls, [payload])
+})
+
 test('OpenAI sends only the requested selection and returns validated edits', async (t) => {
   const rawUrl = 'https://example.org/notes/$&?view=personal#draft'
   const input = { bookmarks: [{ id: 10, title: `Notes · ${rawUrl}`, url: rawUrl }] }
@@ -198,7 +224,7 @@ test('OpenAI sends only the requested selection and returns validated edits', as
   assert.equal((await organize({ bookmarks: [{ id: 10, title: 'Private', url: 'https://user:pass@example.org/path' }] })).status, 400)
   const boundary = { id: 10, title: 't'.repeat(512), url: 'https://example.org/'.padEnd(8192, 'a') }
   for (const field of ['title', 'url']) {
-    const tooLong = { ...boundary, [field]: boundary[field] + 'a' }
+    const tooLong = { ...boundary, [field]: `${boundary[field]}a` }
     assert.equal((await organize({ bookmarks: [tooLong] })).status, 400)
   }
   assert.equal(calls, 0)

@@ -171,3 +171,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Catalog list identity
 
 - Reproduced an extra rendered link after switching between groups with repeated IDs. The companion API round-trips such catalogs, so each list now assigns keys to its record objects for both display and drag editing. The change preserves the stored IDs and catalog order.
+
+## Model request batching
+
+- Shared the 512 KiB request limit between the browser and the companion. The range picker uses the bytes that redacted bookmarks take after JSON escaping and UTF-8 encoding. It keeps the catalog order and sends only the range the user confirms.
+- Covered the exact limit and a one-byte overflow in the domain check and the companion's loopback HTTP test. Browser tests verify both selected request bodies, the range after duplicate removal, and the warning when the companion disables its model.

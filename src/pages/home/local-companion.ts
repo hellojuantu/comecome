@@ -1,3 +1,4 @@
+import { serializeModelBookmarkRequest } from '@/domain/model-bookmark'
 import { readSiteTree } from '@/domain/site-tree'
 import { companionPaths, isLocalModelProvider, modelProviderHeader } from '@/types/companion'
 import type { LocalModelProvider, SharedCatalogSnapshot } from '@/types/companion'
@@ -103,7 +104,7 @@ export async function requestBookmarkSuggestions(bookmarks: readonly ModelBookma
   const value = await request(companionPaths.organize, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', [modelProviderHeader]: provider },
-    body: JSON.stringify({ bookmarks }),
+    body: serializeModelBookmarkRequest(bookmarks),
   })
   return readModelSuggestions(value, bookmarks)
 }

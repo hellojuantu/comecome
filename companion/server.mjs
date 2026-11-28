@@ -5,6 +5,7 @@ import { basename, dirname, extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { MODEL_BOOKMARK_REQUEST_BYTES } from '../src/domain/model-bookmark.ts'
 import { companionPaths, modelProviderHeader } from '../src/types/companion.ts'
 import { openCatalog } from './catalog.mjs'
 import { InputError, catalogLimit, fields, readJson } from './contract.mjs'
@@ -106,7 +107,7 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
       const confirmedProvider = req.headers[modelProviderHeader]
       if (modelAction && (model.provider || confirmedProvider) && confirmedProvider !== model.provider)
         throw new InputError('The model changed. Review the recipient before trying again.', 409)
-      const limit = catalogWrite ? catalogLimit + 64 : 512 * 1024
+      const limit = catalogWrite ? catalogLimit + 64 : MODEL_BOOKMARK_REQUEST_BYTES
       if (Number(req.headers['content-length']) > limit)
         throw new InputError('Request exceeds the size limit.', 413)
       const body = await readJson(req, limit)

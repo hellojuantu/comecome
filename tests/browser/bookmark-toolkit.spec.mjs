@@ -229,6 +229,102 @@ test('the model batch picker sends only the chosen range after confirmation', as
   expect(await saved(page)).toEqual(seed)
 })
 
+test('model batches respect the UTF-8 request limit and send only confirmed entries', async ({ page }) => {
+  const limit = 512 * 1024
+  const bookmarks = Array.from({ length: 50 }, (_, id) => ({
+    id,
+    title: `${id} "研究"`.padEnd(512, '界\u001E\u001F'),
+    url: `https://example.org/${id}/`.padEnd(8192, 'a'),
+  }))
+  const unsplit = JSON.stringify({ bookmarks })
+  expect(unsplit.length).toBeLessThan(limit)
+  expect(Buffer.byteLength(unsplit)).toBeGreaterThan(limit)
+  const sites = bookmarks.map(({ id, title, url }) => ({ id: id + 3, name: title, url }))
+  const seed = [{ id: 1, name: 'Library', groupList: [{ id: 2, name: 'Reading', siteList: sites }] }]
+  const bodies = []
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    const body = route.request().postDataBuffer()
+    bodies.push(body)
+    const ids = JSON.parse(body.toString('utf8')).bookmarks.map(bookmark => bookmark.id)
+    return route.fulfill({ json: { groups: [{ name: 'Reading', bookmarkIds: ids }] } })
+  })
+  await openImport(page, seed)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  await expect(picker.getByRole('option')).toHaveText(['1–48', '49–50'])
+
+  const selections = [
+    { label: '49–50', expected: bookmarks.slice(48) },
+    { label: '1–48', expected: bookmarks.slice(0, 48) },
+  ]
+  for (const [index, { label, expected }] of selections.entries()) {
+    await picker.selectOption({ label })
+    const entries = page.getByRole('region', { name: 'Import bookmarks' }).getByRole('listitem')
+    await expect(entries).toHaveCount(expected.length)
+    expect(await entries.locator('strong').allTextContents()).toEqual(expected.map(site => site.title))
+    expect(await entries.locator('span').allTextContents()).toEqual(expected.map(site => site.url))
+    expect(bodies).toHaveLength(index)
+    await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
+    await expect(page.getByText('The model suggested no changes.')).toBeVisible()
+    expect(bodies).toHaveLength(index + 1)
+    expect(bodies[index].length).toBeLessThanOrEqual(limit)
+    expect(JSON.parse(bodies[index].toString('utf8'))).toEqual({ bookmarks: expected })
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+  }
+  expect(await saved(page)).toEqual(seed)
+})
+
+test('removing duplicates selects the remaining model batch without sending it', async ({ page }) => {
+  const catalog = structuredClone(archive)
+  const group = catalog[0].groupList[0]
+  const bookmark = group.siteList[0]
+  group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
+  let sends = 0
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    sends++
+    return route.abort()
+  })
+  await openImport(page, catalog)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  await picker.selectOption({ label: '51–51' })
+  await page.getByRole('button', { name: 'Find duplicates' }).click()
+  await apply(page)
+  await expect(picker).toHaveCount(0)
+  const entries = page.getByRole('region', { name: 'Import bookmarks' }).getByRole('listitem')
+  await expect(entries).toHaveCount(1)
+  await expect(entries.getByText(bookmark.url, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send and preview suggestions' })).toBeEnabled()
+  expect(sends).toBe(0)
+})
+
+test('the model-change notice remains visible when the companion disables its model', async ({ page }) => {
+  const catalog = structuredClone(archive)
+  const group = catalog[0].groupList[0]
+  const bookmark = group.siteList[0]
+  group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
+  let provider = 'ollama'
+  let sends = 0
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    sends++
+    expect(route.request().postDataJSON().bookmarks.map(bookmark => bookmark.id)).toEqual([50])
+    provider = null
+    return route.fulfill({ status: 409, json: { error: 'The model changed.' } })
+  })
+  await openImport(page, catalog)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  await page.getByRole('combobox', { name: 'Bookmarks', exact: true }).selectOption({ label: '51–51' })
+  const send = page.getByRole('button', { name: 'Send and preview suggestions' })
+  await send.click()
+  await expect(send).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('The model changed. Review the recipient before sending again.', { timeout: 3000 })
+  expect(sends).toBe(1)
+  expect(await saved(page)).toEqual(catalog)
+})
+
 test('a catalog saved in another tab invalidates a pending import preview', async ({ page, context }) => {
   await openImport(page)
   await upload(page)

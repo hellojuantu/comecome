@@ -6,7 +6,7 @@ import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import { modelBookmarks, previewDuplicates, previewImport, previewOrganization } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
-import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT } from '@/domain/model-bookmark'
+import { MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, modelBookmarkBatches } from '@/domain/model-bookmark'
 import type { LocalModelProvider } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -39,15 +39,17 @@ const pending = ref(false)
 const batch = ref(0)
 const provider = ref<LocalModelProvider | null>(null)
 const outgoing = computed(() => modelBookmarks(base.value, bookmarkLabel))
-const batchSize = MODEL_BOOKMARK_BATCH_SIZE
-const batches = computed(() => Math.ceil(outgoing.value.length / batchSize))
-const batchOptions = computed(() => Array.from({ length: batches.value }, (_, value) => ({
+const batches = computed(() => provider.value ? modelBookmarkBatches(outgoing.value) : [])
+const batchOptions = computed(() => batches.value.map(({ start, end }, value) => ({
   value,
-  label: `${value * batchSize + 1}–${Math.min((value + 1) * batchSize, outgoing.value.length)}`,
+  label: `${start + 1}–${end}`,
 })))
-const selection = computed(() => outgoing.value.slice(batch.value * batchSize, (batch.value + 1) * batchSize))
-const eligible = computed(() => selection.value.length && selection.value.every(site =>
-  site.title.trim() && site.title.length <= MODEL_BOOKMARK_TITLE_LIMIT && site.url.length <= MODEL_BOOKMARK_URL_LIMIT))
+const selectedBatch = computed(() => batches.value[batch.value])
+const selection = computed(() => {
+  const range = selectedBatch.value
+  return range ? outgoing.value.slice(range.start, range.end) : []
+})
+const eligible = computed(() => selectedBatch.value?.eligible ?? false)
 let generation = 0
 if (isLocalCompanionOrigin()) {
   onMounted(async () => {
@@ -63,6 +65,10 @@ function reset() {
 }
 
 watch([base, () => settings.locale, batch], reset, { flush: 'sync' })
+watch(() => batches.value.length, (count) => {
+  if (count && batch.value >= count)
+    batch.value = 0
+})
 onBeforeUnmount(reset)
 
 function begin(next: typeof source.value) {
@@ -185,10 +191,10 @@ async function apply() {
           {{ t('查找重复书签', 'Find duplicates') }}
         </button>
       </div>
-      <details v-if="provider && batches" class="model">
+      <details v-if="provider && batches.length" class="model">
         <summary>{{ t('使用模型整理', 'Organize with a model') }}</summary>
         <p>{{ provider === 'ollama' ? t('所选书签的名称和网址将交给本机 Ollama。', 'Your local Ollama model will receive the selected titles and URLs.') : t('所选书签的名称和网址将通过你的本机服务发送至 OpenAI。', 'Your companion will send the selected titles and URLs to OpenAI.') }}</p>
-        <label v-if="batches > 1" class="tool-field">
+        <label v-if="batches.length > 1" class="tool-field">
           {{ t('书签范围', 'Bookmarks') }}
           <AppSelect v-model="batch" :label="t('书签范围', 'Bookmarks')" :options="batchOptions" :disabled="pending" />
         </label>
