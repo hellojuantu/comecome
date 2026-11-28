@@ -21,6 +21,7 @@
 - 搜索回调和联想关闭函数的错误拼写已改掉。
 - 首页时钟只保留时分。无 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已删除。
 - 没有文件使用的 Vue JSX 插件和 `less` 已删除。
+- 字母图标底色收进 `favicon.ts`。`utils/commons.ts` 已删除。
 
 ## 已核对、不再做
 

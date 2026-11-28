@@ -92,6 +92,9 @@ if (existsSync(join(src, 'components/TheDoc.vue')))
 if (existsSync(join(src, 'composables/app.ts')))
   failures.push('the 640px query belongs with drag')
 
+if (existsSync(join(src, 'utils/commons.ts')))
+  failures.push('the letter-tile color belongs with the favicon resolver')
+
 const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'utf8')
 if (!provider.includes('useMessage'))
   failures.push('toast messages must stay on the message provider')

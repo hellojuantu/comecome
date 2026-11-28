@@ -1,4 +1,3 @@
-export * from './commons'
 export * from './favicon'
 export * from './types/theme'
 export * from './types/search'
