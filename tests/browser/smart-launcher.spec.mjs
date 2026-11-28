@@ -155,36 +155,24 @@ test('a technical question offers GitHub and a keyboard choice opens the matchin
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
 })
 
-for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai'], ['gemini', 'gemini.google.com'], ['github', 'github.com'], ['google', 'www.google.com'], ['perplexity', 'www.perplexity.ai']]) {
-  test(`@${command} launches an encoded query without sending the command prefix`, async ({ page, context }) => {
-    const { input, picker, outbound } = await launch({ page, context })
-    await picker.selectOption(command === 'google' ? 'claude' : 'google')
-    const term = 'example C++ & 中文'
-    await input.fill(`@${command} ${term}`)
-    await page.waitForTimeout(250)
-    expect(outbound).toEqual([])
-    await input.press('Enter')
-    await expect(page).toHaveURL(url => url.hostname === host && url.searchParams.get('q') === term)
-    if (command === 'github')
-      expect(new URL(page.url()).searchParams.get('type')).toBe('Repositories')
-    if (command === 'perplexity')
-      expect(new URL(page.url()).searchParams.get('s')).toBe('o')
-  })
-}
-
-test('@gemini opens the Chrome shortcut URL and leaves the selected destination in place', async ({ page, context }) => {
-  const { input, picker, clipboard } = await launch({ page, context }, { openInNewTab: true })
-  await picker.selectOption('claude')
-  await input.fill('@gem')
-  await page.getByRole('option', { name: '@gemini' }).click()
-  await expect(input).toHaveValue('@gemini ')
-  await input.press('End')
-  await input.pressSequentially('2+2 & C#')
-  const popup = page.waitForEvent('popup')
+test('the @ menu puts bookmarks first and offers GitHub as its only other shortcut', async ({ page, context }) => {
+  const { input, picker, outbound } = await launch({ page, context })
+  await picker.selectOption('gemini')
+  await input.fill('@')
+  const choices = page.getByRole('listbox').getByRole('option')
+  await expect(choices).toHaveText(['@bookmarks', '@github'])
+  await input.press('ArrowDown')
   await input.press('Enter')
-  await expect(await popup).toHaveURL('https://gemini.google.com/app?q=2%2B2+%26+C%23')
-  await expect(picker).toHaveValue('claude')
-  expect(clipboard).toEqual([])
+  await expect(input).toHaveValue('@bookmarks ')
+  await input.fill('@g')
+  await expect(choices).toHaveText(['@github'])
+  await choices.click()
+  await expect(input).toHaveValue('@github ')
+  const term = 'example C++ & 中文'
+  await input.fill(`@github ${term}`)
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term && url.searchParams.get('type') === 'Repositories')
 })
 
 for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
@@ -232,7 +220,7 @@ test('bookmark commands and natural queries search the saved catalog privately',
 
 test('unsupported commands keep the prompt local', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
-  for (const command of ['baidu', 'bing']) {
+  for (const command of ['chatgpt', 'claude', 'gemini', 'perplexity', 'google', 'unknown']) {
     await input.fill(`@${command} private text`)
     await input.press('Enter')
     await expect(page.getByRole('status')).toContainText('Unknown command')
@@ -274,22 +262,28 @@ test('the keyboard / shortcut lists actions and runs summarize on the active pro
 test.describe('mobile actions', () => {
   test.use({ hasTouch: true })
 
-  test('touch discovery and a platform-prefixed action use the same list', async ({ page, context }) => {
+  test('touch discovery and slash actions use the destination from the selector', async ({ page, context }) => {
     await page.setViewportSize({ width: 320, height: 680 })
     const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
     await input.tap()
-    await expect(page.getByRole('status')).toHaveText('Type @ for destinations or / for actions.')
-    await input.fill('@gemini /com')
+    await expect(page.getByRole('status')).toHaveText('Type @ for shortcuts or / for actions.')
+    await input.fill('@')
+    const shortcuts = page.getByRole('listbox').getByRole('option')
+    await expect(shortcuts).toHaveText(['@bookmarks', '@github'])
+    await shortcuts.first().tap()
+    await expect(input).toHaveValue('@bookmarks ')
+    await picker.selectOption('gemini')
+    await input.fill('/com')
     const choice = page.getByRole('option', { name: '/compare' })
     await expect(choice).toBeInViewport()
     await choice.tap()
-    await expect(input).toHaveValue('@gemini /compare ')
-    await input.fill('@gemini /compare A & B')
+    await expect(input).toHaveValue('/compare ')
+    await input.fill('/compare A & B')
     expect(outbound).toEqual([])
     const popup = page.waitForEvent('popup')
     await input.press('Enter')
     await expect(await popup).toHaveURL(url => url.hostname === 'gemini.google.com' && url.pathname === '/app' && url.searchParams.get('q') === 'Compare the following items and explain their key differences:\n\nA & B')
-    await expect(picker).toHaveValue('chatgpt')
+    await expect(picker).toHaveValue('gemini')
     expect(clipboard).toEqual([])
   })
 })

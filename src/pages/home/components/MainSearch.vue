@@ -25,7 +25,6 @@ const placeholder = computed(() => provider.value === 'google'
   ? t('用 Google 搜索', 'Search Google')
   : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
 const parsed = computed(() => parseLauncherQuery(query.value))
-const actionProvider = computed(() => parsed.value.kind === 'action' ? parsed.value.provider ?? provider.value : provider.value)
 const bookmarks = computed(() => {
   const search = parsed.value
   if ((search.kind !== 'text' && !(search.kind === 'command' && search.command === 'bookmarks')) || !search.term)
@@ -50,7 +49,7 @@ const options = computed<Option[]>(() => {
     return search.choices.map(choice => ({ kind: 'command', ...choice }))
 
   if (search.kind === 'action')
-    return (search.prompt && actionProvider.value !== 'google') ? [toolOption(actionProvider.value, search.prompt)] : []
+    return (search.prompt && provider.value !== 'google') ? [toolOption(provider.value, search.prompt)] : []
   if (search.kind === 'invalidActionTarget')
     return []
 
@@ -82,7 +81,7 @@ const submitLabel = computed(() => {
   if (search.kind === 'command' && search.command !== 'bookmarks')
     return destinations[search.command].label
   if (search.kind === 'action')
-    return destinations[actionProvider.value].label
+    return platform.value.label
   if (search.kind !== 'text' || search.intent === 'bookmarks')
     return t('搜索', 'Search')
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
@@ -91,13 +90,13 @@ const hint = computed(() => {
   if (!active.value || options.value.length)
     return ''
   if (!query.value.trim())
-    return t('输入 @ 选择平台，输入 / 选择操作。', 'Type @ for destinations or / for actions.')
+    return t('输入 @ 查看快捷指令，输入 / 查看操作。', 'Type @ for shortcuts or / for actions.')
   const search = parsed.value
   if (search.kind === 'choices' && search.marker === '/')
     return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
   if (search.kind === 'invalidActionTarget')
-    return t('请选择一个平台来使用 / 操作。', 'Choose a destination before using a / action.')
-  if (search.kind === 'action' && actionProvider.value === 'google')
+    return t('请直接输入 / 开始操作。', 'Start with / to run an action.')
+  if (search.kind === 'action' && provider.value === 'google')
     return t('选择 AI 平台来执行斜杠操作。', 'Choose an AI to run a slash action.')
   if (search.kind === 'action' && !search.prompt) {
     if (search.name === 'translate')

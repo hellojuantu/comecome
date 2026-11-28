@@ -1,8 +1,8 @@
 export const providers = ['chatgpt', 'claude', 'gemini', 'perplexity', 'google'] as const
 export type Provider = typeof providers[number]
-const commands = [...providers, 'github', 'bookmarks'] as const
+const commands = ['bookmarks', 'github'] as const
 type Command = typeof commands[number]
-type Tool = Exclude<Command, 'bookmarks'>
+type Tool = Provider | 'github'
 
 const actionNames = ['summarize', 'translate', 'compare'] as const
 type ActionName = typeof actionNames[number]
@@ -12,7 +12,7 @@ type Query =
   | { kind: 'text'; term: string; intent: Intent }
   | { kind: 'command'; command: Command; term: string }
   | { kind: 'choices'; marker: '@' | '/'; choices: { label: string; prefix: string }[] }
-  | { kind: 'action'; name: ActionName; prompt: string; provider?: Provider }
+  | { kind: 'action'; name: ActionName; prompt: string }
   | { kind: 'invalidActionTarget' }
 
 function asksForSavedBookmark(term: string) {
@@ -27,14 +27,13 @@ function asksForSavedBookmark(term: string) {
   return asksToFindInChinese && /那个|那条|我的(?:书签|收藏)|我(?:之前|以前|曾经)?(?:保存|收藏)/.test(term)
 }
 
-function parseAction(value: string, provider?: Provider): Query {
+function parseAction(value: string): Query {
   const name = value.slice(1).split(/\s+/, 1)[0].toLowerCase()
   const argument = value.slice(1 + name.length).trim()
   const action = actionNames.find(item => item === name)
   if (!action) {
     const actions = argument ? [] : actionNames.filter(item => item.startsWith(name))
-    const prefix = provider ? `@${provider} ` : ''
-    const choices = actions.map(name => ({ label: `/${name}`, prefix: `${prefix}/${name} ` }))
+    const choices = actions.map(name => ({ label: `/${name}`, prefix: `/${name} ` }))
     return { kind: 'choices', marker: '/', choices }
   }
 
@@ -60,7 +59,7 @@ function parseAction(value: string, provider?: Provider): Query {
       }
     }
   }
-  return { kind: 'action', name: action, provider, prompt }
+  return { kind: 'action', name: action, prompt }
 }
 
 export function parseLauncherQuery(value: string): Query {
@@ -70,11 +69,8 @@ export function parseLauncherQuery(value: string): Query {
     const argument = term.slice(1 + name.length).trimStart()
     const command = commands.find(item => item === name.toLowerCase())
     if (command) {
-      if (argument.startsWith('/')) {
-        if (command === 'bookmarks' || command === 'github')
-          return { kind: 'invalidActionTarget' }
-        return parseAction(argument, command)
-      }
+      if (argument.startsWith('/'))
+        return { kind: 'invalidActionTarget' }
       return { kind: 'command', command, term: argument }
     }
     const matches = argument ? [] : commands.filter(item => item.startsWith(name.toLowerCase()))
