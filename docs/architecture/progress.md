@@ -198,3 +198,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Restored bookmark destinations
 
 - Reproduced a version 2 backup address that opened on the C2Tab origin from the grid and reached the intended host in an `@` reference. The grid and local search now open the same absolute address as the reference. The browser test restores the backup, exercises all three paths, renames the bookmark, and checks that the exported address still matches the original.
+
+## Worktree verification
+
+- Installed from the lockfile and checked lint, types, architecture, and the production build. All seven companion tests and all 107 Chromium tests passed. On Mini, 106 WebKit tests passed, and the Chromium-only CDP drag test skipped.
+- Verified the read-only MCP connection in Claude Code 2.1.311 from a temporary configuration. A local model fixture requested `search_bookmarks` and received the matching bookmark, position, and catalog revision over the real client connection. The fixture used synthetic bookmarks and made no external model requests.

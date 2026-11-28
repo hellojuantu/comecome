@@ -58,4 +58,4 @@
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
-- Verify tool calls in a desktop MCP client before promoting local connections from beta. Cursor registered the test server in a temporary profile. Its isolated desktop launch failed during GPU process initialization before the test server started.
+- Verify graphical client setup before promoting Local connections from beta. Claude Code connected and ran a search over MCP with a local fixture. Cursor registered the server in a temporary profile, and its isolated desktop launch stopped during GPU initialization.
