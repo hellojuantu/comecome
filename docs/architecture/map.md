@@ -69,7 +69,7 @@ Application components, stores, and composables declare their imports. `scripts/
 ## External services and errors
 
 - The launcher ranks tools and bookmark matches while you type. Selecting an `@` result adds a bookmark to the current draft. The selected AI receives the question and its links after submission. ChatGPT is the default AI destination. Daily bookmarks rotate at local midnight.
-- Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. If all sources fail, the bookmark shows an initial and the link still works.
+- Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. When all icon requests fail, the bookmark shows an initial. The image sets its referrer policy before loading the URL. Chromium and WebKit tests inspect the request received by a real HTTP server.
 - WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and asks for confirmation. A strong ETag prevents a write if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
 - Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
 

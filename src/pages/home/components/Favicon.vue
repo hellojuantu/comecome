@@ -29,6 +29,7 @@ function tryNext() {
     <img
       v-if="src"
       :key="src"
+      referrerpolicy="no-referrer"
       :src="src"
       alt=""
       width="20"
@@ -36,7 +37,6 @@ function tryNext() {
       loading="lazy"
       decoding="async"
       :class="{ 'site-image-ready': loaded }"
-      referrerpolicy="no-referrer"
       @load="loaded = true"
       @error="tryNext"
     >

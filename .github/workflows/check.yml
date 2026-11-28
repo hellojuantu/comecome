@@ -15,5 +15,6 @@ jobs:
       - run: npm run check:architecture
       - run: npm run build
       - run: npm run check:companion
-      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright install --with-deps --only-shell chromium webkit
       - run: npm run check:browser
+      - run: npm run check:browser -- --browser=webkit tests/browser/favicon-privacy.spec.mjs
