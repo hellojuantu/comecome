@@ -1,6 +1,6 @@
 # C2Tab architecture map
 
-Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks, preferences, workspaces, and prompt templates. A separate local companion can connect to a model or share a catalog with a desktop agent.
+Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks and preferences. A separate local companion can connect to a model or share a catalog with a desktop agent.
 
 ## Entry points and dependencies
 
@@ -10,12 +10,10 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks,
 | --- | --- |
 | `/` | Search and the selected bookmark catalog |
 | `/setting` | Preferences, catalog source, and backups |
-| `/setting/bookmarks` | Bookmark editor |
+| `/setting/bookmarks` | Bookmark editor with import and duplicate review in its action bar |
 | `/setting/about` | Project description and source link |
-| `/tools/workspaces` | Workspace creation, starters, and launch |
-| `/tools/bookmarks` | Browser bookmark import and organization preview |
-| `/tools/prompts` | Prompt templates and variable inputs |
-| `/tools/connections` | Optional model and shared catalog controls |
+| `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
+| `/setting/connections` | Optional desktop catalog sharing |
 
 Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft.
 
@@ -57,12 +55,11 @@ flowchart TD
 | State | Owner | Behavior and compatibility |
 | --- | --- | --- |
 | Built-in bookmarks and preferences | `src/preset.json` and `domain/preset.ts` | Callers receive fresh copies of the defaults. |
-| Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. Saving bookmark edits updates the custom catalog and selects it. The cache and backup import share a tree decoder. An unreadable cache leaves the built-in catalog available. A valid empty catalog stays empty. Import and reset can replace the catalog after confirmation. |
-| Saved preferences | Settings store and the `settings` key in `localStorage` | Saving the preferences draft applies its changes. Missing settings receive defaults. Explicit values are preserved. `AppProvider` reads `siteStyle` and follows the system appearance only in automatic mode. |
+| Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. Saving bookmark edits updates the custom catalog and selects it. `/add` appends to Quick saves. Edits compare their original snapshot inside the catalog lock. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
+| Saved preferences | Settings store and the `settings` key in `localStorage` | Saving a preference draft merges its changed fields into the latest stored settings under an exclusive lock. The site store takes the catalog lock before sharing a write with settings. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Workspaces and prompt templates | Browser storage for this origin | Saved records persist on reload. Prompt variable values stay in the page. The workspace and prompt editors compare the current record before saving a draft. |
 | Shared catalog | SQLite file selected by the user | Model credentials are separate. Browser and MCP writes check the revision. Users preview agent changes before applying them. |
 
 ## External services and errors

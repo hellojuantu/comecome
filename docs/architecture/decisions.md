@@ -20,9 +20,19 @@ Group headings appear as plain text on the homepage. A gray or theme-colored bac
 
 ## Search launcher
 
-The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Gemini, Perplexity, and Google. Enter opens the selected destination or the highlighted action. An `@` command can route one query to another destination. The launcher builds the destination URL from the submitted text. Provider requests start when the user submits an action.
+The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Gemini, Perplexity, and Google. Enter opens the selected destination or the highlighted suggestion. `@bookmarks` searches personal bookmarks in the browser. `@github` searches GitHub repositories. The launcher builds destination URLs at submission.
 
-The optional local companion is a separate entry point for organizing bookmarks and drafting workspaces. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
+The slash menu uses the same input and suggestions list. `/add` opens the same bookmark form used in the editor and saves to Quick saves after confirmation. `/settings` opens Preferences. Neither action sends text to a provider.
+
+`AppSelect` owns native dropdowns. The destination selector uses its icon slot and packaged provider images. Preferences and bookmark batch selection use text. The component supplies the caret, touch size, and focus indicator. The architecture check rejects private dropdown elements in Vue views.
+
+The optional local companion supports model-assisted bookmark organization. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
+
+## First-use navigation
+
+The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. About leads to the optional desktop MCP setup.
+
+The prototype's workspace form required users to re-enter links that already fit in bookmark groups. Browsers can reopen saved groups, and dedicated tools can capture existing tabs. The prototype's prompt library required users to copy text and paste it into a new session, while major AI platforms can already reuse instructions. The first release uses short actions in the launcher. Revisit broader task resumption or saved instructions after observing repeated cross-platform use. [Chrome tab groups](https://support.google.com/chrome/answer/2391819) · [Toby session capture](https://www.gettoby.com/save-session) · [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Gemini Skills](https://support.google.com/gemini/answer/18560919)
 
 ## Homepage shell
 
@@ -54,11 +64,11 @@ The homepage owns the `/setting` child route, named `setting`. A separate page i
 
 ## Browser storage
 
-The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Settings handles file imports separately and reports an invalid file to the user.
+The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Preferences merge edited fields into the latest stored settings while holding the settings lock. Catalog writes take the catalog lock first and obtain the settings lock before writing either key. A failed preference write restores the previous catalog. Both backup formats read the saved state through the site store.
 
 ## New record IDs
 
-The site tree assigns IDs when it adds categories, groups, and sites. Imports and tests can supply an existing ID to preserve it. For new sites, the dialog supplies the name and link without generating an ID. Updating a name alone preserves the link.
+The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
 
 ## Site icons
 

@@ -14,16 +14,17 @@ A minimal start page for the AI era.
 ## Features
 
 - Edit bookmarks or drag them into a new order.
-- ChatGPT is the default destination. Use the selector to switch to Claude, Gemini, Perplexity, or Google. Press Enter to open your question in the selected service. Type `@` for shortcuts such as `@gemini` or `@bookmarks`.
+- ChatGPT is the default destination. Use the icon selector to switch to Claude, Gemini, Perplexity, or Google. Press Enter to open your question in the selected service.
+- Type `@` to find saved bookmarks or search GitHub. Type `/` to add a bookmark or open preferences.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
-- Browse the international catalog. Switch to your custom catalog to use your own bookmarks and ordering.
+- Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day.
-- Import a browser bookmark HTML export, then review suggested groups, tags, and duplicates. Use **Tools** for workspaces, prompt templates, and the optional MCP catalog connection.
+- Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
 - C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
 
 ## Models and agents
 
-The launcher, bookmark search and import, workspaces, and the prompt library work without a model or API key. For model suggestions, run the [local companion](docs/local-companion.md) with Ollama or your own OpenAI credentials. Choose which bookmark catalog to share with an MCP client. The app previews any changes made by the agent before you apply them.
+The launcher and bookmark tools work without an API key. For model-assisted bookmark organization, run the [local companion](docs/local-companion.md) with Ollama or your own OpenAI credentials. The companion also offers a beta desktop MCP integration for sharing a separate bookmark copy with an agent.
 
 ## Development
 

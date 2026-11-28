@@ -74,3 +74,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Removed the old catalog migration and prerelease backup formats. The current JSON and encrypted backups use the current bookmark schema.
 - Added concurrency checks after browser review found that a stale editor could overwrite a record saved in another tab. Model requests also verify that the service still uses the provider shown before submission.
 - Grouped bookmark review changes by action so large imports and organization proposals start with the number of changes in each group. Aligned navigation, forms, and action placement across the tool pages.
+- Compared the prototype with browser tab groups, import flows, and provider-native saved instructions. Moved import and duplicate review into bookmark settings, retired the separate workspace and prompt pages, and kept the optional desktop integration under About. The home field offers slash actions through the same suggestions list as `@` shortcuts.
+- Migrated all dropdowns to one native component and added a source check for new private dropdowns. Browser screenshots verify that changing the destination repaints its icon in WebKit.
+- Added one bookmark ID allocator across editor, import, organizer and desktop agents. Kept cumulative tags readable by the companion under the same tree schema.
+- Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes. Both backup formats read the latest saved state.

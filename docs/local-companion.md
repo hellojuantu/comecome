@@ -24,7 +24,7 @@ C2TAB_OLLAMA_MODEL='your-installed-model' node companion/server.mjs \
   --file "$HOME/.c2tab/catalog.sqlite" --provider ollama
 ```
 
-C2Tab checks the selected model on the loopback Ollama service before submitting a workspace description or selected bookmarks. Cloud model aliases are rejected. [Ollama local settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) · [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+C2Tab checks the selected model on the loopback Ollama service before submitting selected bookmarks. Cloud model aliases are rejected. [Ollama local settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features) · [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 
 For OpenAI, supply your own `OPENAI_API_KEY` in the companion process environment and set `OPENAI_MODEL` to a Responses API model that supports Structured Outputs. Start the companion in the same shell:
 
@@ -32,11 +32,11 @@ For OpenAI, supply your own `OPENAI_API_KEY` in the companion process environmen
 node companion/server.mjs --file "$HOME/.c2tab/catalog.sqlite" --provider openai
 ```
 
-Requesting a suggestion sends the workspace description or up to 50 selected bookmark titles, URLs, and IDs to OpenAI. The organizer removes usernames, passwords, query strings, and fragments from URLs. If the provider changes while the page is open, the app shows the new recipient before you can send again. Your provider account pays for the request. The companion requests `store: false` and keeps the key out of browser storage, API responses, catalog exports and the built site. Review suggestions before applying them. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+In the local app, open **Settings → Edit bookmarks → Import & organize** and expand **Organize with a model**. Requesting suggestions sends up to 50 selected bookmark titles, URLs, and IDs to OpenAI. The organizer removes usernames, passwords, query strings, and fragments from URLs. If the provider changes while the page is open, the app shows the new recipient before you can send again. Your provider account pays for the request. The companion requests `store: false` and keeps the key out of browser storage, API responses, catalog exports and the built site. Review suggestions before applying them. [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data) · [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ## Connect an MCP client
 
-In the local app, open **Tools** and select **Local connections**. Share the custom catalog you want the MCP client to use. Configure your desktop MCP client to launch Node with the paths to this checkout and the same SQLite file. Use absolute paths, including the Node executable if your desktop client has a different PATH.
+In the local app, open **Settings → About → Local connections (beta)**. Share the custom catalog you want the MCP client to use. Configure a desktop MCP client that supports the `2025-11-25` protocol to launch Node with the paths to this checkout and the same SQLite file. Use absolute paths, including the Node executable if your desktop client has a different PATH.
 
 ```json
 {
