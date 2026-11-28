@@ -24,6 +24,7 @@
 - 设置存储的 Pinia 名字改为 `setting`。选项表不再对外导出。
 - 注释掉的启动代码、搜索日志和旧分组样式已删除。
 - 依赖方向写入 `scripts/check-imports.mjs`。类型、领域、工具、存储、组合函数和页面不能反向依赖。
+- 架构检查和生产构建写进 GitHub Actions。本地 `npm run build` 已通过。
 
 ## 待确认
 
