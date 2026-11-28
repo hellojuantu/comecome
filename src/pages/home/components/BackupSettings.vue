@@ -2,7 +2,7 @@
 import { useMessage } from 'naive-ui'
 import { readBackup, writeBackup } from '@/domain/backup'
 import { copyPreset } from '@/domain/preset'
-import { normalizeSettings } from '@/stores/setting'
+import { normalizeSettings, useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
