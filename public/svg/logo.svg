@@ -1,9 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <style>
-    path { fill: #30383a }
-    @media (prefers-color-scheme: dark) {
-      path { fill: #eeeae0 }
-    }
-  </style>
-  <path d="M3 9a6 6 0 0 1 6-6h9l5 5H10a2 2 0 0 0-2 2v10H3zm7 6a5 5 0 0 1 5-5h8l5 5H16v8h13l-4 5H15a5 5 0 0 1-5-5z"/>
+  <rect width="32" height="32" rx="7" fill="#30383a"/>
+  <path fill="#bec7c4" d="M4 10a6 6 0 0 1 6-6h7l5 5H11a2 2 0 0 0-2 2v9H4z"/>
+  <path fill="#f4f0e6" d="M11 16a5 5 0 0 1 5-5h7l5 5H17v7h11l-4 5h-8a5 5 0 0 1-5-5z"/>
 </svg>
