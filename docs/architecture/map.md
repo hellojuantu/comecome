@@ -15,7 +15,7 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
 | `/setting/connections` | Optional desktop catalog sharing |
 
-Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. On Preferences, **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
+Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
 Bookmark import and Local connections use the same layout for their return links. Local connections returns to About even when opened directly.
 

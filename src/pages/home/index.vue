@@ -8,6 +8,7 @@ import MainSearch from './components/MainSearch.vue'
 import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
 import SettingsActions from './components/SettingsActions.vue'
+import SettingsContextAction from './components/SettingsContextAction.vue'
 import './components/toolkit.css'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
@@ -93,9 +94,12 @@ async function saveBookmarks() {
     </div>
 
     <div v-if="settingsSubpage" class="settings-subpage">
-      <RouterLink class="settings-context-action" :to="{ name: settingsSubpage.parent }">
-        <span i-carbon:arrow-left aria-hidden="true" />{{ settingsSubpage.backLabel }}
-      </RouterLink>
+      <SettingsContextAction class="settings-back" :to="{ name: settingsSubpage.parent }">
+        <template #icon>
+          <span i-carbon:arrow-left />
+        </template>
+        {{ settingsSubpage.backLabel }}
+      </SettingsContextAction>
       <component :is="settingsSubpage.component" />
     </div>
     <AboutPage v-else-if="settingStore.isAbout" />
@@ -104,9 +108,12 @@ async function saveBookmarks() {
       <SiteContainer />
       <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="siteStore.savingEdits" @save="saveBookmarks">
         <template #context>
-          <RouterLink class="settings-context-action" to="/setting/bookmarks/import">
-            <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
-          </RouterLink>
+          <SettingsContextAction to="/setting/bookmarks/import">
+            <template #icon>
+              <span i-carbon:upload />
+            </template>
+            {{ t('导入与整理', 'Import & organize') }}
+          </SettingsContextAction>
         </template>
       </SettingsActions>
     </div>
@@ -157,24 +164,7 @@ async function saveBookmarks() {
   padding-bottom: 1.5rem;
 }
 
-.home-page :deep(.settings-context-action) {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  width: fit-content;
-  min-height: 2.75rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: var(--text-c-1);
-  font-size: .875rem;
-}
-
-.home-page :deep(.settings-context-action:hover) { color: var(--text-c); }
-.home-page :deep(.settings-context-action:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
-.settings-subpage > .settings-context-action { margin-bottom: .75rem; }
+.settings-back { margin-bottom: .75rem; }
 
 @media (max-width: 700px) {
   .settings-nav {

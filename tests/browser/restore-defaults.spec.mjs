@@ -41,6 +41,46 @@ for (const width of [320, 1440]) {
   })
 }
 
+test('restore and import keep their icons and align wrapped labels on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+
+  async function wrappedAction(path, role, name) {
+    await page.goto(path)
+    await page.addStyleTag({ content: 'html { font-size: 20px; }' })
+    const footer = page.getByRole('group', { name: 'Settings actions' })
+    const action = footer.getByRole(role, { name, exact: true })
+    await expect(action).toBeInViewport({ ratio: 1 })
+    const cancel = await footer.getByRole('link', { name: 'Cancel' }).boundingBox()
+    const bounds = await action.boundingBox()
+    expect(bounds.x + bounds.width).toBeLessThan(cancel.x)
+
+    return action.evaluate((element) => {
+      const glyph = element.querySelector('[aria-hidden="true"] > span')
+      const icon = glyph.getBoundingClientRect()
+      const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+        acceptNode: node => node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+      }).nextNode()
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return {
+        iconWidth: icon.width,
+        iconHeight: icon.height,
+        iconDrawn: getComputedStyle(glyph).maskImage !== 'none',
+        labelOffsets: [...range.getClientRects()].map(line => line.left - icon.right),
+      }
+    })
+  }
+
+  const restore = await wrappedAction('/setting', 'button', 'Restore defaults')
+  const importAction = await wrappedAction('/setting/bookmarks', 'link', 'Import & organize')
+  expect(restore.labelOffsets).toHaveLength(2)
+  expect(restore.labelOffsets[0]).toBe(restore.labelOffsets[1])
+  expect(restore.iconWidth).toBeGreaterThan(0)
+  expect(restore.iconWidth).toBe(restore.iconHeight)
+  expect(restore.iconDrawn).toBe(true)
+  expect(restore).toEqual(importAction)
+})
+
 for (const width of [1440, 320]) {
   test(`at ${width}px restore is on the left of the preferences action bar`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })

@@ -5,6 +5,7 @@ import { useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
+import SettingsContextAction from './SettingsContextAction.vue'
 import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
 import type { SettingChoice } from '@/domain/settings'
 import type { Settings } from '@/types'
@@ -108,9 +109,12 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     <BackupSettings class="preference-backup" />
     <SettingsActions :saving="saving" @save="save">
       <template #context>
-        <button class="settings-context-action" type="button" @click="restoreDefaults">
-          <span i-carbon:reset aria-hidden="true" />{{ t('恢复默认', 'Restore defaults') }}
-        </button>
+        <SettingsContextAction @click="restoreDefaults">
+          <template #icon>
+            <span i-carbon:reset />
+          </template>
+          {{ t('恢复默认', 'Restore defaults') }}
+        </SettingsContextAction>
       </template>
     </SettingsActions>
   </section>
