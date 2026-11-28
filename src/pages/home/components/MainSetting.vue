@@ -1,20 +1,34 @@
 <script setup lang="ts">
+import { useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
+import type { Settings } from '@/types'
 import { iconStyleList, siteStyleList, themeList } from '@/utils'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
 const router = useRouter()
-const draft = reactive({ ...settingStore.settings })
-watch(() => ({ ...settingStore.settings }), saved => Object.assign(draft, saved))
+const message = useMessage()
+let baseline = settingStore.readSavedSettings()
+const draft = reactive({ ...baseline })
+watch(() => settingStore.settings, (saved) => {
+  baseline = { ...saved }
+  Object.assign(draft, saved)
+})
 
 function save() {
-  if (draft.catalogSource === 'custom')
-    siteStore.startCustomCatalog()
-  settingStore.setSettings(draft)
+  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== baseline[key as keyof Settings]))
+  try {
+    if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) === 'custom')
+      siteStore.startCustomCatalog()
+    settingStore.setSettings(changes)
+  }
+  catch {
+    message.error(t('无法在此浏览器中保存偏好设置。', 'Your browser could not save these preferences.'))
+    return
+  }
   router.push('/')
 }
 const languageOptions = computed(() => [

@@ -35,8 +35,10 @@ export const useSettingStore = defineStore('setting', () => {
   const isAbout = computed(() => route.name === 'settings-about')
   const isConnections = computed(() => route.name === 'settings-connections')
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value || isConnections.value)
-  const cachedSettings = parseStoredJson<unknown>(localStorage.getItem('settings'))
-  const settings = reactive(normalizeSettings(cachedSettings))
+  function readSavedSettings(): Settings {
+    return normalizeSettings(parseStoredJson<unknown>(localStorage.getItem('settings')))
+  }
+  const settings = shallowRef(readSavedSettings())
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
     if (value !== 'auto')
@@ -45,7 +47,7 @@ export const useSettingStore = defineStore('setting', () => {
     return languages.value[0]?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
   }
 
-  const locale = computed(() => resolveLocale(settings.locale))
+  const locale = computed(() => resolveLocale(settings.value.locale))
 
   function t(zh: string, en: string): string {
     return locale.value === 'zh-CN' ? zh : en
@@ -56,20 +58,18 @@ export const useSettingStore = defineStore('setting', () => {
   }
 
   function setSettings(newSettings: Partial<Settings>) {
-    Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
+    const next = normalizeSettings({ ...readSavedSettings(), ...newSettings })
+    localStorage.setItem('settings', JSON.stringify(next))
+    settings.value = next
   }
-
-  watch(settings, () => {
-    localStorage.setItem('settings', JSON.stringify(settings))
-  }, { deep: true })
 
   const isDragging = ref(false)
   function setIsDragging(status: boolean) {
     isDragging.value = status
   }
-  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.iconStyle).style)
-  const theme = computed(() => settingOption(settingData.theme, settings.theme))
-  const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
+  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.value.iconStyle).style)
+  const theme = computed(() => settingOption(settingData.theme, settings.value.theme))
+  const isWhiteTheme = computed(() => settings.value.theme === 'MoonWhite')
 
   return {
     isWhiteTheme,
@@ -79,11 +79,12 @@ export const useSettingStore = defineStore('setting', () => {
     isBookmarkImport,
     isAbout,
     isConnections,
-    settings,
+    settings: readonly(settings),
     locale,
     t,
     bookmarkLabel,
     isDragging,
+    readSavedSettings,
     setSettings,
     setIsDragging,
     iconStyle,
