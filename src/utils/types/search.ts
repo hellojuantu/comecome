@@ -1,4 +1,4 @@
-import type { SettingItem, Search } from '@/types'
+import type { Search, SettingItem } from '@/types'
 
 export type SearchSetting = SettingItem<Search>
 

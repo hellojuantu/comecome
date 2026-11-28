@@ -1,5 +1,5 @@
-import axios from 'axios';
-import jsonpAdapter from 'axios-jsonp';
+import axios from 'axios'
+import jsonpAdapter from 'axios-jsonp'
 
 function complete(wd, callback) {
   axios.get('https://www.google.com/complete/search', {
@@ -9,7 +9,7 @@ function complete(wd, callback) {
       q: wd,
     },
     adapter: jsonpAdapter,
-  }).then(response => {
+  }).then((response) => {
     callback({
       eng: 'google',
       wd: response.data[0],

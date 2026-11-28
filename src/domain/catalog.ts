@@ -54,7 +54,7 @@ export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): 
   const sites = new Map(groups.flatMap(group => group.siteList)
     .map(site => [presetSiteKey(site), site]))
 
-  return saved.map(category => {
+  return saved.map((category) => {
     const original = catalog.find(item => item.id === category.id && item.name === category.name)
     return {
       ...category,
@@ -68,7 +68,7 @@ export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): 
             const originalSite = sites.get(presetSiteKey(site))
             const region = site.region ?? originalSite?.region
             const enName = site.enName ?? originalSite?.enName
-            return region === site.region && enName === site.enName ? site : { ...site, region, enName }
+            return (region === site.region && enName === site.enName) ? site : { ...site, region, enName }
           }),
         }
       }),

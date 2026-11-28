@@ -22,10 +22,12 @@ const { draggableOptions, handleStart, handleEnd } = useDrag()
 const showMore = ref(false)
 const groups = computed(() => {
   const current = siteStore.currentCateData.groupList
-  return settingStore.isEditingBookmarks || showMore.value ? current : current.slice(0, PREVIEW_GROUPS)
+  return (settingStore.isEditingBookmarks || showMore.value) ? current : current.slice(0, PREVIEW_GROUPS)
 })
 const hasMore = computed(() => !settingStore.isEditingBookmarks && siteStore.currentCateData.groupList.length > PREVIEW_GROUPS)
-watch(() => siteStore.cateIndex, () => { showMore.value = false })
+watch(() => siteStore.cateIndex, () => {
+  showMore.value = false
+})
 </script>
 
 <template>
@@ -46,9 +48,10 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
       <template #item="{ element: group, index: i }: { element: Group, index: number }">
         <div
           :class="{
-            'group__header--line': groups.length !== i + 1
+            'group__header--line': groups.length !== i + 1,
           }"
-          class="group-row">
+          class="group-row"
+        >
           <div class="group__header--all">
             <button
               v-if="settingStore.isEditingBookmarks"
@@ -104,7 +107,9 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
               </template>
               <template #footer>
                 <div v-if="!settingStore.isDragging && settingStore.isEditingBookmarks && group.siteList.length < SITES_PER_GROUP" class="add-slot">
-                  <button class="add-chip" type="button" :aria-label="t('添加站点', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">+</button>
+                  <button class="add-chip" type="button" :aria-label="t('添加站点', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">
+                    +
+                  </button>
                 </div>
               </template>
             </CatalogList>
@@ -123,7 +128,9 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
       {{ showMore ? t('收起', 'Less') : t('更多', 'More') }}
     </button>
     <div v-if="addGroupVisible" class="add-group">
-      <button class="add-chip" type="button" :aria-label="t('添加分组', 'Add group')" @click="modalStore.showModal('add', 'group')">+</button>
+      <button class="add-chip" type="button" :aria-label="t('添加分组', 'Add group')" @click="modalStore.showModal('add', 'group')">
+        +
+      </button>
     </div>
   </section>
 </template>

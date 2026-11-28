@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   title: string
-  options: { label: string, value: string }[]
+  options: { label: string; value: string }[]
   modelValue: string
 }>()
 

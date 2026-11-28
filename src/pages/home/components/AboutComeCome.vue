@@ -4,7 +4,9 @@ const { t } = useSettingStore()
 
 <template>
   <section class="about" aria-labelledby="about-title">
-    <h2 id="about-title">ComeCome</h2>
+    <h2 id="about-title">
+      ComeCome
+    </h2>
     <p>{{ t('一个可以自定义书签的简洁起始页。', 'A simple start page with customizable bookmarks.') }}</p>
     <a href="https://github.com/hellojuantu/comecome" target="_blank" rel="noopener noreferrer">GitHub</a>
   </section>

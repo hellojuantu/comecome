@@ -44,8 +44,10 @@ export const useSiteStore = defineStore('site', () => {
     draft.value = editing ? copySiteTree(customCatalog.value ?? visibleData.value) : undefined
   }, { immediate: true, flush: 'sync' })
 
-  watch(() => settingStore.catalogSource, () => { cateIndex.value = 0 })
-  watch(() => data.value.length, length => {
+  watch(() => settingStore.catalogSource, () => {
+    cateIndex.value = 0
+  })
+  watch(() => data.value.length, (length) => {
     cateIndex.value = Math.min(cateIndex.value, Math.max(0, length - 1))
   }, { flush: 'sync' })
 

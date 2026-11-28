@@ -4,8 +4,8 @@ const { t } = useSettingStore()
 const errorInput = ref(false)
 
 function handleAllCommit() {
-  if (modalStore.inputValues.name.length <= 0 ||
-      ('site' === modalStore.target && modalStore.inputValues.url.length <= 0)) {
+  if (modalStore.inputValues.name.length <= 0
+      || (modalStore.target === 'site' && modalStore.inputValues.url.length <= 0)) {
     errorInput.value = true
     setTimeout(() => errorInput.value = false, 500)
     return
@@ -28,8 +28,8 @@ function handleAllCommit() {
   >
     <div>
       <n-input
-        :status="errorInput && modalStore.inputValues.name.length <= 0 ? 'error' : 'success'"
         v-model:value="modalStore.inputValues.name"
+        :status="errorInput && modalStore.inputValues.name.length <= 0 ? 'error' : 'success'"
         :placeholder="t('名称', 'Name')"
         class="edit-field"
         @keydown.enter="handleAllCommit"
@@ -39,8 +39,8 @@ function handleAllCommit() {
         v-model:value="modalStore.inputValues.url"
         :placeholder="t('链接', 'URL')"
         class="edit-field"
-        @keydown.enter="handleAllCommit"
         :status="errorInput && modalStore.inputValues.url.length <= 0 ? 'error' : 'success'"
+        @keydown.enter="handleAllCommit"
       />
       <n-input
         v-if="modalStore.target === 'site'"
@@ -58,7 +58,7 @@ function handleAllCommit() {
         <n-button v-if="modalStore.action === 'update'" type="error" @click="modalStore.handleDelete">
           {{ t('删除', 'Delete') }}
         </n-button>
-        <n-button type="primary" text-color='#ffffff' @click="handleAllCommit">
+        <n-button type="primary" text-color="#ffffff" @click="handleAllCommit">
           {{ t('确认', 'Save') }}
         </n-button>
       </div>

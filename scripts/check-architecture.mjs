@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
@@ -29,14 +29,14 @@ const forbidden = [
   'toggleDark',
   'useSiteStyle',
   'toggleSiteSytle',
-  "defineStore('theme')",
+  'defineStore(\'theme\')',
   'default-passive-events',
   'naive-ui-style',
   'group__setting--all',
   'resposnse',
   'handleKeyRecomend',
   'solarlunar',
-  "from 'uuid'",
+  'from \'uuid\'',
 ]
 
 function filesUnder(dir) {
@@ -64,7 +64,7 @@ for (const path of filesUnder(src)) {
     failures.push(`${path} reads the factory preset directly`)
   if (path.includes('/stores/') && text.includes('JSON.parse('))
     failures.push(`${path} parses stored JSON itself`)
-  if (!path.endsWith('/stores/setting.ts') && (text.includes("route.name === 'setting'") || text.includes("route.path === '/setting'")))
+  if (!path.endsWith('/stores/setting.ts') && (text.includes('route.name === \'setting\'') || text.includes('route.path === \'/setting\'')))
     failures.push(`${path} checks the setting route itself`)
 }
 
@@ -110,7 +110,7 @@ if (faviconResolver.includes('iowen') || !faviconResolver.includes('https://0x3.
   failures.push('site icons must use 0x3 and not iowen')
 
 const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
-if (!groups.includes("settingStore.isEditingBookmarks && settingStore.isWhiteTheme"))
+if (!groups.includes('settingStore.isEditingBookmarks && settingStore.isWhiteTheme'))
   failures.push('group header chips must stay inside setting mode')
 
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
@@ -124,14 +124,14 @@ if (!drag.includes('(min-width: 640px)'))
   failures.push('drag must keep the 640px delay breakpoint')
 
 const settingStore = readFileSync(join(src, 'stores/setting.ts'), 'utf8')
-if (!settingStore.includes("defineStore('setting'"))
+if (!settingStore.includes('defineStore(\'setting\''))
   failures.push('the settings store id must be setting')
 if (settingStore.includes('export const settingData'))
   failures.push('setting option lists stay inside the settings store')
 
-if (pkg.includes('"less"') || viteConfig.includes('plugin-vue-jsx') || viteConfig.includes("'tsx'"))
+if (pkg.includes('"less"') || viteConfig.includes('plugin-vue-jsx') || viteConfig.includes('\'tsx\''))
   failures.push('less and vue jsx are unused')
-if (pkg.includes('"@iconify/utils"') || unoConfig.includes('transformerAttributifyJsx') || unoConfig.includes('transformerDirectives') || unoConfig.includes("'btn':") || unoConfig.includes('ellipsis-'))
+if (pkg.includes('"@iconify/utils"') || unoConfig.includes('transformerAttributifyJsx') || unoConfig.includes('transformerDirectives') || unoConfig.includes('\'btn\':') || unoConfig.includes('ellipsis-'))
   failures.push('uno config still has an unused icon helper, jsx transformer, directive transformer, btn shortcut, or ellipsis rule')
 if (pkg.includes('"lint-staged"'))
   failures.push('lint-staged is not the architecture gate')

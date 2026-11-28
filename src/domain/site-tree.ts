@@ -52,7 +52,7 @@ export function addGroup(categories: Category[], cateIndex: number, group: NewRe
   })
 }
 
-function updateLabel<T extends { name: string, enName?: string }>(record: T, patch: Partial<T>) {
+function updateLabel<T extends { name: string; enName?: string }>(record: T, patch: Partial<T>) {
   const next = { ...patch }
   if (next.name !== undefined && next.name !== record.name) {
     if (next.name === record.enName)
@@ -124,5 +124,5 @@ function isCategory(value: unknown): value is Category {
 }
 
 export function readSiteTree(value: unknown): Category[] | undefined {
-  return Array.isArray(value) && value.every(isCategory) ? value : undefined
+  return (Array.isArray(value) && value.every(isCategory)) ? value : undefined
 }

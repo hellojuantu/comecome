@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
@@ -108,9 +108,8 @@ for (const [file, targets] of graph) {
   const from = layerOf(file)
   for (const target of targets) {
     const to = layerOf(target)
-    if (!allow[from].has(to)) {
+    if (!allow[from].has(to))
       failures.push(`${relative(src, file)} (${from}) depends on ${relative(src, target)} (${to})`)
-    }
   }
 }
 

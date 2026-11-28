@@ -8,11 +8,10 @@ const settingStore = useSettingStore()
 const { t, bookmarkLabel } = settingStore
 
 function handleCateClick(cateIndex: number) {
-  if (settingStore.isEditingBookmarks && siteStore.cateIndex === cateIndex) {
+  if (settingStore.isEditingBookmarks && siteStore.cateIndex === cateIndex)
     modalStore.showModal('update', 'cate')
-  } else {
+  else
     siteStore.setCateIndex(cateIndex)
-  }
 }
 
 const { draggableOptions, handleStart, handleEnd } = useDrag()
@@ -54,14 +53,16 @@ function handleDragEnd(event: { newIndex?: number }) {
             'cate-chip': settingStore.isEditingBookmarks,
             'site--select': siteStore.cateIndex === i && settingStore.isEditingBookmarks,
           }"
-          cursor-pointer transition-color duration-300 shrink-0
+          shrink-0 cursor-pointer transition-color duration-300
           @click="handleCateClick(i)"
         >
           {{ bookmarkLabel(cate) }}
         </button>
       </template>
     </CatalogList>
-    <button v-if="settingStore.isEditingBookmarks" class="add-chip" type="button" :aria-label="t('添加分类', 'Add category')" @click="modalStore.showModal('add', 'cate')">+</button>
+    <button v-if="settingStore.isEditingBookmarks" class="add-chip" type="button" :aria-label="t('添加分类', 'Add category')" @click="modalStore.showModal('add', 'cate')">
+      +
+    </button>
   </nav>
 </template>
 
@@ -128,6 +129,4 @@ nav {
   line-height: 1;
   cursor: pointer;
 }
-
-
 </style>

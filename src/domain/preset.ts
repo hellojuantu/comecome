@@ -1,6 +1,6 @@
+import { mergeSettings } from './settings-merge'
 import preset from '@/preset.json'
 import type { Category, Settings } from '@/types'
-import { mergeSettings } from './settings-merge'
 
 export const PREVIEW_GROUPS = preset.previewGroups
 
@@ -13,7 +13,7 @@ const factorySettings: Settings = {
   showBanner: true,
 }
 
-export function copyPreset(): { data: Category[], settings: Settings } {
+export function copyPreset(): { data: Category[]; settings: Settings } {
   return { data: JSON.parse(JSON.stringify(preset.data)), settings: initialSettings() }
 }
 

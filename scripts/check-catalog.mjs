@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { filterCatalog, restoreCatalogMetadata, SITES_PER_GROUP } from '../src/domain/catalog.ts'
+import { SITES_PER_GROUP, filterCatalog, restoreCatalogMetadata } from '../src/domain/catalog.ts'
 
 const { data, previewGroups } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
-const sites = tree => tree.flatMap(category => category.groupList.flatMap(group => group.siteList))
+function sites(tree) {
+  return tree.flatMap(category => category.groupList.flatMap(group => group.siteList))
+}
 const urls = sites(data).map(site => site.url)
 assert.equal(new Set(urls).size, urls.length)
 for (const source of ['mainland', 'global']) {

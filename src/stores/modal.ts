@@ -76,9 +76,9 @@ export const useModalStore = defineStore('modal', () => {
   }
   let isCommit = false
   function handleCommit() {
-    if (isCommit) {
+    if (isCommit)
       return
-    }
+
     isCommit = true
     commitHandler[action.value][target.value]()
     modalVisible.value = false
@@ -88,15 +88,13 @@ export const useModalStore = defineStore('modal', () => {
     deleteHandler[target.value]()
     modalVisible.value = false
     // If delete a cate, cateIndex--
-    if (target.value === 'cate' && siteStore.cateIndex > 0) {
+    if (target.value === 'cate' && siteStore.cateIndex > 0)
       siteStore.setCateIndex(siteStore.cateIndex - 1)
-    }
   }
   function clearInput() {
     let key: keyof typeof inputValues
-    for (key in inputValues) {
+    for (key in inputValues)
       inputValues[key] = ''
-    }
   }
 
   return {

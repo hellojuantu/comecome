@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
+import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
@@ -38,7 +38,7 @@ const colorModeOptions = computed(() => siteStyleList.map(item => ({
   value: item.enName,
 })))
 
-function choices(items: { name: string, enName: string }[]) {
+function choices(items: { name: string; enName: string }[]) {
   return items.map(item => ({
     label: t(item.name, items === themeList ? item.enName.replace(/([a-z])([A-Z])/g, '$1 $2') : item.enName),
     value: item.enName,
@@ -60,7 +60,9 @@ const searchSwitches = computed(() => [
   <section class="preferences" :aria-label="t('偏好设置', 'Preferences')">
     <div class="preference-groups">
       <section aria-labelledby="appearance-heading">
-        <h2 id="appearance-heading">{{ t('语言与外观', 'Language & appearance') }}</h2>
+        <h2 id="appearance-heading">
+          {{ t('语言与外观', 'Language & appearance') }}
+        </h2>
         <SettingSelection :model-value="draft.locale" :title="t('界面语言', 'Interface language')" :options="languageOptions" @update:model-value="setLocale" />
         <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeList)" />
         <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="colorModeOptions" />
@@ -72,7 +74,9 @@ const searchSwitches = computed(() => [
       </section>
 
       <section aria-labelledby="search-heading">
-        <h2 id="search-heading">{{ t('搜索与链接', 'Search & links') }}</h2>
+        <h2 id="search-heading">
+          {{ t('搜索与链接', 'Search & links') }}
+        </h2>
         <SettingSelection v-model="draft.search" :title="t('默认搜索引擎', 'Default search engine')" :options="choices(searchList)" />
         <label v-for="item in searchSwitches" :key="item.key" class="switch-row">
           <span>{{ item.label }}</span>
@@ -83,7 +87,9 @@ const searchSwitches = computed(() => [
 
     <div class="preference-data">
       <section aria-labelledby="catalog-heading">
-        <h3 id="catalog-heading">{{ t('站点目录', 'Bookmark catalog') }}</h3>
+        <h3 id="catalog-heading">
+          {{ t('站点目录', 'Bookmark catalog') }}
+        </h3>
         <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
         <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
           {{ t('自定义目录单独保存，可在「编辑书签」中管理。', 'Your custom catalog is saved separately. Manage it in Edit bookmarks.') }}
@@ -92,8 +98,12 @@ const searchSwitches = computed(() => [
       <BackupSettings />
     </div>
     <div class="preference-actions">
-      <RouterLink to="/">{{ t('取消', 'Cancel') }}</RouterLink>
-      <button type="button" @click="save">{{ t('保存设置', 'Save settings') }}</button>
+      <RouterLink to="/">
+        {{ t('取消', 'Cancel') }}
+      </RouterLink>
+      <button type="button" @click="save">
+        {{ t('保存设置', 'Save settings') }}
+      </button>
     </div>
   </section>
 </template>

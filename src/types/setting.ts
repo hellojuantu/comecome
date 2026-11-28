@@ -44,7 +44,7 @@ export interface Search {
 export interface IconStyle {
   name: string
   enName: string
-  style: { opacity?: string, filter?: string }
+  style: { opacity?: string; filter?: string }
 }
 
 export interface DarkMode {

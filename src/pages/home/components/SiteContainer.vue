@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import SiteNavBar from './SiteNavBar.vue'
 import SiteGroupList from './SiteGroupList.vue'
-import { defineAsyncComponent } from 'vue'
 
 const settingStore = useSettingStore()
 const SiteModal = defineAsyncComponent(() => import('./SiteModal.vue'))

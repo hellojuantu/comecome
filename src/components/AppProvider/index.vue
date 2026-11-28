@@ -40,7 +40,6 @@ const themeOverrides = computed(() => {
     },
   }
 })
-
 </script>
 
 <template>

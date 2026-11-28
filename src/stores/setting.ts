@@ -49,7 +49,7 @@ export const useSettingStore = defineStore('setting', () => {
     return locale.value === 'zh-CN' ? zh : en
   }
 
-  function bookmarkLabel(item: { name: string, enName?: string }): string {
+  function bookmarkLabel(item: { name: string; enName?: string }): string {
     return t(item.name, item.enName ?? item.name)
   }
 

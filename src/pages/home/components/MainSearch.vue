@@ -34,7 +34,7 @@ const suggest = useDebounceFn(async (token: number, name: string, term: string) 
     const { default: searchEngine } = await import('@/utils/search-engine')
     if (token !== request)
       return
-    searchEngine.complete(name, term, (result: { wd: string, list: string[] }) => {
+    searchEngine.complete(name, term, (result: { wd: string; list: string[] }) => {
       if (token !== request || !settings.settings.autocomplete || !active.value || query.value.trim() !== term)
         return
       if (typeof result.wd === 'string' && result.wd.trim().toLowerCase() !== term.toLowerCase())
@@ -47,7 +47,9 @@ const suggest = useDebounceFn(async (token: number, name: string, term: string) 
   }
 }, 120)
 
-watch(() => settings.settings.search, value => { engineName.value = value })
+watch(() => settings.settings.search, (value) => {
+  engineName.value = value
+})
 watch([query, engineName, active, () => settings.settings.autocomplete], () => {
   dismissSuggestions()
   const term = query.value.trim()
@@ -99,13 +101,15 @@ function submit(event: KeyboardEvent) {
           <option v-for="item in searchList" :key="item.enName" :value="item.enName">{{ settings.t(item.name, item.enName) }}</option>
         </select>
       </label>
-      <input ref="input" v-model="displayQuery" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
+      <input
+        ref="input" v-model="displayQuery" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
         role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="suggestions.length > 0"
-        :aria-activedescendant="selectedIndex < 0 ? undefined : 'web-option-' + selectedIndex"
+        :aria-activedescendant="selectedIndex < 0 ? undefined : `web-option-${selectedIndex}`"
         @focus="active = true" @input="active = true" @keydown.enter="submit"
         @keydown.down.exact="navigateSuggestions($event, 1)" @keydown.up.exact="navigateSuggestions($event, -1)"
         @keydown.ctrl.n.exact="navigateSuggestions($event, 1)" @keydown.ctrl.p.exact="navigateSuggestions($event, -1)"
-        @keydown.esc="dismissSuggestions">
+        @keydown.esc="dismissSuggestions"
+      >
       <button v-if="query" type="button" class="search-action clear-query" :aria-label="settings.t('清空搜索', 'Clear search')" @click="query = ''; input?.focus()">
         <span i-carbon:close aria-hidden="true" />
       </button>
@@ -113,8 +117,12 @@ function submit(event: KeyboardEvent) {
         <span i-carbon:search aria-hidden="true" />
       </button>
       <ul v-show="suggestions.length" id="web-suggestions" class="suggestions" role="listbox" :aria-label="settings.t('搜索建议', 'Search suggestions')">
-        <li v-for="(item, i) in suggestions" :id="'web-option-' + i" :key="item" role="option" :aria-selected="i === selectedIndex"
-          @pointerdown.prevent @click="search(item)">{{ item }}</li>
+        <li
+          v-for="(item, i) in suggestions" :id="`web-option-${i}`" :key="item" role="option" :aria-selected="i === selectedIndex"
+          @pointerdown.prevent @click="search(item)"
+        >
+          {{ item }}
+        </li>
       </ul>
     </div>
   </div>
