@@ -93,7 +93,7 @@ const searchSwitches = computed(() => [
         </h3>
         <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
         <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
-          {{ t('自定义目录单独保存，可在「编辑书签」中管理。', 'Your custom catalog is saved separately. Manage it in Edit bookmarks.') }}
+          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
       </section>
       <BackupSettings />

@@ -7,7 +7,7 @@ const { t } = useSettingStore()
     <h2 id="about-title">
       ComeCome
     </h2>
-    <p>{{ t('一个可以自定义书签的简洁起始页。', 'A simple start page with customizable bookmarks.') }}</p>
+    <p>{{ t('书签和偏好设置保存在当前浏览器中。', 'ComeCome saves your bookmarks and preferences in this browser.') }}</p>
     <a href="https://github.com/hellojuantu/comecome" target="_blank" rel="noopener noreferrer">GitHub</a>
   </section>
 </template>

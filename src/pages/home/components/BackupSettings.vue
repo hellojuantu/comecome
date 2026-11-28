@@ -36,10 +36,10 @@ function restore(json: string) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
-    ? t('此备份没有个人目录。清除本机的个人目录并恢复备份中的来源和偏好？',
-      'This backup has no personal directory. Clear the local personal directory and restore the saved source and preferences?')
-    : t(`用备份中的 ${count} 个个人站点替换本机的个人目录，并恢复来源和偏好？`,
-        `Replace your personal directory with ${count} links and restore the saved source and preferences?`)
+    ? t('备份中没有自定义目录。删除此设备上的自定义目录，并恢复备份中的目录来源和偏好设置？',
+      'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
+    : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
+        `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
   if (active && window.confirm(prompt)) {
     apply(backup.data, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
@@ -72,7 +72,7 @@ async function importFile() {
 }
 
 function reset() {
-  if (window.confirm(t('删除本机保存的个人目录，并恢复默认目录来源和偏好？', 'Delete your saved personal directory and restore the default directory source and preferences?'))) {
+  if (window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?'))) {
     apply(null, copyPreset().settings)
     message.success(t('已恢复默认设置。', 'Defaults restored.'))
     router.push('/')
