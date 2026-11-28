@@ -23,7 +23,7 @@
 
 ## 开发
 
-使用 Node.js 22.18 或更新的 22.x。运行 npm ci 安装依赖，运行 npm run dev 预览。提交前运行 npm run check:architecture 和 npm run build。 [架构图](docs/architecture/map.md)
+使用 Node.js 22.18 或更新的 22.x。依赖由 npm 和 `package-lock.json` 管理。运行 `npm ci` 安装依赖，运行 `npm run dev` 预览。提交前运行 `npm run check:architecture` 和 `npm run build`。 [架构图](docs/architecture/map.md)
 
 ## 感谢
 - 你的使用

@@ -17,7 +17,7 @@
 - 设置存储的 Pinia 名字改为 `setting`。选项表留在存储内部。
 - 注释掉的启动代码、搜索日志和旧分组样式已删除。
 - 依赖方向已有自动检查。循环依赖和反向依赖会被拒绝。
-- 架构检查和生产构建进入 GitHub Actions。安装仍用 npm 锁。
+- 架构检查和生产构建进入 GitHub Actions。开发和 CI 共用 npm 与 `package-lock.json`。
 - 搜索回调和联想关闭函数的错误拼写已改掉。
 - 首页时钟只保留时分。无 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已删除。
 - 没有文件使用的 Vue JSX 插件和 `less` 已删除。
@@ -46,4 +46,3 @@
 ## 待确认
 
 - 是否把间距从根字号 `4px` 换回普通 rem。
-- npm 锁和 pnpm 锁保留哪一个。pnpm 锁里还留着已删除的 `solarlunar-es`、`default-passive-events`、`uuid`、`less`、Vue JSX 插件、`@iconify/utils` 和 `lint-staged`。

@@ -84,11 +84,11 @@ Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没
 
 ## 首页时钟
 
-时钟只显示时分。农历、公历和星期算过，但页面上没有位置，已删除。`solarlunar-es`、`default-passive-events` 和 `uuid` 都没有 import，已从依赖和 npm 锁里去掉。pnpm 锁仍列出这三项，等决定留哪一份锁时再处理。
+时钟只显示时分。农历、公历和星期算过，但页面上没有位置，已删除。`solarlunar-es`、`default-passive-events` 和 `uuid` 都没有 import，已从依赖和 npm 锁里去掉。
 
 ## 持续检查
 
-推送和合并请求跑 `.github/workflows/check.yml`。它用 `npm ci` 安装，再跑架构检查和生产构建。pnpm 锁是否保留仍待确认，这条工作流不删除它。
+推送和合并请求跑 `.github/workflows/check.yml`。它用 `npm ci` 安装，再跑架构检查和生产构建。开发和 CI 共用 npm 与 `package-lock.json`。
 
 ## 依赖方向
 
