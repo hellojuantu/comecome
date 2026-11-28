@@ -20,16 +20,17 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>(
 <style scoped>
 .choice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(100px, 48%);
+  grid-template-columns: minmax(0, 1fr) max(13.5rem, 48%);
   align-items: center;
   gap: 14px;
   min-height: 44px;
   font-size: 14px;
 }
-@media (max-width: 26rem) {
+@container (max-width: 21rem) {
   .choice {
-    grid-template-columns: minmax(0, 1fr) min(66%, 12rem);
-    gap: .5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
+    padding-block: .25rem;
   }
 }
 @media (pointer: coarse) {

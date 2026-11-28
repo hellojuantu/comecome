@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('mobile preferences leave room for every native select option', async ({ page }) => {
-  for (const width of [320, 390]) {
+test('preferences leave room for every native select option', async ({ page }) => {
+  for (const width of [320, 390, 420, 721, 834, 1440]) {
     await page.setViewportSize({ width, height: 640 })
     await page.goto('/setting')
     const choices = page.getByRole('combobox')

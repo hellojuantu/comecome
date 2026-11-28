@@ -156,7 +156,7 @@ function setLocale(value: string) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px clamp(32px, 6vw, 88px);
 }
-.preference-groups > section { min-width: 0; }
+.preference-groups > section { min-width: 0; container-type: inline-size; }
 .preference-groups h2 {
   margin: 0 0 10px;
   font-size: 16px;

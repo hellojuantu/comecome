@@ -91,3 +91,4 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Moved Restore defaults to the left of the preferences action bar. The WebDAV form uses a compact width and the same neutral control colors as the bookmark editor. Browser tests cover compact layouts, palette changes, and reset confirmation.
 - Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
 - Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.
+- Let narrow settings sections stack their dropdown labels above full-width controls. The browser test measures native option text at six viewport widths.
