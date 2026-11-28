@@ -1,5 +1,4 @@
 <script setup lang="ts">
-defineProps<{ saveLabel: string }>()
 defineEmits<{ (event: 'save'): void }>()
 
 const { t } = useSettingStore()
@@ -7,25 +6,35 @@ const { t } = useSettingStore()
 
 <template>
   <div class="settings-actions">
-    <RouterLink to="/">
-      {{ t('取消', 'Cancel') }}
-    </RouterLink>
-    <button type="button" @click="$emit('save')">
-      {{ saveLabel }}
-    </button>
+    <div class="settings-actions-bar" role="group" :aria-label="t('设置操作', 'Settings actions')">
+      <RouterLink to="/">
+        {{ t('取消', 'Cancel') }}
+      </RouterLink>
+      <button type="button" @click="$emit('save')">
+        {{ t('保存', 'Save') }}
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .settings-actions {
+  --settings-bar-height: calc(60px + env(safe-area-inset-bottom));
+  min-height: var(--settings-bar-height);
+}
+
+.settings-actions-bar {
+  position: fixed;
+  z-index: 9;
+  inset: auto 0 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 18px;
-  width: min(100%, 1050px);
-  margin: 26px auto 0;
-  padding-top: 18px;
+  min-height: var(--settings-bar-height);
+  padding: 0 max(16px, calc((100% - 1050px) / 2)) env(safe-area-inset-bottom);
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  background: var(--main-bg-c);
   color: var(--text-c);
   font-size: 14px;
   line-height: 1.45;
@@ -33,7 +42,7 @@ const { t } = useSettingStore()
 
 button {
   min-height: 36px;
-  padding: 0 13px;
+  padding: 0 16px;
   border-radius: 7px;
   background: var(--text-c);
   color: var(--main-bg-c);

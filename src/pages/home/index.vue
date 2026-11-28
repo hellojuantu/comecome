@@ -50,7 +50,7 @@ function saveBookmarks() {
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
       <SiteContainer />
-      <SettingsActions v-if="settingStore.isEditingBookmarks" :save-label="t('保存书签', 'Save bookmarks')" @save="saveBookmarks" />
+      <SettingsActions v-if="settingStore.isEditingBookmarks" @save="saveBookmarks" />
     </template>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>

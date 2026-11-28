@@ -98,7 +98,7 @@ const searchSwitches = computed(() => [
       </section>
       <BackupSettings />
     </div>
-    <SettingsActions :save-label="t('保存设置', 'Save settings')" @save="save" />
+    <SettingsActions @save="save" />
   </section>
 </template>
 
