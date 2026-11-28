@@ -46,3 +46,4 @@
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify a host that supports the documented MCP protocol before promoting local connections from beta.
+- Test Vue and the macro plugin together before changing the locked Vue version. A lock refresh that selected the patched server renderer stopped the production build in `unplugin-vue-setup-component-pre` while redefining a source offset.
