@@ -8,9 +8,16 @@ const SiteModal = defineAsyncComponent(() => import('./SiteModal.vue'))
 </script>
 
 <template>
-  <div text="$text-c-1 dark:$text-dark-c-1" z-8>
+  <div :class="{ 'bookmark-editor': settingStore.isEditingBookmarks }" text="$text-c-1 dark:$text-dark-c-1" z-8>
     <SiteNavBar />
     <SiteGroupList />
     <SiteModal v-if="settingStore.isEditingBookmarks" />
   </div>
 </template>
+
+<style scoped>
+.bookmark-editor :deep(:is(.cate-tab, .group__handle, .site__handle)) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+</style>

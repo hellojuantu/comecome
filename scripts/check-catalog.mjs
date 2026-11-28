@@ -32,22 +32,15 @@ const recovered = restoreCatalogMetadata([raw], data)[0]
 assert.equal(recovered.enName, data[0].enName)
 assert.equal(recovered.groupList[0].siteList[0].region, original.region)
 assert.equal(restoreCatalogMetadata([legacy[0]], data)[0].groupList[0].siteList[0].region, undefined)
-const savedWithExtras = structuredClone(data[0])
-const social = savedWithExtras.groupList.find(group => group.enName === 'Social')
+const social = structuredClone(data[0].groupList.find(group => group.enName === 'Social'))
 const moved = social.siteList.pop()
-savedWithExtras.groupList.push({
+const numbered = {
   id: social.id + 1,
   name: `${social.name} 2`,
   enName: 'Social 2',
-  siteList: [moved],
-}, {
-  id: 67,
-  name: `${social.name} 2`,
-  enName: 'Social 2',
-  siteList: [{ id: 68, name: 'My bookmark', url: 'https://example.com/my' }],
-})
-const migrated = restoreCatalogMetadata([savedWithExtras], data)[0]
-assert.deepEqual(migrated.groupList.find(group => group.id === social.id).siteList.at(-1), moved)
-assert.equal(migrated.groupList.some(group => group.id === social.id + 1), false)
-assert.equal(migrated.groupList.some(group => group.id === 67), true)
+  siteList: [{ id: 68, name: 'My bookmark', url: 'https://example.com/my' }, moved],
+}
+const saved = [{ ...data[0], groupList: [numbered, social] }]
+const expected = structuredClone(saved)
+assert.deepEqual(restoreCatalogMetadata(saved, data), expected)
 console.log('catalog check passed')

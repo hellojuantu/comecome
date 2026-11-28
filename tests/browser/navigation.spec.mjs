@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 const viewports = [
@@ -38,16 +39,182 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
+test('search engines display their packaged icon or initial', async ({ page }) => {
+  await page.goto('/')
+  const engine = page.getByRole('combobox', { name: 'Search engine', exact: true })
+  const picker = page.locator('.engine-picker')
+  await expect(picker.locator('img')).toHaveAttribute('src', '/svg/bing.svg')
+  await engine.selectOption('DuckDuckGo')
+  await expect(picker.locator('img')).toHaveCount(0)
+  await expect(picker.locator('.engine-initial')).toHaveText('D')
+  await expect(page.getByRole('combobox', { name: 'Search with DuckDuckGo', exact: true })).toBeFocused()
+})
+
+test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/setting')
+  const actions = page.getByRole('group', { name: 'Settings actions' })
+  const save = actions.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  const preferenceActions = await actions.boundingBox()
+  const openInNewTab = page.getByRole('switch', { name: 'Open links in a new tab' })
+  await expect(openInNewTab).toBeChecked()
+  await openInNewTab.uncheck()
+  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(page).toHaveURL('/')
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(openInNewTab).toBeChecked()
+  await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
+  await expect(save).toBeInViewport({ ratio: 1 })
+  expect(await actions.boundingBox()).toEqual(preferenceActions)
+  const editBookmark = page.getByRole('button', { name: 'X', exact: true })
+  await expect(editBookmark).toBeVisible()
+  const addGroup = page.getByRole('button', { name: 'Add group', exact: true })
+  await expect.poll(async () => {
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    const lastControl = await addGroup.boundingBox()
+    return lastControl !== null && lastControl.y + lastControl.height <= preferenceActions.y
+  }).toBe(true)
+  await addGroup.click({ trial: true })
+  expect(await actions.boundingBox()).toEqual(preferenceActions)
+  await editBookmark.click()
+  const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Draft X')
+  await editor.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Draft X', exact: true })).toBeVisible()
+
+  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Draft X', exact: true })).toHaveCount(0)
+})
+
+test('bookmark editing rejects a URL that cannot be loaded again', async ({ page }) => {
+  await page.goto('/setting/bookmarks')
+  await page.getByRole('button', { name: 'X', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Custom X')
+  const url = editor.getByPlaceholder('URL', { exact: true })
+  const apply = editor.getByRole('button', { name: 'Apply', exact: true })
+  await url.fill('https://')
+  await apply.click()
+  await expect(editor.getByText('Enter a valid web URL.', { exact: true })).toBeVisible()
+  await expect(url).toHaveAttribute('aria-invalid', 'true')
+  await url.fill('/users/me')
+  await apply.click()
+  await expect(editor.getByText('Enter a valid web URL.', { exact: true })).toBeVisible()
+
+  await url.fill('example.com:8443/path')
+  await apply.click()
+  await expect(editor).toBeHidden()
+  await page.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Custom X', exact: true })).toHaveAttribute('href', 'https://example.com:8443/path')
+})
+
+test.describe('mobile bookmark editing', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context }) => {
+    await page.goto('/setting/bookmarks')
+    const bookmarks = page.locator('.site-grid').first().getByRole('button')
+    await expect(bookmarks).toHaveCount(6)
+    const originalOrder = await bookmarks.allTextContents()
+    const firstName = bookmarks.nth(0).locator('.site-name')
+    const secondName = bookmarks.nth(1).locator('.site-name')
+    await expect(firstName).toHaveCSS('user-select', 'none')
+
+    const first = await firstName.boundingBox()
+    const second = await secondName.boundingBox()
+    const startX = Math.round(first.x + first.width * 0.45)
+    const endX = Math.round(second.x + second.width * 0.75)
+    const y = Math.round(first.y + first.height / 2)
+    const touch = await context.newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] })
+    await page.waitForTimeout(700)
+    expect(await page.evaluate(() => getSelection().toString())).toBe('')
+    for (const progress of [0.06, 0.2, 0.4, 0.6, 0.8, 1]) {
+      const x = Math.round(startX + (endX - startX) * progress)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+      await page.waitForTimeout(45)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(bookmarks).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
+  })
+
+  test('bookmark dialog inputs keep a readable size on touch screens', async ({ page }) => {
+    await page.goto('/setting/bookmarks')
+    await page.getByRole('button', { name: 'X', exact: true }).tap()
+    const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+    for (const field of ['Name', 'URL', 'Icon URL (optional)']) {
+      const input = editor.getByPlaceholder(field, { exact: true })
+      await input.tap()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveCSS('font-size', '16px')
+    }
+  })
+})
+
 async function selectCatalog(page, source) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Catalog source', { exact: true }).selectOption(source)
-  await page.getByRole('button', { name: 'Save settings', exact: true }).click()
+  await page.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL('/')
 }
 
 function savedBookmark(id, name) {
   return { id, name, url: `https://example.org/${id}`, favicon: '/favicon.png' }
 }
+
+async function exportBackup(page) {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export JSON', exact: true }).click()
+  return JSON.parse(await readFile(await (await download).path(), 'utf8'))
+}
+
+async function importBackup(page, backup) {
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'custom-catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  })
+}
+
+test('a current backup with invalid preferences is rejected', async ({ page }) => {
+  await page.goto('/setting')
+  const backup = await exportBackup(page)
+  await importBackup(page, { ...backup, settings: { ...backup.settings, theme: 'unknown-theme' } })
+  await expect(page.getByRole('status')).toHaveText('Choose a valid ComeCome JSON backup.')
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, backup)
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+})
+
+test('an older saved catalog is selected on upgrade', async ({ page }) => {
+  const cache = [{
+    id: 1,
+    name: 'Old bookmarks',
+    groupList: [{ id: 1, name: 'Pinned', siteList: [savedBookmark(1, 'Saved before upgrade')] }],
+  }]
+  await page.addInitScript((bookmarks) => {
+    if (sessionStorage.getItem('seeded'))
+      return
+    sessionStorage.setItem('seeded', 'true')
+    localStorage.setItem('settings', JSON.stringify({ theme: 'MoonWhite', search: 'Bing', iconStyle: 'Plain', siteStyle: 'auto' }))
+    localStorage.setItem('cache', JSON.stringify(bookmarks))
+  }, cache)
+
+  await page.goto('/')
+  const oldBookmark = page.getByRole('link', { name: 'Saved before upgrade', exact: true })
+  await expect(oldBookmark).toBeVisible()
+  await selectCatalog(page, 'global')
+  await page.reload()
+  await expect(oldBookmark).toHaveCount(0)
+  await selectCatalog(page, 'custom')
+  await expect(oldBookmark).toBeVisible()
+})
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {
   const categories = [
@@ -65,15 +232,9 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
       groupList: [{ id: 90, name: 'References', siteList: [savedBookmark(101, 'Guide')] }],
     },
   ]
-  const backup = { version: 2, data: categories, settings: { catalogSource: 'custom' } }
-
   await page.goto('/setting')
   page.once('dialog', dialog => dialog.accept())
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'custom-catalog.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(backup)),
-  })
+  await importBackup(page, { version: 2, data: categories, settings: { catalogSource: 'custom' } })
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
 

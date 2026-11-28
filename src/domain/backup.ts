@@ -25,7 +25,11 @@ export function readBackup(json: string, readSettings: (value: unknown) => Setti
   if (data === undefined)
     throw new Error('Invalid ComeCome backup')
 
+  const savedSettings = raw.settings
   // Before version 2 the exported tree was the user's saved bookmark collection.
-  const settings = readSettings(raw.version === 2 ? raw.settings : { ...raw.settings, catalogSource: 'custom' })
+  const settings = readSettings(raw.version === 2 ? savedSettings : { ...savedSettings, catalogSource: 'custom' })
+  if (raw.version === 2 && Object.entries(settings).some(([key, value]) => Object.hasOwn(savedSettings, key) && savedSettings[key] !== value))
+    throw new Error('Invalid ComeCome backup settings')
+
   return { version: 2, data, settings }
 }

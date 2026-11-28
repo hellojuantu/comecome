@@ -8,6 +8,8 @@ import VueMacros from 'unplugin-vue-macros/vite'
 import Unocss from 'unocss/vite'
 import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 
+const localServer = { host: '127.0.0.1', port: 1890, strictPort: true }
+
 export default defineConfig({
   plugins: [
     Vue(),
@@ -32,7 +34,6 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  server: {
-    port: 1888,
-  },
+  server: localServer,
+  preview: localServer,
 })

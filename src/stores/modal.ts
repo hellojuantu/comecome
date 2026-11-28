@@ -79,8 +79,11 @@ export const useModalStore = defineStore('modal', () => {
     if (isCommit)
       return
 
+    const invalidField = commitHandler[action.value][target.value]()
+    if (invalidField)
+      return invalidField
+
     isCommit = true
-    commitHandler[action.value][target.value]()
     modalVisible.value = false
     setTimeout(() => isCommit = false, 1000)
   }

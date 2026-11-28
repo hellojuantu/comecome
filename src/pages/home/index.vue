@@ -5,6 +5,7 @@ import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
 import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
+import SettingsActions from './components/SettingsActions.vue'
 
 defineOptions({ name: 'HomePage' })
 
@@ -38,9 +39,6 @@ function saveBookmarks() {
       <RouterLink to="/setting/about" exact-active-class="settings-current">
         {{ t('关于', 'About') }}
       </RouterLink>
-      <button v-if="settingStore.isEditingBookmarks" type="button" class="save-bookmarks" @click="saveBookmarks">
-        {{ t('保存书签', 'Save bookmarks') }}
-      </button>
     </nav>
 
     <div v-else class="start-tools">
@@ -51,10 +49,8 @@ function saveBookmarks() {
     <AboutComeCome v-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
-      <p v-if="settingStore.isEditingBookmarks && settingStore.catalogSource !== 'custom' && siteStore.customCatalog" class="editor-source">
-        {{ t('正在编辑自定义目录', 'Editing your custom catalog') }}
-      </p>
       <SiteContainer />
+      <SettingsActions v-if="settingStore.isEditingBookmarks" @save="saveBookmarks" />
     </template>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>
@@ -95,25 +91,6 @@ function saveBookmarks() {
   border-bottom-color: var(--text-c);
   color: var(--text-c);
   font-weight: 650;
-}
-
-.editor-source {
-  width: min(100%, 1050px);
-  margin: 0 auto 12px;
-  color: var(--text-c-1);
-  font-size: 14px;
-}
-
-.save-bookmarks {
-  align-self: center;
-  margin-left: auto;
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 7px;
-  background: var(--text-c);
-  color: var(--main-bg-c);
-  font: 600 13px/1 system-ui, sans-serif;
-  cursor: pointer;
 }
 
 @media (max-width: 700px) {

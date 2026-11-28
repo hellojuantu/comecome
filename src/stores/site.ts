@@ -29,6 +29,8 @@ export const useSiteStore = defineStore('site', () => {
   }
   const cached = loadData()
   const customCatalog = ref(cached && restoreCatalogMetadata(cached, factory))
+  if (customCatalog.value !== undefined)
+    settingStore.restoreLegacyCatalogSource()
   const draft = ref<Category[]>()
   const visibleData = computed(() => {
     const source = settingStore.catalogSource
@@ -54,7 +56,7 @@ export const useSiteStore = defineStore('site', () => {
   const setCateIndex = (i: number) => cateIndex.value = i
 
   function addSiteAt(groupIndex: number, site: Omit<Site, 'id'> & { id?: number }) {
-    addSite(data.value, cateIndex.value, groupIndex, site)
+    return addSite(data.value, cateIndex.value, groupIndex, site)
   }
   function addGroupAt(group: Omit<Group, 'id'> & { id?: number }) {
     addGroup(data.value, cateIndex.value, group)
@@ -63,7 +65,7 @@ export const useSiteStore = defineStore('site', () => {
     addCategory(data.value, cate)
   }
   function updateSiteAt(groupIndex: number, siteIndex: number, site: Partial<Site>) {
-    updateSite(data.value, cateIndex.value, groupIndex, siteIndex, site)
+    return updateSite(data.value, cateIndex.value, groupIndex, siteIndex, site)
   }
   function updateGroupAt(groupIndex: number, group: Partial<Group>) {
     updateGroup(data.value, cateIndex.value, groupIndex, group)

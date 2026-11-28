@@ -1,7 +1,8 @@
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
+import { isLegacyCatalogSettings } from '@/domain/settings-merge'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { BuiltInCatalogSource, Language, Settings } from '@/types'
+import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
 import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
@@ -11,6 +12,13 @@ const settingData = {
   siteStyle: siteStyleList,
 }
 type SettingKey = keyof typeof settingData
+
+function settingOption<T>(options: SettingItem<T>[], name: string): T {
+  const selected = options.find(option => option.enName === name)
+  if (!selected)
+    throw new Error(`Unknown settings option: ${name}`)
+  return selected.value
+}
 
 export function normalizeSettings(raw: unknown): Settings {
   const next = initialSettings(raw)
@@ -22,16 +30,15 @@ export function normalizeSettings(raw: unknown): Settings {
   return next
 }
 
-function loadSettings(): Settings {
-  return normalizeSettings(parseStoredJson<unknown>(localStorage.getItem('settings')))
-}
-
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
   const isAbout = computed(() => route.name === 'settings-about')
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
-  const settings = reactive(loadSettings())
+  const storedSettings = localStorage.getItem('settings')
+  const cachedSettings = parseStoredJson<unknown>(storedSettings)
+  const settings = reactive(normalizeSettings(cachedSettings))
+  const hadImplicitCatalogSource = storedSettings === null || isLegacyCatalogSettings(cachedSettings)
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
     if (value !== 'auto')
@@ -57,6 +64,11 @@ export const useSettingStore = defineStore('setting', () => {
     Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
   }
 
+  function restoreLegacyCatalogSource() {
+    if (hadImplicitCatalogSource && settings.catalogSource === 'language')
+      setSettings({ catalogSource: 'custom' })
+  }
+
   watch(settings, () => {
     localStorage.setItem('settings', JSON.stringify(settings))
   }, { deep: true })
@@ -65,8 +77,8 @@ export const useSettingStore = defineStore('setting', () => {
   function setIsDragging(status: boolean) {
     isDragging.value = status
   }
-  const iconStyle = computed(() => (settingData.iconStyle.find(item => item.enName === settings.iconStyle) ?? settingData.iconStyle[0]).value.style)
-  const theme = computed(() => (settingData.theme.find(item => item.enName === settings.theme) ?? settingData.theme[0]).value)
+  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.iconStyle).style)
+  const theme = computed(() => settingOption(settingData.theme, settings.theme))
   const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
 
   return {
@@ -83,6 +95,7 @@ export const useSettingStore = defineStore('setting', () => {
     bookmarkLabel,
     isDragging,
     setSettings,
+    restoreLegacyCatalogSource,
     setIsDragging,
     iconStyle,
   }

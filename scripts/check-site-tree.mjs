@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addCategory, addGroup, addSite, deleteSite, ensureHttps, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
+import { addCategory, addGroup, addSite, deleteSite, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
 function sample() {
   return [{
@@ -11,10 +11,6 @@ function sample() {
     ],
   }]
 }
-
-assert.equal(ensureHttps('jd.com'), 'https://jd.com')
-assert.equal(ensureHttps('https://jd.com'), 'https://jd.com')
-assert.equal(ensureHttps(undefined), '')
 
 const added = sample()
 addSite(added, 0, 1, { id: 111, name: '新浪', url: 'sina.com.cn', favicon: '' })
@@ -30,6 +26,22 @@ assert.equal(edited[0].groupList[0].siteList[0].bgColor, '#111111')
 assert.equal(edited[0].groupList[0].siteList[0].name, '微博热搜')
 assert.equal(edited[0].groupList[0].siteList[0].url, 'https://weibo.com/')
 assert.equal(edited[0].groupList[1].siteList[0].name, '腾讯')
+
+const validAddresses = sample()
+assert.equal(addSite(validAddresses, 0, 1, { name: 'Lab', url: 'localhost:3000/demo', favicon: 'icons/lab.png' }), undefined)
+assert.equal(validAddresses[0].groupList[1].siteList[1].url, 'https://localhost:3000/demo')
+assert.equal(updateSite(validAddresses, 0, 1, 1, { url: ' HTTP://example.com:3000/?query=red%20desk ' }), undefined)
+assert.equal(validAddresses[0].groupList[1].siteList[1].url, 'HTTP://example.com:3000/?query=red%20desk')
+assert.deepEqual(readSiteTree(validAddresses), validAddresses)
+
+const rejected = sample()
+for (const url of ['https://', 'http:/example.com', 'ftp://example.com', 'mailto:someone@example.com']) {
+  assert.equal(addSite(rejected, 0, 0, { name: 'Invalid', url }), 'url')
+  assert.equal(updateSite(rejected, 0, 0, 0, { name: 'Invalid', url }), 'url')
+}
+assert.equal(addSite(rejected, 0, 0, { name: 'Invalid', url: 'example.com', favicon: 'javascript:alert(1)' }), 'favicon')
+assert.equal(updateSite(rejected, 0, 0, 0, { url: 'example.com', favicon: 'https://' }), 'favicon')
+assert.deepEqual(rejected, sample())
 
 const created = sample()
 addSite(created, 0, 0, { name: '豆瓣', url: 'douban.com', favicon: '' })

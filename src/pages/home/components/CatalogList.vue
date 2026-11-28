@@ -15,10 +15,16 @@ export default defineComponent({
   setup(props, { attrs, slots }) {
     const settingStore = useSettingStore()
 
-    return () => settingStore.isEditingBookmarks
-      ? h(EditableList, { ...attrs, list: props.list }, slots)
-      : h('div', { class: attrs.class, style: attrs.style }, props.list.map((element, index) =>
-        h(Fragment, { key: element.id }, slots.item?.({ element, index }) ?? [])))
+    return () => {
+      const renderItem = slots.item
+      if (!renderItem)
+        throw new Error('CatalogList requires an item slot')
+
+      return settingStore.isEditingBookmarks
+        ? h(EditableList, { ...attrs, list: props.list }, slots)
+        : h('div', { class: attrs.class, style: attrs.style }, props.list.map((element, index) =>
+          h(Fragment, { key: element.id }, renderItem({ element, index }))))
+    }
   },
 })
 </script>

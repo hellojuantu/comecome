@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { faviconCandidates, siteHost } from '../src/utils/favicon.ts'
 
 assert.equal(siteHost('https://www.jd.com/path'), 'jd.com')
-assert.equal(siteHost('jd.com'), 'jd.com')
+assert.equal(siteHost('jd.com'), null)
+assert.equal(siteHost('file:///jd.com'), null)
 assert.equal(siteHost(''), null)
 
 const jd = faviconCandidates('https://www.jd.com/', '')

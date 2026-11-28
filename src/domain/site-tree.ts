@@ -1,6 +1,7 @@
 import type { Category, Group, Site } from '../types/site'
 
 type NewRecord<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
+type BookmarkFieldError = 'url' | 'favicon'
 
 export function copySiteTree(categories: Category[]): Category[] {
   return categories.map(category => ({
@@ -12,28 +13,50 @@ export function copySiteTree(categories: Category[]): Category[] {
   }))
 }
 
-export function ensureHttps(url: string | undefined) {
-  if (url === undefined || url === null)
-    return ''
-  if (!url.match(/^(http:\/\/|https:\/\/).*/))
-    return `https://${url}`
-  return url
+function normalizeBookmarkUrl(value: string): string | undefined {
+  const address = value.trim()
+  const scheme = /^https?:\/\//i.exec(address)
+  const destination = scheme ? address.slice(scheme[0].length) : address
+  if (/^[\\/?#]|^\.{1,2}(?:[\\/?#]|$)/.test(destination))
+    return undefined
+
+  const hasSchemePrefix = /^[a-z][a-z\d+.-]*:/i.test(address)
+  const hasHostAndPort = /^[^/:?#]+:\d+(?:[/?#]|$)/.test(address)
+  if (!scheme && hasSchemePrefix && !hasHostAndPort)
+    return undefined
+
+  const url = scheme ? address : `https://${address}`
+  return isWebUrl(url) ? url : undefined
 }
 
-export function addSite(categories: Category[], cateIndex: number, groupIndex: number, site: NewRecord<Site>) {
+export function addSite(categories: Category[], cateIndex: number, groupIndex: number, site: NewRecord<Site>): BookmarkFieldError | undefined {
+  const url = normalizeBookmarkUrl(site.url)
+  if (url === undefined)
+    return 'url'
+  if (!isBookmarkIcon(site.favicon))
+    return 'favicon'
+
   categories[cateIndex].groupList[groupIndex].siteList.push({
     ...site,
     id: site.id ?? Date.now(),
-    url: ensureHttps(site.url),
+    url,
   })
 }
 
-export function updateSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number, site: Partial<Site>) {
+export function updateSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number, site: Partial<Site>): BookmarkFieldError | undefined {
   const patch: Partial<Site> = { ...site }
-  if (patch.url === undefined)
+  if (patch.url === undefined) {
     delete patch.url
-  else
-    patch.url = ensureHttps(patch.url)
+  }
+  else {
+    const url = normalizeBookmarkUrl(patch.url)
+    if (url === undefined)
+      return 'url'
+    patch.url = url
+  }
+  if (!isBookmarkIcon(patch.favicon))
+    return 'favicon'
+
   const current = categories[cateIndex].groupList[groupIndex].siteList[siteIndex]
   const renamed = patch.name !== undefined && patch.name !== current.name && patch.name !== current.enName
   if (renamed || (patch.url !== undefined && patch.url !== current.url))
@@ -106,12 +129,15 @@ function isWebUrl(value: unknown, base?: string): boolean {
   }
 }
 
+function isBookmarkIcon(value: unknown): boolean {
+  return value === undefined || isWebUrl(value, 'https://comecome.invalid/')
+}
+
 function isSite(value: unknown): value is Site {
   if (!isNamedRecord(value) || !isWebUrl(value.url))
     return false
   const { favicon, bgColor, region } = value
-  const validIcon = favicon === undefined || favicon === '' || isWebUrl(favicon, 'https://comecome.invalid/')
-  return validIcon && (bgColor === undefined || typeof bgColor === 'string')
+  return isBookmarkIcon(favicon) && (bgColor === undefined || typeof bgColor === 'string')
     && (region === undefined || region === 'mainland' || region === 'global')
 }
 

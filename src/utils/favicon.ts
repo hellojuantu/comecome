@@ -1,13 +1,12 @@
 import { bundledFaviconFiles } from './bundled-favicons.js'
 
 export function siteHost(url: string): string | null {
-  const trimmed = url.trim()
-  if (!trimmed)
-    return null
-
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   try {
-    const host = new URL(withProtocol).hostname.toLowerCase()
+    const { hostname, protocol } = new URL(url)
+    if (protocol !== 'https:' && protocol !== 'http:')
+      return null
+
+    const host = hostname.toLowerCase()
     return host.startsWith('www.') ? host.slice(4) : host
   }
   catch {
@@ -42,10 +41,6 @@ export function faviconCandidates(url: string, custom?: string): string[] {
       list.push(remote)
   }
   return list
-}
-
-export function getFaviconUrl(url: string): string {
-  return faviconCandidates(url)[0] ?? ''
 }
 
 export function faviconColor(key: string) {
