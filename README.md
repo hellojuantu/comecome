@@ -14,9 +14,10 @@ A minimal start page for the AI era.
 ## Features
 
 - Edit bookmarks or drag them into a new order.
-- Choose a search engine and get suggestions from supported engines.
+- Choose a search engine or let C2Tab select Bing in mainland China and Google elsewhere.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. C2Tab keeps your custom catalog when you switch sources.
+- Discover one bookmark a day in your display language.
 - C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
 
 ## Development
