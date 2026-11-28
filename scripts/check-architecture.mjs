@@ -73,6 +73,9 @@ for (const name of readdirSync(engineDir)) {
 if (existsSync(join(src, 'pages/setting')))
   failures.push('src/pages/setting duplicates the home setting route')
 
+if (existsSync(join(src, 'components/TheDoc.vue')))
+  failures.push('TheDoc only wrapped the home page')
+
 const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'utf8')
 if (!provider.includes('useMessage'))
   failures.push('toast messages must stay on the message provider')
@@ -80,6 +83,8 @@ if (!provider.includes('useMessage'))
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
 if (!home.includes('"name": "setting"'))
   failures.push('the home page must keep the setting child route')
+if (!home.includes('mobile-doc'))
+  failures.push('the home page must keep the mobile-doc shell')
 
 if (failures.length) {
   for (const line of failures)
