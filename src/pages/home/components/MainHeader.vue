@@ -1,18 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
-const route = useRoute()
-const settingsActived = ref(false)
-
-function toggleSetting() {
-  return settingsActived.value = (route.path === '/setting')
-}
-
-function getIconClass(routeName: string) {
-  return {
-    'text-$primary-c opacity-100': routeName === route.name,
-  }
-}
+const settingStore = useSettingStore()
 </script>
 
 <template>
@@ -23,7 +12,7 @@ function getIconClass(routeName: string) {
       </div>
     </RouterLink>
     <div flex gap-x-8>
-      <RouterLink :class="getIconClass('setting')" :to="toggleSetting() ? '/' : '/setting'" i-carbon:settings icon-btn />
+      <RouterLink :class="{ 'text-$primary-c opacity-100': settingStore.isSetting }" :to="settingStore.isSetting ? '/' : '/setting'" i-carbon:settings icon-btn />
     </div>
   </div>
 </template>

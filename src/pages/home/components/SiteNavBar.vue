@@ -4,17 +4,15 @@ import type { Category } from '@/types'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
-const route = useRoute()
+const settingStore = useSettingStore()
 
 function handleCateClick(cateIndex: number) {
-  if (route.name === 'setting' && siteStore.cateIndex === cateIndex) {
+  if (settingStore.isSetting && siteStore.cateIndex === cateIndex) {
     modalStore.showModal('update', 'cate')
   } else {
     siteStore.setCateIndex(cateIndex)
   }
 }
-
-const settingStore = useSettingStore()
 
 const { draggableOptions, handleStart, handleEnd } = useDrag()
 

@@ -45,6 +45,8 @@ for (const path of filesUnder(src)) {
     failures.push(`${path} assigns an id outside the site tree`)
   if (path.includes('/stores/') && text.includes('JSON.parse('))
     failures.push(`${path} parses stored JSON itself`)
+  if (!path.endsWith('/stores/setting.ts') && (text.includes("route.name === 'setting'") || text.includes("route.path === '/setting'")))
+    failures.push(`${path} checks the setting route itself`)
 }
 
 const engineDir = join(src, 'utils/search-engine')

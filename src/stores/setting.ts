@@ -18,14 +18,7 @@ export const settingData: { [K in SettingKey]: SettingItem<any>[] } = {
 
 export const useSettingStore = defineStore('theme', () => {
   const route = useRoute()
-  const isSetting = ref(false)
-
-  watch(route, () => {
-    if (route.name === 'setting')
-      isSetting.value = true
-    else
-      isSetting.value = false
-  }, { immediate: true })
+  const isSetting = computed(() => route.name === 'setting')
 
   const settings = reactive<Settings>(initialSettings(loadSettings()))
 

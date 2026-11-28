@@ -5,25 +5,23 @@ import type { Group, Site } from '@/types'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
-const route = useRoute()
+const settingStore = useSettingStore()
 
 function handleSiteClick(url: string, groupIndex: number, siteIndex: number, e: Event) {
-  if (route.name === 'setting') {
+  if (settingStore.isSetting) {
     e.preventDefault()
     modalStore.showModal('update', 'site', groupIndex, siteIndex)
   }
 }
 
 function handleGroupClick(groupIndex: number) {
-  if (route.name === 'setting') {
+  if (settingStore.isSetting) {
     modalStore.showModal('update', 'group', groupIndex)
   }
 }
 
-const addGroupVisible = computed(() => route.name === 'setting' && siteStore.data.length > 0)
+const addGroupVisible = computed(() => settingStore.isSetting && siteStore.data.length > 0)
 const { draggableOptions, handleStart, handleEnd } = useDrag()
-
-const settingStore = useSettingStore()
 const renderStore = useRenderStore()
 </script>
 
