@@ -55,6 +55,7 @@
 ## Open work
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
+- Share the model request byte limit between the browser and the companion. A batch of 50 bookmarks can meet the per-field limits but exceed the 512 KiB HTTP limit after JSON escaping. An exercised batch sent 564,455 bytes and received HTTP 413. Size batches by the encoded body and keep the existing server limit.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify connection setup and tool use in a desktop AI app before promoting local connections from beta.
