@@ -1,5 +1,7 @@
 import type { Search, SettingItem } from '@/types'
 
+export const mainlandSearchAttribute = 'data-mainland-search'
+
 export type SearchSetting = SettingItem<Search>
 
 export const searchList: SearchSetting[] = [

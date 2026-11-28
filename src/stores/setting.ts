@@ -3,11 +3,11 @@ import { initialSettings } from '@/domain/preset'
 import { isLegacyCatalogSettings } from '@/domain/settings-merge'
 import { parseStoredJson } from '@/domain/stored-json'
 import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
-import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
+import { iconStyleList, mainlandSearchAttribute, searchList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
   theme: themeList,
-  search: searchList,
+  search: [{ enName: 'auto' }, ...searchList],
   iconStyle: iconStyleList,
   siteStyle: siteStyleList,
 }
@@ -38,6 +38,8 @@ export const useSettingStore = defineStore('setting', () => {
   const storedSettings = localStorage.getItem('settings')
   const cachedSettings = parseStoredJson<unknown>(storedSettings)
   const settings = reactive(normalizeSettings(cachedSettings))
+  const regionalEngine = document.documentElement.hasAttribute(mainlandSearchAttribute) ? 'Bing' : 'Google'
+  const defaultSearchEngine = computed(() => settings.search === 'auto' ? regionalEngine : settings.search)
   const hadImplicitCatalogSource = storedSettings === null || isLegacyCatalogSettings(cachedSettings)
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
@@ -82,6 +84,7 @@ export const useSettingStore = defineStore('setting', () => {
   const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
 
   return {
+    defaultSearchEngine,
     isWhiteTheme,
     theme,
     isSetting,

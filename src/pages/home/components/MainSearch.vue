@@ -7,7 +7,7 @@ const input = ref<HTMLInputElement>()
 const query = ref('')
 const selectedIndex = ref(-1)
 const suggestions = ref<string[]>([])
-const engineName = ref(settings.settings.search)
+const engineName = ref(settings.defaultSearchEngine)
 const engine = computed(() => {
   const selected = searchList.find(item => item.enName === engineName.value)
   if (!selected)
@@ -52,7 +52,7 @@ const suggest = useDebounceFn(async (token: number, name: string, term: string) 
   }
 }, 120)
 
-watch(() => settings.settings.search, (value) => {
+watch(() => settings.defaultSearchEngine, (value) => {
   engineName.value = value
 })
 watch([query, engineName, active, () => settings.settings.autocomplete], () => {
