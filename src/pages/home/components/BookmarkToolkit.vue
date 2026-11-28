@@ -141,11 +141,12 @@ watch(review, async (next, previous) => {
     ({ import: importButton, local: duplicatesButton, model: modelButton })[source.value].value?.focus()
 })
 
-function apply() {
-  if (!review.value?.changes.length)
+async function apply() {
+  if (pending.value || !review.value?.changes.length)
     return
+  pending.value = true
   try {
-    if (!sites.saveCustomCatalog(review.value.catalog)) {
+    if (!await sites.saveCustomCatalog(review.value.catalog)) {
       reset()
       status.value = t('其他标签页已修改书签。请刷新并重新预览。', 'Bookmarks changed in another tab. Reload and preview again.')
       return
@@ -155,6 +156,9 @@ function apply() {
   }
   catch {
     status.value = t('浏览器未能保存更改，请检查本机存储空间。', 'Your browser could not save the changes. Check the available storage.')
+  }
+  finally {
+    pending.value = false
   }
 }
 </script>
@@ -203,14 +207,14 @@ function apply() {
           {{ reviewTitle }}
         </h2>
       </header>
-      <BookmarkReviewPanel :changes="review.changes" :empty-message="emptyMessage" @apply="apply" @cancel="reset">
+      <BookmarkReviewPanel :changes="review.changes" :empty-message="emptyMessage" :saving="pending" @apply="apply" @cancel="reset">
         <p v-if="status" role="status">
           {{ status }}
         </p>
       </BookmarkReviewPanel>
     </template>
     <p v-if="pending || (status && !review)" role="status">
-      {{ pending ? t('正在准备预览…', 'Preparing preview…') : status }}
+      {{ pending ? (review ? t('正在保存更改…', 'Saving changes…') : t('正在准备预览…', 'Preparing preview…')) : status }}
     </p>
   </section>
 </template>

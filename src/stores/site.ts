@@ -1,4 +1,4 @@
-import type { Category, Group, Site } from '@/types'
+import type { Category, Group, Settings, Site } from '@/types'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
@@ -16,6 +16,14 @@ import {
 } from '@/domain/site-tree'
 
 const catalogKey = 'cache'
+const catalogLock = 'c2tab.catalog'
+
+function persistCatalog(raw: string | null) {
+  if (raw === null)
+    localStorage.removeItem(catalogKey)
+  else
+    localStorage.setItem(catalogKey, raw)
+}
 
 function loadData(raw: string | null): Category[] | undefined {
   return readSiteTree(parseStoredJson<unknown>(raw))
@@ -74,45 +82,94 @@ export const useSiteStore = defineStore('site', () => {
   function deleteCate() {
     deleteCategory(data.value, cateIndex.value)
   }
-  function setCustomCatalog(value?: Category[]) {
-    const raw = value === undefined ? null : JSON.stringify(value)
-    if (raw === null)
-      localStorage.removeItem(catalogKey)
-    else
-      localStorage.setItem(catalogKey, raw)
+  function publishCatalog(raw: string | null, value?: Category[]) {
     catalogCache = raw
     customCatalog.value = value
   }
 
-  function readSavedCatalog(): Category[] | undefined {
-    return loadData(localStorage.getItem(catalogKey))
+  function readSavedState() {
+    return navigator.locks.request(catalogLock, { mode: 'shared' }, () => ({
+      catalog: loadData(localStorage.getItem(catalogKey)),
+      settings: settingStore.readSavedSettings(),
+    }))
   }
 
-  function saveCustomCatalog(value: Category[]): boolean {
-    if (localStorage.getItem(catalogKey) !== catalogCache)
-      return false
-    setCustomCatalog(value)
-    settingStore.setSettings({ catalogSource: 'custom' })
-    return true
+  async function writeCatalog(value: Category[] | undefined, preferences: Partial<Settings>, previous: string | null) {
+    const raw = value === undefined ? null : JSON.stringify(value)
+    await settingStore.setSettings(preferences, (writePreferences) => {
+      persistCatalog(raw)
+      try {
+        writePreferences()
+      }
+      catch (error) {
+        persistCatalog(previous)
+        throw error
+      }
+    })
+    publishCatalog(raw, value)
   }
 
-  function startCustomCatalog() {
-    if (customCatalog.value !== undefined)
-      return
-
-    const raw = localStorage.getItem(catalogKey)
-    const saved = loadData(raw)
-    if (saved) {
-      catalogCache = raw
-      customCatalog.value = saved
-    }
-    else {
-      setCustomCatalog(copySiteTree(visibleData.value))
-    }
+  function saveCustomCatalog(value: Category[]): Promise<boolean> {
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      if (previous !== catalogCache)
+        return false
+      await writeCatalog(value, { catalogSource: 'custom' }, previous)
+      return true
+    })
   }
 
-  function saveEdits(): boolean {
-    return draft.value !== undefined && saveCustomCatalog(draft.value)
+  function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      const catalog = loadData(previous) ?? []
+      let categoryIndex = catalog.findIndex(category => category.name === '快速收藏' && category.enName === 'Quick saves')
+      if (categoryIndex === -1) {
+        addCategory(catalog, { name: '快速收藏', enName: 'Quick saves', groupList: [] })
+        categoryIndex = catalog.length - 1
+      }
+      const groups = catalog[categoryIndex].groupList
+      let groupIndex = groups.findIndex(group => group.name === '链接' && group.enName === 'Links')
+      if (groupIndex === -1) {
+        addGroup(catalog, categoryIndex, { name: '链接', enName: 'Links', siteList: [] })
+        groupIndex = groups.length - 1
+      }
+      const invalidField = addSite(catalog, categoryIndex, groupIndex, site)
+      if (invalidField)
+        return invalidField
+
+      await writeCatalog(catalog, { catalogSource: 'custom' }, previous)
+      cateIndex.value = categoryIndex
+      return undefined
+    })
+  }
+
+  function restoreSavedState(value: Category[] | undefined, preferences: Settings): Promise<void> {
+    return navigator.locks.request(catalogLock, async () => {
+      await writeCatalog(value, preferences, localStorage.getItem(catalogKey))
+      cateIndex.value = 0
+    })
+  }
+
+  function savePreferences(changes: Partial<Settings>): Promise<void> {
+    if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) !== 'custom')
+      return settingStore.setSettings(changes)
+
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      const catalog = loadData(previous)
+      if (catalog === undefined) {
+        await writeCatalog(copySiteTree(builtIn), changes, previous)
+      }
+      else {
+        await settingStore.setSettings(changes)
+        publishCatalog(previous, catalog)
+      }
+    })
+  }
+
+  async function saveEdits(): Promise<boolean> {
+    return draft.value !== undefined && saveCustomCatalog(copySiteTree(draft.value))
   }
 
   function hasUnsavedEdits(): boolean {
@@ -136,10 +193,11 @@ export const useSiteStore = defineStore('site', () => {
     deleteGroup: deleteGroupAt,
     deleteCate,
     customCatalog,
-    startCustomCatalog,
-    setCustomCatalog,
-    readSavedCatalog,
+    savePreferences,
+    readSavedState,
+    restoreSavedState,
     saveCustomCatalog,
+    addQuickBookmark,
     saveEdits,
     hasUnsavedEdits,
   }

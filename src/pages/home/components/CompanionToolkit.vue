@@ -93,16 +93,25 @@ function share() {
   })
 }
 
-function apply() {
+async function apply() {
   const catalog = shared.value?.catalog
   if (!catalog || !window.confirm(t('用预览中的书签替换此浏览器的自定义目录？', 'Replace this browser’s custom catalog with the bookmarks in the preview?')))
     return
 
-  if (!site.saveCustomCatalog(catalog)) {
-    status.value = t('另一个标签页已更新自定义目录。请刷新此页后再应用共享内容。', 'Another tab changed your custom catalog. Reload before applying the shared catalog.')
-    return
+  pending.value = true
+  status.value = ''
+  try {
+    if (await site.saveCustomCatalog(catalog))
+      status.value = t('自定义目录已更新。', 'Custom catalog updated.')
+    else
+      status.value = t('另一个标签页已更新自定义目录。请刷新此页后再应用共享内容。', 'Another tab changed your custom catalog. Reload before applying the shared catalog.')
   }
-  status.value = t('自定义目录已更新。', 'Custom catalog updated.')
+  catch {
+    status.value = t('浏览器未能保存共享目录。', 'Your browser could not save the shared catalog.')
+  }
+  finally {
+    pending.value = false
+  }
 }
 
 function stopSharing() {

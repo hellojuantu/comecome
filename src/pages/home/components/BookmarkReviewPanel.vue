@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReviewRow } from '@/domain/bookmark-review'
 
-const props = defineProps<{ changes: ReviewRow[]; emptyMessage: string }>()
+const props = defineProps<{ changes: ReviewRow[]; emptyMessage: string; saving: boolean }>()
 defineEmits<{ (event: 'apply' | 'cancel'): void }>()
 
 const { t } = useSettingStore()
@@ -97,10 +97,10 @@ function toggle(kind: Kind) {
     </div>
     <slot />
     <div class="tool-footer">
-      <button type="button" class="tool-button quiet" @click="$emit('cancel')">
+      <button type="button" class="tool-button quiet" :disabled="saving" @click="$emit('cancel')">
         {{ changes.length ? t('取消', 'Cancel') : t('完成', 'Done') }}
       </button>
-      <button v-if="changes.length" type="button" class="tool-button primary" @click="$emit('apply')">
+      <button v-if="changes.length" type="button" class="tool-button primary" :disabled="saving" @click="$emit('apply')">
         {{ t('应用更改', 'Apply changes') }}
       </button>
     </div>

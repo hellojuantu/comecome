@@ -32,6 +32,7 @@ test('finding duplicates preserves groups, order, titles, tags and intentional c
   await expect(page.getByRole('button', { name: 'Remove duplicate copies 1' })).toHaveCount(1)
   expect(await saved()).toEqual(archive)
   await apply.click()
+  await expect(apply).toHaveCount(0)
 
   const organized = await saved()
   const expected = structuredClone(archive)

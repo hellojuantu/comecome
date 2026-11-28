@@ -19,23 +19,34 @@ const CompanionToolkit = defineAsyncComponent(() => import('./components/Compani
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
+const modalStore = useModalStore()
 const router = useRouter()
 const message = useMessage()
+const savingBookmarks = ref(false)
 
 onBeforeRouteUpdate((to, from) => {
   if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits())
     return window.confirm(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?'))
 })
 
-function saveBookmarks() {
+async function saveBookmarks() {
+  if (savingBookmarks.value)
+    return
+  savingBookmarks.value = true
   try {
-    if (siteStore.saveEdits())
-      router.push('/')
-    else
+    if (await siteStore.saveEdits()) {
+      if (settingStore.isEditingBookmarks)
+        await router.push('/')
+    }
+    else {
       message.warning(t('书签已在另一个标签页更新。请刷新后再编辑。', 'Another tab updated your bookmarks. Reload before editing again.'))
+    }
   }
   catch {
     message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
+  }
+  finally {
+    savingBookmarks.value = false
   }
 }
 </script>
@@ -61,7 +72,7 @@ function saveBookmarks() {
 
     <div v-else class="start-tools">
       <MainClock />
-      <MainSearch />
+      <MainSearch @add-bookmark="modalStore.showQuickAdd" @open-settings="router.push('/setting')" />
     </div>
 
     <div v-if="settingStore.isBookmarkImport" class="settings-subpage">
@@ -76,13 +87,14 @@ function saveBookmarks() {
     <AboutPage v-else-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
-      <div v-if="settingStore.isEditingBookmarks" class="bookmark-edit-actions">
-        <RouterLink class="settings-context-link" to="/setting/bookmarks/import">
-          <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
-        </RouterLink>
-      </div>
       <SiteContainer />
-      <SettingsActions v-if="settingStore.isEditingBookmarks" @save="saveBookmarks" />
+      <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="savingBookmarks" @save="saveBookmarks">
+        <template #context>
+          <RouterLink class="settings-context-link" to="/setting/bookmarks/import">
+            <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
+          </RouterLink>
+        </template>
+      </SettingsActions>
     </template>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>
@@ -125,13 +137,12 @@ function saveBookmarks() {
   font-weight: 650;
 }
 
-.settings-subpage, .bookmark-edit-actions {
+.settings-subpage {
   width: min(100%, 65.625rem);
   margin: 0 auto;
+  padding-bottom: 1.5rem;
 }
 
-.settings-subpage { padding-bottom: 1.5rem; }
-.bookmark-edit-actions { display: flex; justify-content: flex-end; }
 .settings-context-link {
   display: inline-flex;
   align-items: center;

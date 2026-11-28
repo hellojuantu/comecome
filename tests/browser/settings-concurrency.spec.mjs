@@ -65,6 +65,7 @@ test('unavailable storage leaves the preference draft available to retry', async
   await page.goto('/setting')
   const theme = page.getByLabel('Theme palette')
   await theme.selectOption({ label: 'Vast Ocean' })
+  await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
   await page.evaluate(() => {
     const write = Storage.prototype.setItem
     Storage.prototype.setItem = function (...args) {
@@ -80,8 +81,10 @@ test('unavailable storage leaves the preference draft available to retry', async
   await expect(page.getByText('Your browser could not save these preferences.')).toBeVisible()
   await expect(theme).toHaveValue('VastOcean')
   expect(await page.evaluate(() => localStorage.getItem('settings'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
   await save.click()
   await expect(page).toHaveURL('/')
   await page.goto('/setting')
   await expect(theme).toHaveValue('VastOcean')
+  await expect(page.getByLabel('Catalog source')).toHaveValue('custom')
 })

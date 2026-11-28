@@ -199,7 +199,7 @@ test('changing the interface language keeps the international catalog', async ({
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   const source = page.getByLabel('Catalog source', { exact: true })
   await expect(source).toHaveValue('global')
-  await expect(source.locator('option')).toHaveText(['International', 'Custom'])
+  await expect(source.locator('option')).toHaveText(['Default', 'Custom'])
   await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible()

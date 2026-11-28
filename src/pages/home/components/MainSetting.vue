@@ -30,9 +30,7 @@ async function save() {
   const changes = Object.fromEntries(changedFields)
   saving.value = true
   try {
-    if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) === 'custom')
-      await siteStore.startCustomCatalog()
-    await settingStore.setSettings(changes)
+    await siteStore.savePreferences(changes)
     if (active)
       await router.push('/')
   }
@@ -50,7 +48,7 @@ const languageOptions = computed(() => [
   { label: 'English', value: 'en' },
 ])
 const catalogSources = computed(() => [
-  { label: t('国际目录', 'International'), value: 'global' },
+  { label: t('默认', 'Default'), value: 'global' },
   { label: t('自定义', 'Custom'), value: 'custom' },
 ])
 
@@ -87,17 +85,21 @@ function setLocale(value: string) {
         <SettingSelection :model-value="draft.locale" :title="t('界面语言', 'Interface language')" :options="languageOptions" @update:model-value="setLocale" />
         <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeList)" />
         <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="colorModeOptions" />
+      </section>
+
+      <section aria-labelledby="links-heading">
+        <h2 id="links-heading">
+          {{ t('书签与链接', 'Bookmarks & links') }}
+        </h2>
+        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
+        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
+          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
+        </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconStyleList)" />
         <label class="switch-row">
           <span>{{ t('显示首页横幅', 'Show the home banner') }}</span>
           <input v-model="draft.showBanner" type="checkbox" role="switch">
         </label>
-      </section>
-
-      <section aria-labelledby="links-heading">
-        <h2 id="links-heading">
-          {{ t('链接', 'Links') }}
-        </h2>
         <label class="switch-row">
           <span>{{ t('在新标签页打开链接', 'Open links in a new tab') }}</span>
           <input v-model="draft.openInNewTab" type="checkbox" role="switch">
@@ -105,18 +107,7 @@ function setLocale(value: string) {
       </section>
     </div>
 
-    <div class="preference-data">
-      <section aria-labelledby="catalog-heading">
-        <h3 id="catalog-heading">
-          {{ t('站点目录', 'Bookmark catalog') }}
-        </h3>
-        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
-        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
-          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
-        </p>
-      </section>
-      <BackupSettings />
-    </div>
+    <BackupSettings class="preference-backup" />
     <SettingsActions @save="save" />
   </section>
 </template>
@@ -130,8 +121,7 @@ function setLocale(value: string) {
   font-size: 14px;
   line-height: 1.45;
 }
-.preference-groups,
-.preference-data {
+.preference-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px clamp(32px, 6vw, 88px);
@@ -143,10 +133,8 @@ function setLocale(value: string) {
   font-weight: 650;
   letter-spacing: -.02em;
 }
-.preference-data h3 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
-.catalog-note { margin: 6px 0 0; color: var(--text-c-1); font-size: 14px; }
-.preference-data {
-  align-items: start;
+.catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
+.preference-backup {
   margin-top: 27px;
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -184,14 +172,12 @@ function setLocale(value: string) {
 .switch-row input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 @media (max-width: 720px) {
-  .preference-groups,
-  .preference-data { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .preference-groups > section + section,
-  .preference-data > :last-child {
+  .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .preference-groups > section + section {
     padding-top: 20px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .preference-data { margin-top: 22px; padding-top: 20px; }
+  .preference-backup { margin-top: 22px; padding-top: 20px; }
 }
 @media (forced-colors: active) {
   .switch-row input { appearance: auto; }

@@ -57,10 +57,14 @@ export const useSettingStore = defineStore('setting', () => {
     return t(item.name, item.enName ?? item.name)
   }
 
-  function setSettings(changes: Partial<Settings>): Promise<void> {
+  function setSettings(changes: Partial<Settings>, alongside?: (writePreferences: () => void) => void): Promise<void> {
     return navigator.locks.request('c2tab.settings', () => {
       const next = normalizeSettings({ ...readSavedSettings(), ...changes })
-      localStorage.setItem('settings', JSON.stringify(next))
+      const writePreferences = () => localStorage.setItem('settings', JSON.stringify(next))
+      if (alongside)
+        alongside(writePreferences)
+      else
+        writePreferences()
       settings.value = next
     })
   }

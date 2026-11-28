@@ -49,8 +49,24 @@ function saved(page) {
 function upload(page, filename = 'bookmarks_2026_11_27.html', content = html) {
   return page.getByRole('region', { name: 'Import bookmarks' }).locator('input[type=file]').setInputFiles({ name: filename, mimeType: 'text/html', buffer: Buffer.from(content) })
 }
-function apply(page) {
-  return page.getByRole('button', { name: 'Apply changes' }).click()
+async function apply(page) {
+  const button = page.getByRole('button', { name: 'Apply changes' })
+  await button.click()
+  await expect(button).toHaveCount(0)
+}
+
+async function holdWrite(page, key) {
+  await page.evaluate(async (key) => {
+    const acquired = Promise.withResolvers()
+    const held = Promise.withResolvers()
+    window.releaseTestWrite = held.resolve
+    navigator.locks.request(key, () => {
+      acquired.resolve()
+      return held.promise
+    })
+    await acquired.promise
+  }, key)
+  return () => page.evaluate(() => window.releaseTestWrite())
 }
 
 test('imports a browser export only after review, retaining nested folders, tags and link order', async ({ page }) => {
@@ -166,6 +182,69 @@ test('a catalog saved in another tab invalidates a pending import preview', asyn
   await apply(page)
   await expect(page.getByText('Bookmarks changed in another tab. Reload and preview again.')).toBeVisible()
   expect(await saved(page)).toEqual([])
+})
+
+test('two queued import previews cannot overwrite one another', async ({ page, context }) => {
+  const other = await context.newPage()
+  await openImport(page)
+  await openImport(other)
+  await upload(page, 'First.html', '<DL><DT><A HREF="https://example.org/first">First</A></DL>')
+  await upload(other, 'Second.html', '<DL><DT><A HREF="https://example.org/second">Second</A></DL>')
+  const release = await holdWrite(page, 'c2tab.catalog')
+
+  const button = tab => tab.getByRole('button', { name: 'Apply changes' })
+  await Promise.all([page, other].map(tab => button(tab).click()))
+  await expect.poll(() => page.evaluate(async () => {
+    const { pending } = await navigator.locks.query()
+    return pending.filter(lock => lock.name === 'c2tab.catalog').length
+  })).toBe(2)
+  expect(await saved(page)).toEqual(archive)
+  await release()
+  await Promise.all([page, other].map(tab => expect(button(tab)).toHaveCount(0)))
+
+  const statuses = await Promise.all([page, other].map(tab => tab.getByRole('status').innerText()))
+  expect(statuses.sort()).toEqual(['Bookmarks changed in another tab. Reload and preview again.', 'Saved to your personal directory.'])
+  const catalog = await saved(page)
+  expect(catalog[0]).toEqual(archive[0])
+  expect(catalog[1].groupList[0].siteList).toHaveLength(1)
+})
+
+test('a failed preference write rolls back the catalog and leaves the import ready to retry', async ({ page }) => {
+  await openImport(page)
+  await upload(page)
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'settings') {
+        Storage.prototype.setItem = original
+        throw new DOMException('Storage full', 'QuotaExceededError')
+      }
+      original.call(this, key, value)
+    }
+  })
+  await page.getByRole('button', { name: 'Apply changes' }).click()
+  await expect(page.getByText('Your browser could not save the changes. Check the available storage.', { exact: true })).toBeVisible()
+  expect(await saved(page)).toEqual(archive)
+  await apply(page)
+  expect(await saved(page)).toHaveLength(2)
+})
+
+test('closing an import while settings are locked leaves saved data intact', async ({ page, context }) => {
+  const holder = await context.newPage()
+  await openImport(page)
+  await holder.goto('/')
+  await upload(page)
+  const release = await holdWrite(holder, 'c2tab.settings')
+  await page.getByRole('button', { name: 'Apply changes' }).click()
+  await expect.poll(() => holder.evaluate(async () => {
+    const { pending } = await navigator.locks.query()
+    return pending.some(lock => lock.name === 'c2tab.settings')
+  })).toBe(true)
+  expect(await saved(holder)).toEqual(archive)
+  await page.close()
+  await release()
+  expect(await saved(holder)).toEqual(archive)
+  expect(await holder.evaluate(() => localStorage.getItem('settings'))).toBeNull()
 })
 
 test('a bookmark editor opened before an import cannot overwrite the imported catalog', async ({ page, context }) => {
