@@ -30,6 +30,7 @@
           "name": "社交",
           "enName": "Social",
           "siteList": [
+            {"id": 5005, "name": "X", "url": "https://x.com/", "region": "global"},
             {"id": 1691511367428, "name": "微博", "url": "https://weibo.com/", "favicon": "", "region": "mainland"},
             {"id": 1691511378165, "name": "知乎", "url": "https://www.zhihu.com/", "favicon": "", "region": "mainland"},
             {"id": 1691511387328, "name": "贴吧", "url": "https://tieba.baidu.com/", "favicon": "", "region": "mainland"},
@@ -40,8 +41,7 @@
             {"id": 5001, "name": "Facebook", "url": "https://www.facebook.com/", "region": "global"},
             {"id": 5002, "name": "TikTok", "url": "https://www.tiktok.com/", "region": "global"},
             {"id": 5003, "name": "Reddit", "url": "https://www.reddit.com/", "region": "global"},
-            {"id": 5004, "name": "Discord", "url": "https://discord.com/", "region": "global"},
-            {"id": 5005, "name": "LinkedIn", "url": "https://www.linkedin.com/", "region": "global"}
+            {"id": 5004, "name": "Discord", "url": "https://discord.com/", "region": "global"}
           ]
         },
         {

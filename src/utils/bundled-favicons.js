@@ -47,7 +47,6 @@ for (const host of [
   'kimi.com',
   'le.com',
   'letterboxd.com',
-  'linkedin.com',
   'map.baidu.com',
   'mgtv.com',
   'netflix.com',
@@ -76,13 +75,14 @@ for (const host of [
   'walmart.com',
   'weibo.com',
   'wikivoyage.org',
+  'x.com',
   'you.163.com',
   'youku.com',
   'youtube.com',
   'yuanbao.tencent.com',
   'zhihu.com',
 ])
-  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=06104932c5b9#${host}`)
+  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=1dbb8140222d#${host}`)
 
 for (const host of [
   '500px.com',
