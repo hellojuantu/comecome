@@ -64,6 +64,49 @@ test('preferences and bookmarks use the same save and cancel controls', async ({
   await expect(page.getByRole('link', { name: 'Draft X', exact: true })).toHaveCount(0)
 })
 
+test.describe('mobile bookmark editing', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context }) => {
+    await page.goto('/setting/bookmarks')
+    const bookmarks = page.locator('.site-grid').first().getByRole('button')
+    await expect(bookmarks).toHaveCount(6)
+    const originalOrder = await bookmarks.allTextContents()
+    const firstName = bookmarks.nth(0).locator('.site-name')
+    const secondName = bookmarks.nth(1).locator('.site-name')
+    await expect(firstName).toHaveCSS('user-select', 'none')
+
+    const first = await firstName.boundingBox()
+    const second = await secondName.boundingBox()
+    const startX = Math.round(first.x + first.width * 0.45)
+    const endX = Math.round(second.x + second.width * 0.75)
+    const y = Math.round(first.y + first.height / 2)
+    const touch = await context.newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] })
+    await page.waitForTimeout(700)
+    expect(await page.evaluate(() => getSelection().toString())).toBe('')
+    for (const progress of [0.06, 0.2, 0.4, 0.6, 0.8, 1]) {
+      const x = Math.round(startX + (endX - startX) * progress)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+      await page.waitForTimeout(45)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(bookmarks).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
+  })
+
+  test('bookmark dialog inputs keep a readable size on touch screens', async ({ page }) => {
+    await page.goto('/setting/bookmarks')
+    await page.getByRole('button', { name: 'X', exact: true }).tap()
+    const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+    for (const field of ['Name', 'URL', 'Icon URL (optional)']) {
+      const input = editor.getByPlaceholder(field, { exact: true })
+      await input.tap()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveCSS('font-size', '16px')
+    }
+  })
+})
+
 async function selectCatalog(page, source) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Catalog source', { exact: true }).selectOption(source)

@@ -71,6 +71,12 @@ function handleAllCommit() {
   margin-block: 0.5rem;
 }
 
+@media (any-pointer: coarse) {
+  .edit-field :deep(input) {
+    font-size: max(16px, 1rem);
+  }
+}
+
 .dialog-actions {
   display: flex;
   column-gap: 0.75rem;
