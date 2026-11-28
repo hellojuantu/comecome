@@ -15,6 +15,7 @@ const forbidden = [
   'isXlScreen',
   'setGroupIndex',
   'setSiteIndex',
+  'getCommonProps',
 ]
 
 function filesUnder(dir) {

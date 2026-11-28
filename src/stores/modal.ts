@@ -26,34 +26,27 @@ export const useModalStore = defineStore('modal', () => {
     bgColor: '',
   })
 
-  // ! get common props
-  type CommonProperties<T, U> = {
-    [K in Extract<keyof T, keyof U>]: T[K] | U[K];
-  }
-  function getCommonProps<T extends object, U extends object>(obj1: T, obj2: U): CommonProperties<T, U> {
-    const commonProps = {} as CommonProperties<T, U>
-    Object.keys(obj1).forEach((key) => {
-      const K = key as keyof CommonProperties<T, U>
-      if (obj1[K] !== undefined && obj2[K] !== undefined)
-        commonProps[K] = obj2[K]
-    })
-    return commonProps
-  }
   function showModal(actionType: ActionType, actionTarget: ActionTarget, groupIndex = -1, siteIndex = -1) {
     action.value = actionType
     target.value = actionTarget
     editGroupIndex.value = groupIndex
     editSiteIndex.value = siteIndex
     modalVisible.value = true
-    // init inputs
-    if (actionType === 'update') {
-      const updateTarget = {
-        site: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex].groupList[groupIndex].siteList[siteIndex]),
-        group: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex].groupList[groupIndex]),
-        cate: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex]),
-      }
-      Object.assign(inputValues, updateTarget[actionTarget]())
+    if (actionType !== 'update')
+      return
+    const category = siteStore.data[siteStore.cateIndex]
+    if (actionTarget === 'site') {
+      const site = category.groupList[groupIndex].siteList[siteIndex]
+      inputValues.name = site.name
+      inputValues.url = site.url
+      inputValues.favicon = site.favicon ?? ''
+      inputValues.bgColor = site.bgColor ?? ''
+      return
     }
+    if (actionTarget === 'group')
+      inputValues.name = category.groupList[groupIndex].name
+    else
+      inputValues.name = category.name
   }
 
   let now = 0
