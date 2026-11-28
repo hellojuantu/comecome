@@ -1,38 +1,50 @@
 
-## COME COME
+# ComeCome
 
-## 介绍
-[COME COME](https://dock.xbarry.com) 是一款极简的网址导航工具，旨在为用户提供纯粹、简洁、高效的上网体验。
+[ComeCome](https://dock.xbarry.com/) is a minimal browser start page for searching the web and organizing bookmarks.
 
-它充分保留了基础的网址导航功能，同时在设计上力求简洁，让用户能够以最快的速度找到所需的网站。
+![ComeCome home page](public/img/index.png)
 
-![index](https://raw.githubusercontent.com/hellojuantu/comecome/refs/heads/main/public/img/index.png?raw=true)
+![ComeCome settings](public/img/settings.png)
 
-![settings](https://github.com/hellojuantu/comecome/blob/main/public/img/settings.png?raw=true)
+## Features
 
-## 功能
-- 个性主题切换（月白、初春、瀚海、大漠）
-- 网址自定义（鼠标拖动排序）
-- 搜索引擎自定义（必应、谷歌、百度、搜狗、维基）
-- 搜索词自动提示
-- 导入、导出数据
-- 夜间模式
+- Edit bookmarks and drag them to reorder them.
+- Choose a search engine and get suggestions from supported engines.
+- Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
+- Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. ComeCome keeps your custom catalog when you switch sources.
+- Import and export JSON backups. Use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
 
-- 210 个内置站点。中英文目录各选 144 个，默认跟随显示语言。日常的第一组是 AI 工具。切换来源会显示对应的整套目录，自定义目录单独保留。
-- 使用自己的 WebDAV 做[加密云备份](docs/webdav-backup.md)。
+## Development
 
-## 开发
+Use Node.js 22.18 or later in the 22.x series. Install dependencies with npm using `package-lock.json`.
 
-使用 Node.js 22.18 或更新的 22.x。依赖由 npm 和 `package-lock.json` 管理。运行 `npm ci` 安装依赖，运行 `npm run dev` 预览。提交前运行 `npm run check:architecture` 和 `npm run build`。 [架构图](docs/architecture/map.md)
+```sh
+npm ci
+npm run dev
+```
 
-浏览器验收使用生产构建。安装一次无头 Chromium（`npx playwright install --only-shell chromium`），构建后运行 `npm run check:browser`。
+Run the architecture checks and build before committing.
 
-## 感谢
-- 你的使用
-- [Moon-Web-Start](https://github.com/jic999/moon-web-start)
-- [0x3](https://0x3.com)
+```sh
+npm run check:architecture
+npm run build
+```
 
-## 关于
-一直想做一款极简风格的网址导航，本项目在 [Moon-Web-Start](https://github.com/jic999/moon-web-start) 的基础上做了大量的优化和补充，同时借鉴了 [0x3](https://0x3.com) 的风格。
+The browser tests use the production build. Install the Chromium headless shell once, then run the tests after building.
 
-如果您有任何问题、建议或反馈，我非常乐意听取。请随时联系我，感谢您的支持！
+```sh
+npx playwright install --only-shell chromium
+npm run check:browser
+```
+
+See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
+
+## Credits
+
+- ComeCome is based on [Moon-Web-Start](https://github.com/jic999/moon-web-start).
+- The navigation takes inspiration from [0x3](https://0x3.com/).
+
+## About
+
+Juantu maintains ComeCome under the [MIT License](LICENSE). Report problems or share feedback in [GitHub Issues](https://github.com/hellojuantu/comecome/issues).

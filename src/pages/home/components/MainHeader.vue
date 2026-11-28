@@ -7,9 +7,8 @@ const { t } = settingStore
 
 <template>
   <header class="home-header">
-    <RouterLink class="wordmark" to="/" aria-label="ComeCome">
-      <img src="/favicon.png" width="20" height="20" alt="">
-      <span>ComeCome</span>
+    <RouterLink class="brand-link" to="/" aria-label="ComeCome">
+      <img src="/svg/logo.svg" width="24" height="24" alt="">
     </RouterLink>
     <RouterLink
       class="settings-link"
@@ -31,14 +30,12 @@ const { t } = settingStore
   margin: 0 auto 20px;
 }
 
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--text-c);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -.04em;
+.brand-link {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 9px;
 }
 
 .settings-link {
@@ -52,6 +49,8 @@ const { t } = settingStore
   font-size: 18px;
 }
 
+.brand-link:hover,
+.brand-link:focus-visible,
 .settings-link:hover,
 .settings-link:focus-visible {
   background: var(--site-hover-c);
