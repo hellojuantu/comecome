@@ -40,6 +40,7 @@ flowchart TD
 | Module | Responsibility |
 | --- | --- |
 | Pages and shared components | Display search and bookmarks, let users edit and reorder bookmarks, and provide controls for preferences, catalog selection, and backups. |
+| `pages/home/components/CatalogList.vue` | Supplies record keys for category, group, and bookmark lists on the start page and in the drag editor. |
 | `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
 | `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
 | `stores/saved-state.ts` | Owns browser storage, write locks, catalog revisions, and rollback. |

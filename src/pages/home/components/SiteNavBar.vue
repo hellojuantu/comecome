@@ -32,7 +32,6 @@ function handleDragEnd(event: { newIndex?: number }) {
     <CatalogList
       class="category-list"
       :list="siteStore.data"
-      item-key="id"
       :component-data="{
         tag: 'div',
         type: 'transition-group',

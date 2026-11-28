@@ -39,7 +39,6 @@ watch(() => siteStore.cateIndex, () => {
   <section class="site-board">
     <CatalogList
       :list="groups"
-      item-key="id"
       handle=".group__handle"
       drag-class="dragging"
       :component-data="{
@@ -72,7 +71,6 @@ watch(() => siteStore.cateIndex, () => {
             <CatalogList
               :list="group.siteList"
               class="site-grid"
-              item-key="id"
               group="site"
               handle=".site__handle"
               drag-class="dragging"

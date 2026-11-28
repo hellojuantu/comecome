@@ -82,6 +82,10 @@ Writers take the catalog lock before the settings lock. The settings lock also c
 
 The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
 
+## Catalog list keys
+
+Browser storage, version 2 backups, and the companion preserve numeric IDs supplied by existing catalogs. The shared API already round-trips distinct bookmarks with the same numeric ID. MCP operations select rows by position and check catalog revisions before writing. `CatalogList.vue` assigns its own keys to record objects and passes the same key function to the start page and the drag editor. Those keys live only as long as the list component.
+
 ## Matching imported folders
 
 The import review reserves exact matches among folders with the same displayed name before pairing the remaining folders in catalog order. An exact match compares bookmark titles, URLs, tags, and repeat counts independent of bookmark order. This keeps existing group IDs and order even when a subsequent export reorders same-name folders or paths with the same flattened label. Browser exports can contain several folders with the same name and no source ID. If several change together, exact contents can match a different occurrence. The review shows the additions before saving them.

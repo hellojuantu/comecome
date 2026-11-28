@@ -166,3 +166,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Share one browser test fixture that fails the next write to a selected storage key. The editor, import, preferences, and backup tests all use it to verify rollback and retry.
 - Run the browser suite in Chromium and WebKit in CI. The test that injects touch events through CDP runs in Chromium. Both engines test WebDAV against the same local HTTP fixture.
+
+## Catalog list identity
+
+- Reproduced an extra rendered link after switching between groups with repeated IDs. The companion API round-trips such catalogs, so each list now assigns keys to its record objects for both display and drag editing. The change preserves the stored IDs and catalog order.
