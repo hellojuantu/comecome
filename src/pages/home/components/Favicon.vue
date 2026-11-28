@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import { getFaviconUrl, getRandomDarkColor } from '@/utils'
+import { faviconCandidates, getRandomDarkColor } from '@/utils'
 import { Site } from '@/types';
 
 const props = defineProps({
@@ -22,11 +22,21 @@ const siteStore = useSiteStore()
 
 const { iconStyle } = useIconStyle()
 
-const isGen = ref(false)
-const isLoading = ref(true)
+const candidates = computed(() => faviconCandidates(props.site.url, props.site.favicon))
+const attempt = ref(0)
+
+watch(candidates, () => {
+  attempt.value = 0
+})
+
+const src = computed(() => candidates.value[attempt.value] ?? '')
 
 function handleFaviconError(site: Site) {
-  isGen.value = true
+  if (attempt.value + 1 < candidates.value.length) {
+    attempt.value += 1
+    return
+  }
+  attempt.value = candidates.value.length
   siteStore.setGroupIndex(props.groupIndex)
   siteStore.setSiteIndex(props.siteIndex)
   if (site.bgColor)
@@ -41,13 +51,12 @@ function handleFaviconError(site: Site) {
 <template>
   <div :style="iconStyle" h-18 w-18 md="h-22 w-22" lg="h-22 w-22">
     <img
-      v-if="!isGen"
-      :src="site.favicon || getFaviconUrl(site.url)"
+      v-if="src"
+      :src="src"
       h-full w-full
       decoding="async"
-      loading=lazy
+      referrerpolicy="no-referrer"
       @error="handleFaviconError(site)"
-      @onload="isLoading"
     >
     <div v-else :style="{ backgroundColor: site.bgColor }" h-full w-full flex-center scale-112 rounded-full text="white sm">
       {{ site.name.length > 0 ? site.name.toLocaleUpperCase().charAt(0) : 'c'}}

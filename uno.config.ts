@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import {
   defineConfig,
   presetAttributify,
@@ -7,7 +8,9 @@ import {
   transformerDirectives,
 } from 'unocss'
 import { presetScalpel } from 'unocss-preset-scalpel'
-import { FileSystemIconLoader } from '@iconify/utils/lib/loader/node-loaders'
+
+const require = createRequire(import.meta.url)
+const carbonIcons = require('@iconify-json/carbon/icons.json')
 
 export default defineConfig({
   shortcuts: {
@@ -33,7 +36,7 @@ export default defineConfig({
     presetIcons({
       scale: 1.2,
       collections: {
-        cus: FileSystemIconLoader('./svg'),
+        carbon: () => carbonIcons,
       },
     }),
     presetScalpel(),

@@ -46,7 +46,7 @@ const renderStore = useRenderStore()
         <div :class="{
             'group__header--line': siteStore.data[siteStore.cateIndex].groupList.length !== i + 1
           }"
-          flex style="align-items: center;">
+          class="group-row" flex style="align-items: center;">
           <!-- Group header -->
           <div class="group__header--all" grid justify-start>
             <span class="group__handle" @click="handleGroupClick(i)" :class="{
@@ -78,18 +78,17 @@ const renderStore = useRenderStore()
               style="flex: 0 0 100%;"
             >
               <template #item="{ element: site, index }: { element: Site, index: number }">
-                <div>
-                  <!-- Site item -->
+                <div min-w-0>
                   <a
                     class="site__handle"
                     :class="{ 'site--setting': settingStore.isSetting, 'hover:bg-$site-hover-c': !settingStore.isDragging }"
                     :href="site.url" target="_blank"
-                    inline-flex cursor-pointer items-center gap-x-4 px-4 py-4 max-w-100p
+                    inline-flex cursor-pointer items-center gap-x-4 px-4 py-4 max-w-full min-w-0
                     @click="e => handleSiteClick(site.url, i, index, e)"
                     style="margin: 0 2px;"
                   >
                     <Favicon class="shrink-0" :site="site" :site-index="index" :group-index="i" />
-                    <span ellipsis whitespace-nowrap text-14 md="text-15" lg="text-15" overflow-hidden>{{ site.name }}</span>
+                    <span min-w-0 ellipsis whitespace-nowrap text-14 md="text-15" lg="text-15" overflow-hidden>{{ site.name }}</span>
                   </a>
                 </div>
               </template>
@@ -140,11 +139,17 @@ const renderStore = useRenderStore()
   border-radius: 2px;
 }
 
+.group-row {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .group__header--all {
   max-width: 10%;
   overflow: hidden;
   align-items: center;
   flex: 0 0 10%;
+  min-width: 0;
 }
 
 .site--setting:hover {
@@ -154,6 +159,7 @@ const renderStore = useRenderStore()
 .group__content--all {
   flex: 0 0 90%;
   max-width: 90%;
+  min-width: 0;
 }
 
 .group__header--line {

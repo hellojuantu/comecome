@@ -3,7 +3,6 @@ import { vOnClickOutside } from '@vueuse/components'
 import type { Search } from '@/types'
 import { getFaviconUrl, searchList } from '@/utils'
 import searchEngine from '@/utils/search-engine';
-import $_ from 'lodash'
 
 const settingStore = useSettingStore()
 
@@ -18,7 +17,8 @@ const noticeKeyList = ref<string[]>([])
 const selectedIndex = ref(0)
 
 function initCurrentIndex() {
-  currentIndex.value = searchList.findIndex(search => search.enName === settingStore.settings.search) || 0
+  const index = searchList.findIndex(search => search.enName === settingStore.settings.search)
+  currentIndex.value = index >= 0 ? index : 0
 }
 
 watch(() => settingStore.settings.search, () => {
@@ -90,7 +90,7 @@ interface Params {
   wd: string,
 }
 
-let requestEngApi = $_.debounce(() => {
+const requestEngApi = useDebounceFn(() => {
   const curSearch = searchList[currentIndex.value]
   searchEngine.complete(curSearch.enName, keyword.value, (params: Params) => {
     // console.log("params", params.list)
@@ -205,12 +205,11 @@ function setInactive(i: number) {
           @keydown.ctrl.n.exact="keyNext"
           @keydown.ctrl.p.exact="keyPrev">
       </div>
-      <div v-if="keyword?.length > 0" flex-center gap-x-4 w-44>
-        <div hover="op-80 rotate-180 scale-110" i-carbon:close mx-0 cursor-pointer text-20 w-44
-            op-40 transition duration-300 @click="handleCloseClick"></div>
+      <div v-if="keyword?.length > 0" flex-center w-44>
+        <div hover="op-80" i-carbon:close mx-0 h-18 w-18 cursor-pointer op-40 transition duration-300 @click="handleCloseClick" />
       </div>
-      <div v-if="keyword?.length == 0" flex-center gap-x-4 w-44 cursor-pointer @click="search" class="search-img" style="background: transparent;">
-        <span i-carbon:search inline-block text-14 md="text-15" lg="text-15" w-44 h-20 style="background-color: var(--primary-c); opacity: 0.8; filter: saturate(84%); margin: auto;" />
+      <div v-if="keyword?.length == 0" flex-center w-44 cursor-pointer class="search-img" @click="search">
+        <span i-carbon:search inline-block h-18 w-18 style="background-color: var(--primary-c); opacity: 0.8;" />
       </div>
     </div>
   </div>
