@@ -1,4 +1,5 @@
 import type { Category, Group, Site } from '../types/site'
+import { toModelBookmark } from './model-bookmark'
 import { copySiteTree, createSiteIdAllocator } from './site-tree'
 
 export interface ReviewRow {
@@ -77,18 +78,8 @@ function entries(catalog: Category[]) {
 
 interface Suggestion { group?: string; title?: string; tags?: string[] }
 
-function modelAddress(url: string) {
-  const { origin, pathname } = new URL(url)
-  return origin + pathname
-}
-
 export function modelBookmarks(catalog: Category[], label: Label) {
-  return entries(catalog).map(({ site }, id) => {
-    const url = modelAddress(site.url)
-    // Browsers sometimes save the page URL as the bookmark title, too.
-    const title = label(site).replaceAll(site.url, url)
-    return { id, title, url }
-  })
+  return entries(catalog).map(({ site }, id) => toModelBookmark({ id, title: label(site), url: site.url }))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

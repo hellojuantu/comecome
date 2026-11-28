@@ -129,14 +129,17 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   await page.route('**/api/c2tab/model/organize', (route) => {
     sends++
     expect(route.request().headers()['x-c2tab-model-provider']).toBe('ollama')
-    expect(route.request().postDataJSON()).toEqual({ bookmarks: [{ id: 0, title: 'My link', url: 'https://example.org/my' }] })
+    expect(route.request().postDataJSON()).toEqual({ bookmarks: [{ id: 0, title: 'Saved https://example.org/my/$&', url: 'https://example.org/my/$&' }] })
     return route.fulfill({ json: sends === 1 ? { groups: [] } : { groups: [{ name: 'Research', bookmarkIds: [0] }], titles: { 0: 'Example' }, tags: { 0: ['reading'] } } })
   })
   const privateCatalog = structuredClone(archive)
-  privateCatalog[0].groupList[0].siteList[0].url = 'https://user:password@example.org/my?token=private#secret'
+  const site = privateCatalog[0].groupList[0].siteList[0]
+  site.url = 'https://user:password@example.org/my/$&?token=private#secret'
+  site.name = `Saved ${site.url}`
   await openImport(page, privateCatalog)
   await page.getByText('Organize with a model', { exact: true }).click()
-  await expect(page.getByText('https://example.org/my', { exact: true })).toBeVisible()
+  await expect(page.getByText('Saved https://example.org/my/$&', { exact: true })).toBeVisible()
+  await expect(page.getByText('https://example.org/my/$&', { exact: true })).toBeVisible()
   expect(sends).toBe(0)
   await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
   await expect(page.getByText(/model could not produce a valid preview/)).toBeVisible()

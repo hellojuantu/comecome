@@ -1,3 +1,5 @@
+import type { ModelBookmark } from '../types/site'
+
 export type LocalModelProvider = 'ollama' | 'openai'
 
 export class LocalCompanionError extends Error {
@@ -51,7 +53,7 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
   return (await getLocalCompanionStatus())?.provider ?? null
 }
 
-export function requestBookmarkSuggestions(bookmarks: { id: number; title: string; url: string }[], provider: LocalModelProvider): Promise<unknown> {
+export function requestBookmarkSuggestions(bookmarks: ModelBookmark[], provider: LocalModelProvider): Promise<unknown> {
   return request('model/organize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-C2Tab-Model-Provider': provider },

@@ -171,7 +171,9 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
 })
 
 test('OpenAI sends only the requested selection and returns validated edits', async (t) => {
-  const input = { bookmarks: [{ id: 10, title: 'Example', url: 'https://example.org' }] }
+  const rawUrl = 'https://example.org/notes/$&?view=personal#draft'
+  const input = { bookmarks: [{ id: 10, title: `Notes · ${rawUrl}`, url: rawUrl }] }
+  let sentBookmarks
   const draft = { groups: [{ name: 'Tools', bookmarkIds: [10] }], edits: [{ id: 10, title: 'Short', tags: ['tool'] }] }
   let calls = 0
   const model = createModel('openai', { OPENAI_MODEL: 'test-model', OPENAI_API_KEY: 'test-secret' }, async (url, options) => {
@@ -180,7 +182,7 @@ test('OpenAI sends only the requested selection and returns validated edits', as
     assert.equal(options.redirect, 'error')
     assert.equal(options.headers.Authorization, 'Bearer test-secret')
     const payload = JSON.parse(options.body)
-    assert.deepEqual(JSON.parse(payload.input), input)
+    sentBookmarks = JSON.parse(payload.input).bookmarks
     assert.equal(payload.model, 'test-model')
     assert.equal(payload.store, false)
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(draft) }] }] })
@@ -192,17 +194,19 @@ test('OpenAI sends only the requested selection and returns validated edits', as
   assert.equal((await organize(input, 'ollama')).status, 409)
   assert.equal((await organize({ ...input, key: 'unexpected' })).status, 400)
   assert.equal((await organize({ bookmarks: Array(51).fill(input.bookmarks[0]) })).status, 400)
+  assert.equal((await organize({ bookmarks: [{ id: 10, title: 'Private', url: 'https://user:pass@example.org/path' }] })).status, 400)
   assert.equal(calls, 0)
   assert.deepEqual(await (await organize(input)).json(), {
     groups: draft.groups, titles: { 10: 'Short' }, tags: { 10: ['tool'] },
   })
+  assert.deepEqual(sentBookmarks, [{ id: 10, title: 'Notes · https://example.org/notes/$&', url: 'https://example.org/notes/$&' }])
   draft.groups[0].bookmarkIds = [99]
   assert.equal((await organize(input)).status, 502)
   assert.equal(calls, 2)
 })
 
 test('Ollama organizes the selected bookmarks with an installed local model', async (t) => {
-  const input = { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example' }] }
+  const input = { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example/chapter?edition=1#page' }] }
   const group = { name: 'Reading', bookmarkIds: [3] }
   let remote = false
   let bad = false
@@ -217,7 +221,7 @@ test('Ollama organizes the selected bookmarks with an installed local model', as
       return Response.json(remote ? { remote_host: 'https://ollama.com' } : { model_info: { 'general.architecture': 'llama' } })
     }
     assert.equal(url, 'http://127.0.0.1:11434/api/chat')
-    assert.deepEqual(JSON.parse(body.messages[1].content), input)
+    assert.deepEqual(JSON.parse(body.messages[1].content), { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example/chapter' }] })
     const groups = bad ? [{ ...group, bookmarkIds: [99] }] : [group]
     return Response.json({ message: { content: JSON.stringify({ groups, edits: [] }) } })
   })

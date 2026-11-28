@@ -1,0 +1,9 @@
+import type { ModelBookmark } from '../types/site'
+
+export function toModelBookmark(bookmark: ModelBookmark): ModelBookmark {
+  const { origin, pathname } = new URL(bookmark.url)
+  const url = origin + pathname
+  // Browser bookmark titles can contain the original URL. Keep the replacement path literal.
+  const title = bookmark.title.replaceAll(bookmark.url, () => url)
+  return { id: bookmark.id, title, url }
+}

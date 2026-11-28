@@ -19,3 +19,9 @@ export interface Category {
   enName?: string
   groupList: Group[]
 }
+
+export interface ModelBookmark {
+  id: number
+  title: string
+  url: string
+}

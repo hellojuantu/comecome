@@ -1,3 +1,4 @@
+import { toModelBookmark } from '../src/domain/model-bookmark.ts'
 import { InputError, array, fields, id, integer, label, list, object, readJson, string, webUrl } from './contract.mjs'
 
 const organize = {
@@ -10,7 +11,7 @@ const organize = {
     fields(value, ['bookmarks'])
     const bookmarks = list(value.bookmarks, 1, 50).map((item) => {
       fields(item, ['id', 'title', 'url'])
-      return { id: id(item.id), title: label(item.title), url: webUrl(item.url) }
+      return toModelBookmark({ id: id(item.id), title: label(item.title), url: webUrl(item.url) })
     })
     if (new Set(bookmarks.map(item => item.id)).size !== bookmarks.length)
       throw new InputError('Bookmark IDs must be unique.')
