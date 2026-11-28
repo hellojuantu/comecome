@@ -38,6 +38,32 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
+test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
+  await page.goto('/setting')
+  const actions = page.locator('.settings-actions')
+  await expect(actions.getByRole('button', { name: 'Save settings', exact: true })).toBeVisible()
+  const openInNewTab = page.getByRole('switch', { name: 'Open links in a new tab' })
+  await expect(openInNewTab).toBeChecked()
+  await openInNewTab.uncheck()
+  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(page).toHaveURL('/')
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(openInNewTab).toBeChecked()
+  await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
+  await expect(actions.getByRole('button', { name: 'Save bookmarks', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'X', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Draft X')
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Draft X', exact: true })).toBeVisible()
+
+  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Draft X', exact: true })).toHaveCount(0)
+})
+
 async function selectCatalog(page, source) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Catalog source', { exact: true }).selectOption(source)

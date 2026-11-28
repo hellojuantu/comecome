@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
+import SettingsActions from './SettingsActions.vue'
 import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 
 const settingStore = useSettingStore()
@@ -97,14 +98,7 @@ const searchSwitches = computed(() => [
       </section>
       <BackupSettings />
     </div>
-    <div class="preference-actions">
-      <RouterLink to="/">
-        {{ t('取消', 'Cancel') }}
-      </RouterLink>
-      <button type="button" @click="save">
-        {{ t('保存设置', 'Save settings') }}
-      </button>
-    </div>
+    <SettingsActions :save-label="t('保存设置', 'Save settings')" @save="save" />
   </section>
 </template>
 
@@ -138,27 +132,6 @@ const searchSwitches = computed(() => [
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
-.preference-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 18px;
-  margin-top: 26px;
-  padding-top: 18px;
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.preference-actions button {
-  min-height: 36px;
-  padding: 0 13px;
-  border-radius: 7px;
-  background: var(--text-c);
-  color: var(--main-bg-c);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .switch-row {
   display: flex;
   justify-content: space-between;
