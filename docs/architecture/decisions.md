@@ -50,7 +50,7 @@ Only the homepage used `TheDoc`, which wrapped its content in three divs. The ho
 
 ## Settings store
 
-The Pinia store ID is `setting`. The store owns the theme, icon, color mode, language, and catalog preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
+The `setting` Pinia store exposes saved preferences from `saved-state`. It derives the locale, theme, and icon presentation, and provides settings route flags and drag state. The domain settings module owns the available options.
 
 ## Drag delay
 
@@ -62,7 +62,7 @@ The first cleanup made `toggleSiteStyle` the only function that wrote to `isDark
 
 ## User feedback
 
-The reset dialog asks for confirmation. Actions report results through `window.$message`. The project removed the unused global providers and variables for the loading bar, dialogs, and notifications.
+The reset dialog asks for confirmation. Settings actions use Naive UI's `useMessage()` for toast messages. `AppProvider` supplies the message provider. The backup and companion panels show results in their own status regions.
 
 ## Settings navigation
 
@@ -128,7 +128,7 @@ Pushes and pull requests run `.github/workflows/check.yml`. The workflow install
 
 ## Dependency direction
 
-Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. Auto-imported stores and composables count as dependencies. The architecture check rejects cycles.
+Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. The companion uses shared domain and type modules. The architecture check reads explicit imports and rejects dependency cycles.
 
 ## Edit forms
 
@@ -138,5 +138,5 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 - The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
-- The preferences page holds the unsaved form. The settings store saves the preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
+- The preferences page holds the unsaved form. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
 - The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
