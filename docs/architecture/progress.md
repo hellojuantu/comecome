@@ -79,3 +79,4 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Added one bookmark ID allocator across editor, import, organizer and desktop agents. Kept cumulative tags readable by the companion under the same tree schema.
 - Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes. Both backup formats read the latest saved state.
 - Verified the production build in Chromium and WebKit at desktop and handset widths. Chromium covers the touch drag fixture. A separate WebKit run used a real HTTP WebDAV endpoint to check encrypted upload, restore, and rejection of corrupted data.
+- Refreshed PostCSS and its supporting dependencies in the npm lockfile. The production dependency audit reported two remaining Vue-related entries. The task list records the build failure from updating Vue in isolation.
