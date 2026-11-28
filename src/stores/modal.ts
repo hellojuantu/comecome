@@ -14,11 +14,13 @@ const TARGET_LABEL = {
 
 export const useModalStore = defineStore('modal', () => {
   const modalVisible = ref(false)
-  const action = ref<ActionType>('add')
+  const action = ref<ActionType | 'quick-add'>('add')
+  const saving = ref(false)
+  const error = ref<'name' | 'url' | 'favicon' | 'save'>()
   const target = ref<ActionTarget>('site')
   const settingStore = useSettingStore()
   const title = computed(() => {
-    const [zhAction, enAction] = ACTION_LABEL[action.value]
+    const [zhAction, enAction] = ACTION_LABEL[action.value === 'quick-add' ? 'add' : action.value]
     const [zhTarget, enTarget] = TARGET_LABEL[target.value]
     return settingStore.t(zhAction + zhTarget, `${enAction} ${enTarget}`)
   })
@@ -34,6 +36,8 @@ export const useModalStore = defineStore('modal', () => {
   })
 
   function showModal(actionType: ActionType, actionTarget: ActionTarget, groupIndex = -1, siteIndex = -1) {
+    clearInput()
+    error.value = undefined
     action.value = actionType
     target.value = actionTarget
     editGroupIndex.value = groupIndex
@@ -52,6 +56,12 @@ export const useModalStore = defineStore('modal', () => {
     }
     const item = actionTarget === 'group' ? category.groupList[groupIndex] : category
     inputValues.name = settingStore.bookmarkLabel(item)
+  }
+
+  function showQuickAdd(url: string) {
+    showModal('add', 'site')
+    action.value = 'quick-add'
+    inputValues.url = url
   }
 
   const commitHandler = {
@@ -74,18 +84,31 @@ export const useModalStore = defineStore('modal', () => {
   function handleCancel() {
     modalVisible.value = false
   }
-  let isCommit = false
-  function handleCommit() {
-    if (isCommit)
+  async function handleCommit() {
+    if (!modalVisible.value || saving.value)
       return
+    if (!inputValues.name.trim()) {
+      error.value = 'name'
+      return
+    }
 
-    const invalidField = commitHandler[action.value][target.value]()
-    if (invalidField)
-      return invalidField
-
-    isCommit = true
-    modalVisible.value = false
-    setTimeout(() => isCommit = false, 1000)
+    saving.value = true
+    try {
+      const invalidField = action.value === 'quick-add'
+        ? await siteStore.addQuickBookmark({ name: inputValues.name.trim(), url: inputValues.url })
+        : commitHandler[action.value][target.value]()
+      if (invalidField) {
+        error.value = invalidField
+        return
+      }
+      modalVisible.value = false
+    }
+    catch {
+      error.value = 'save'
+    }
+    finally {
+      saving.value = false
+    }
   }
   function handleDelete() {
     deleteHandler[target.value]()
@@ -106,10 +129,12 @@ export const useModalStore = defineStore('modal', () => {
     target,
     title,
     inputValues,
+    saving,
+    error,
     showModal,
+    showQuickAdd,
     handleCancel,
     handleCommit,
     handleDelete,
-    clearInput,
   }
 })
