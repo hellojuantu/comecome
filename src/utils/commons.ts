@@ -8,11 +8,3 @@ export function getRandomDarkColor() {
   const b = Math.floor(Math.random() * bRange).toString(16).padStart(2, '0')
   return `#${r}${g}${b}`
 }
-
-export function getRandomComplexNumber() {
-  const random = Math.random()
-  const randomStr = random.toString().split('.')[1]
-  const randomLength = randomStr.length
-  const randomComplexNumber = Number(randomStr) / 10 ** randomLength
-  return randomComplexNumber
-}

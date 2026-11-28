@@ -1,0 +1,55 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+const root = new URL('..', import.meta.url).pathname
+const src = join(root, 'src')
+
+const forbidden = [
+  'getRandomComplexNumber',
+  'qiuwenbaike',
+  'Qiuwenbaike',
+  'click.native',
+  'isXsScreen',
+  'isMdScreen',
+  'isLgScreen',
+  'isXlScreen',
+]
+
+function filesUnder(dir) {
+  const found = []
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    const info = statSync(path)
+    if (info.isDirectory())
+      found.push(...filesUnder(path))
+    else
+      found.push(path)
+  }
+  return found
+}
+
+const failures = []
+for (const path of filesUnder(src)) {
+  const text = readFileSync(path, 'utf8')
+  for (const token of forbidden) {
+    if (text.includes(token))
+      failures.push(`${path} still contains ${token}`)
+  }
+}
+
+const engineDir = join(src, 'utils/search-engine')
+const index = readFileSync(join(engineDir, 'index.js'), 'utf8')
+for (const name of readdirSync(engineDir)) {
+  if (name === 'index.js')
+    continue
+  if (!index.includes(`./${name.replace(/\.js$/, '')}`))
+    failures.push(`${name} is not imported by search-engine/index.js`)
+}
+
+if (failures.length) {
+  for (const line of failures)
+    console.error(line)
+  process.exit(1)
+}
+
+console.log('architecture check passed')

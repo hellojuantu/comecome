@@ -12,7 +12,6 @@ declare module '@vue/runtime-core' {
     AppContainer: typeof import('./components/AppContainer.vue')['default']
     AppProvider: typeof import('./components/AppProvider/index.vue')['default']
     Blank: typeof import('./components/Blank.vue')['default']
-    MoonStarsBg: typeof import('./components/MoonStarsBg.vue')['default']
     NButton: typeof import('naive-ui')['NButton']
     NConfigProvider: typeof import('naive-ui')['NConfigProvider']
     NDialogProvider: typeof import('naive-ui')['NDialogProvider']

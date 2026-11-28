@@ -1,10 +1,8 @@
-import { getRandomComplexNumber } from '@/utils'
-
 export const useRenderStore = defineStore('render', () => {
-  const siteGroupListKey = ref(getRandomComplexNumber())
+  const siteGroupListKey = ref(0)
 
   function refreshSiteGroupList() {
-    siteGroupListKey.value = getRandomComplexNumber()
+    siteGroupListKey.value += 1
   }
 
   return {

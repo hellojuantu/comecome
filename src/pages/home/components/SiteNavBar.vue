@@ -74,7 +74,7 @@ function handleDragEnd(e: any) {
           }"
           border="b-2 transparent"
           cursor-pointer transition-color duration-300 p-4 shrink-0
-          v-on:click.native="handleCateClick(i)"
+          @click="handleCateClick(i)"
           style="text-align: center;"
         >
           {{ cate.name }}
@@ -89,7 +89,7 @@ function handleDragEnd(e: any) {
       size="small"
       :focusable="false"
       secondary
-      v-on:click.native="modalStore.showModal('add', 'cate')"
+      @click="modalStore.showModal('add', 'cate')"
     >
       <template #icon>
         <div i-carbon:add />
