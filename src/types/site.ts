@@ -6,7 +6,6 @@ export interface Site {
   tags?: string[]
   favicon?: string
   bgColor?: string
-  region?: 'mainland' | 'global'
 }
 export interface Group {
   id: number

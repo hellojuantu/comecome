@@ -23,14 +23,12 @@ const languageOptions = computed(() => [
   { label: 'English', value: 'en' },
 ])
 const catalogSources = computed(() => [
-  { label: t('跟随界面语言', 'Match display language'), value: 'language' },
-  { label: t('中国大陆', 'Mainland China'), value: 'mainland' },
-  { label: t('国际', 'Global'), value: 'global' },
+  { label: t('国际目录', 'International'), value: 'global' },
   { label: t('自定义', 'Custom'), value: 'custom' },
 ])
 
 function setCatalogSource(source: string) {
-  if (source === 'language' || source === 'mainland' || source === 'global' || source === 'custom')
+  if (source === 'global' || source === 'custom')
     draft.catalogSource = source
 }
 

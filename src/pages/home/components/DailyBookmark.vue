@@ -4,7 +4,7 @@ import { dailyBookmark } from '@/domain/preset'
 const settingStore = useSettingStore()
 const { t, bookmarkLabel } = settingStore
 const today = ref(new Date())
-const bookmark = computed(() => dailyBookmark(settingStore.locale, today.value))
+const bookmark = computed(() => dailyBookmark(today.value))
 let timer: number
 
 function updateDay() {

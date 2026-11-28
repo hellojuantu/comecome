@@ -1,9 +1,8 @@
 export type Language = 'zh-CN' | 'en'
-export type BuiltInCatalogSource = 'mainland' | 'global'
-export type CatalogSource = BuiltInCatalogSource | 'custom'
+export type CatalogSource = 'global' | 'custom'
 
 export interface Settings {
-  catalogSource: CatalogSource | 'language'
+  catalogSource: CatalogSource
   locale: Language | 'auto'
   openInNewTab: boolean
   showBanner: boolean

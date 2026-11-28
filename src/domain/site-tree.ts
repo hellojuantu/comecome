@@ -57,11 +57,7 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
   if (!isBookmarkIcon(patch.favicon))
     return 'favicon'
 
-  const current = categories[cateIndex].groupList[groupIndex].siteList[siteIndex]
-  const renamed = patch.name !== undefined && patch.name !== current.name && patch.name !== current.enName
-  if (renamed || (patch.url !== undefined && patch.url !== current.url))
-    delete current.region
-  updateLabel(current, patch)
+  updateLabel(categories[cateIndex].groupList[groupIndex].siteList[siteIndex], patch)
 }
 
 export function deleteSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number) {
@@ -136,10 +132,9 @@ function isBookmarkIcon(value: unknown): boolean {
 function isSite(value: unknown): value is Site {
   if (!isNamedRecord(value) || !isWebUrl(value.url))
     return false
-  const { favicon, bgColor, region, tags } = value
+  const { favicon, bgColor, tags } = value
   return isBookmarkIcon(favicon) && (bgColor === undefined || typeof bgColor === 'string')
     && (tags === undefined || (Array.isArray(tags) && tags.every(tag => typeof tag === 'string')))
-    && (region === undefined || region === 'mainland' || region === 'global')
 }
 
 function isGroup(value: unknown): value is Group {

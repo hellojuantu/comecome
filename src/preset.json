@@ -1,9 +1,6 @@
 {
   "previewGroups": 6,
-  "dailyBookmarkIds": {
-    "en": [397, 5076, 5009, 6006, 326, 5072],
-    "zh-CN": [393, 376, 1683444736801, 1683447052727, 322, 361]
-  },
+  "dailyBookmarkIds": [397, 5076, 5009, 6006, 326, 5072],
   "data": [
     {
       "id": 1682952453886,
@@ -15,18 +12,12 @@
           "name": "AI 工具",
           "enName": "AI",
           "siteList": [
-            {"id": 6001, "name": "ChatGPT", "url": "https://chatgpt.com/", "region": "global"},
-            {"id": 6002, "name": "Claude", "url": "https://claude.ai/", "region": "global"},
-            {"id": 6003, "name": "Gemini", "url": "https://gemini.google.com/", "region": "global"},
-            {"id": 6004, "name": "Perplexity", "url": "https://www.perplexity.ai/", "region": "global"},
-            {"id": 6005, "name": "Gemini Notebook", "url": "https://notebook.google/", "region": "global"},
-            {"id": 6006, "name": "Hugging Face", "url": "https://huggingface.co/", "region": "global"},
-            {"id": 6007, "name": "DeepSeek", "url": "https://chat.deepseek.com/", "region": "mainland"},
-            {"id": 6008, "name": "豆包", "url": "https://www.doubao.com/chat/", "region": "mainland"},
-            {"id": 6009, "name": "Kimi", "url": "https://www.kimi.com/", "region": "mainland"},
-            {"id": 6010, "name": "千问", "url": "https://www.qianwen.com/", "region": "mainland"},
-            {"id": 6011, "name": "腾讯元宝", "url": "https://yuanbao.tencent.com/", "region": "mainland"},
-            {"id": 6012, "name": "即梦 AI", "url": "https://jimeng.jianying.com/", "region": "mainland"}
+            {"id": 6001, "name": "ChatGPT", "url": "https://chatgpt.com/"},
+            {"id": 6002, "name": "Claude", "url": "https://claude.ai/"},
+            {"id": 6003, "name": "Gemini", "url": "https://gemini.google.com/"},
+            {"id": 6004, "name": "Perplexity", "url": "https://www.perplexity.ai/"},
+            {"id": 6005, "name": "Gemini Notebook", "url": "https://notebook.google/"},
+            {"id": 6006, "name": "Hugging Face", "url": "https://huggingface.co/"}
           ]
         },
         {
@@ -34,18 +25,12 @@
           "name": "社交",
           "enName": "Social",
           "siteList": [
-            {"id": 5005, "name": "X", "url": "https://x.com/", "region": "global"},
-            {"id": 1691511367428, "name": "微博", "url": "https://weibo.com/", "favicon": "", "region": "mainland"},
-            {"id": 1691511378165, "name": "知乎", "url": "https://www.zhihu.com/", "favicon": "", "region": "mainland"},
-            {"id": 1691511387328, "name": "贴吧", "url": "https://tieba.baidu.com/", "favicon": "", "region": "mainland"},
-            {"id": 1691511404536, "name": "豆瓣", "url": "https://www.douban.com/", "favicon": "", "region": "mainland"},
-            {"id": 1691511425429, "name": "简书", "url": "https://www.jianshu.com/", "favicon": "", "region": "mainland"},
-            {"id": 1691511442949, "name": "虎扑", "url": "https://bbs.hupu.com/", "favicon": "", "region": "mainland"},
-            {"id": 5000, "name": "Instagram", "url": "https://www.instagram.com/", "region": "global"},
-            {"id": 5001, "name": "Facebook", "url": "https://www.facebook.com/", "region": "global"},
-            {"id": 5002, "name": "TikTok", "url": "https://www.tiktok.com/", "region": "global"},
-            {"id": 5003, "name": "Reddit", "url": "https://www.reddit.com/", "region": "global"},
-            {"id": 5004, "name": "Discord", "url": "https://discord.com/", "region": "global"}
+            {"id": 5005, "name": "X", "url": "https://x.com/"},
+            {"id": 5000, "name": "Instagram", "url": "https://www.instagram.com/"},
+            {"id": 5001, "name": "Facebook", "url": "https://www.facebook.com/"},
+            {"id": 5002, "name": "TikTok", "url": "https://www.tiktok.com/"},
+            {"id": 5003, "name": "Reddit", "url": "https://www.reddit.com/"},
+            {"id": 5004, "name": "Discord", "url": "https://discord.com/"}
           ]
         },
         {
@@ -53,18 +38,12 @@
           "name": "资讯",
           "enName": "News",
           "siteList": [
-            {"id": 1683444716130, "name": "腾讯网", "url": "https://www.qq.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683444736801, "name": "新浪网", "url": "https://www.sina.com.cn/", "favicon": "", "region": "mainland"},
-            {"id": 1683444595590, "name": "今日头条", "url": "https://www.toutiao.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683444617455, "name": "环球网", "url": "https://www.huanqiu.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683444693580, "name": "搜狐网", "url": "https://www.sohu.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683444632615, "name": "虎嗅网", "url": "https://www.huxiu.com/", "favicon": "", "region": "mainland"},
-            {"id": 5006, "name": "BBC", "url": "https://www.bbc.com/news", "region": "global"},
-            {"id": 5007, "name": "Reuters", "url": "https://www.reuters.com/", "region": "global"},
-            {"id": 5008, "name": "AP News", "url": "https://apnews.com/", "region": "global"},
-            {"id": 5009, "name": "The Guardian", "url": "https://www.theguardian.com/international", "region": "global"},
-            {"id": 5010, "name": "NPR", "url": "https://www.npr.org/", "region": "global"},
-            {"id": 5011, "name": "The Conversation", "url": "https://theconversation.com/", "region": "global"}
+            {"id": 5006, "name": "BBC", "url": "https://www.bbc.com/news"},
+            {"id": 5007, "name": "Reuters", "url": "https://www.reuters.com/"},
+            {"id": 5008, "name": "AP News", "url": "https://apnews.com/"},
+            {"id": 5009, "name": "The Guardian", "url": "https://www.theguardian.com/international"},
+            {"id": 5010, "name": "NPR", "url": "https://www.npr.org/"},
+            {"id": 5011, "name": "The Conversation", "url": "https://theconversation.com/"}
           ]
         },
         {
@@ -72,18 +51,12 @@
           "name": "购物",
           "enName": "Shopping",
           "siteList": [
-            {"id": 1683444814662, "name": "京东", "url": "https://jd.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683444838999, "name": "淘宝", "url": "https://www.taobao.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445009276, "name": "苏宁易购", "url": "https://www.suning.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445081186, "name": "拼多多", "url": "https://www.pinduoduo.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445175259, "name": "网易严选", "url": "https://you.163.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445251969, "name": "Amazon", "url": "https://www.amazon.com/", "favicon": "", "region": "global"},
-            {"id": 5012, "name": "唯品会", "url": "https://www.vip.com/", "region": "mainland"},
-            {"id": 5013, "name": "eBay", "url": "https://www.ebay.com/", "region": "global"},
-            {"id": 5014, "name": "Etsy", "url": "https://www.etsy.com/", "region": "global"},
-            {"id": 5015, "name": "Walmart", "url": "https://www.walmart.com/", "region": "global"},
-            {"id": 5016, "name": "AliExpress", "url": "https://www.aliexpress.com/", "region": "global"},
-            {"id": 5017, "name": "IKEA", "url": "https://www.ikea.com/", "region": "global"}
+            {"id": 1683445251969, "name": "Amazon", "url": "https://www.amazon.com/"},
+            {"id": 5013, "name": "eBay", "url": "https://www.ebay.com/"},
+            {"id": 5014, "name": "Etsy", "url": "https://www.etsy.com/"},
+            {"id": 5015, "name": "Walmart", "url": "https://www.walmart.com/"},
+            {"id": 5016, "name": "AliExpress", "url": "https://www.aliexpress.com/"},
+            {"id": 5017, "name": "IKEA", "url": "https://www.ikea.com/"}
           ]
         },
         {
@@ -91,18 +64,12 @@
           "name": "影视",
           "enName": "Video",
           "siteList": [
-            {"id": 1683445552281, "name": "腾讯视频", "url": "https://v.qq.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445577747, "name": "优酷", "url": "https://www.youku.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445625624, "name": "芒果TV", "url": "https://www.mgtv.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445638708, "name": "爱奇艺", "url": "https://www.iqiyi.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445666116, "name": "乐视", "url": "https://www.le.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445731544, "name": "西瓜视频", "url": "https://www.ixigua.com/", "favicon": "", "region": "mainland"},
-            {"id": 5018, "name": "YouTube", "url": "https://www.youtube.com/", "region": "global"},
-            {"id": 5019, "name": "Netflix", "url": "https://www.netflix.com/", "region": "global"},
-            {"id": 5020, "name": "Disney+", "url": "https://www.disneyplus.com/", "region": "global"},
-            {"id": 5021, "name": "Vimeo", "url": "https://vimeo.com/watch", "region": "global"},
-            {"id": 5022, "name": "IMDb", "url": "https://www.imdb.com/", "region": "global"},
-            {"id": 5023, "name": "Letterboxd", "url": "https://letterboxd.com/", "region": "global"}
+            {"id": 5018, "name": "YouTube", "url": "https://www.youtube.com/"},
+            {"id": 5019, "name": "Netflix", "url": "https://www.netflix.com/"},
+            {"id": 5020, "name": "Disney+", "url": "https://www.disneyplus.com/"},
+            {"id": 5021, "name": "Vimeo", "url": "https://vimeo.com/watch"},
+            {"id": 5022, "name": "IMDb", "url": "https://www.imdb.com/"},
+            {"id": 5023, "name": "Letterboxd", "url": "https://letterboxd.com/"}
           ]
         },
         {
@@ -110,17 +77,12 @@
           "name": "出行",
           "enName": "Travel",
           "siteList": [
-            {"id": 336, "name": "高德地图", "url": "https://www.amap.com/", "region": "mainland"},
-            {"id": 337, "name": "百度地图", "url": "https://map.baidu.com/", "region": "mainland"},
-            {"id": 338, "name": "铁路12306", "url": "https://www.12306.cn/", "region": "mainland"},
-            {"id": 339, "name": "携程", "url": "https://www.ctrip.com/", "region": "mainland"},
-            {"id": 340, "name": "Google 地图", "url": "https://www.google.com/maps", "region": "global", "enName": "Google Maps"},
+            {"id": 340, "name": "Google 地图", "url": "https://www.google.com/maps", "enName": "Google Maps"},
             {"id": 341, "name": "OpenStreetMap", "url": "https://www.openstreetmap.org/"},
-            {"id": 5039, "name": "去哪儿", "url": "https://www.qunar.com/", "region": "mainland"},
-            {"id": 5040, "name": "Wikivoyage", "url": "https://www.wikivoyage.org/", "region": "global"},
-            {"id": 5041, "name": "Skyscanner", "url": "https://www.skyscanner.com/", "region": "global"},
-            {"id": 5042, "name": "Booking.com", "url": "https://www.booking.com/", "region": "global"},
-            {"id": 5043, "name": "Rome2Rio", "url": "https://www.rome2rio.com/", "region": "global"}
+            {"id": 5040, "name": "Wikivoyage", "url": "https://www.wikivoyage.org/"},
+            {"id": 5041, "name": "Skyscanner", "url": "https://www.skyscanner.com/"},
+            {"id": 5042, "name": "Booking.com", "url": "https://www.booking.com/"},
+            {"id": 5043, "name": "Rome2Rio", "url": "https://www.rome2rio.com/"}
           ]
         },
         {
@@ -128,17 +90,12 @@
           "name": "音乐",
           "enName": "Music",
           "siteList": [
-            {"id": 322, "name": "网易云音乐", "url": "https://music.163.com/", "region": "mainland"},
-            {"id": 323, "name": "QQ音乐", "url": "https://y.qq.com/", "region": "mainland"},
             {"id": 324, "name": "Apple Music", "url": "https://music.apple.com/"},
-            {"id": 325, "name": "Spotify", "url": "https://open.spotify.com/", "region": "global"},
-            {"id": 326, "name": "Bandcamp", "url": "https://bandcamp.com/", "region": "global"},
-            {"id": 327, "name": "SoundCloud", "url": "https://soundcloud.com/", "region": "global"},
-            {"id": 5030, "name": "酷狗音乐", "url": "https://www.kugou.com/", "region": "mainland"},
-            {"id": 5031, "name": "咪咕音乐", "url": "https://music.migu.cn/", "region": "mainland"},
-            {"id": 5032, "name": "汽水音乐", "url": "https://music.douyin.com/qishui", "region": "mainland"},
-            {"id": 5033, "name": "Deezer", "url": "https://www.deezer.com/", "region": "global"},
-            {"id": 5034, "name": "TIDAL", "url": "https://tidal.com/", "region": "global"}
+            {"id": 325, "name": "Spotify", "url": "https://open.spotify.com/"},
+            {"id": 326, "name": "Bandcamp", "url": "https://bandcamp.com/"},
+            {"id": 327, "name": "SoundCloud", "url": "https://soundcloud.com/"},
+            {"id": 5033, "name": "Deezer", "url": "https://www.deezer.com/"},
+            {"id": 5034, "name": "TIDAL", "url": "https://tidal.com/"}
           ]
         },
         {
@@ -146,18 +103,12 @@
           "name": "招聘",
           "enName": "Jobs",
           "siteList": [
-            {"id": 1683445789571, "name": "BOSS直聘", "url": "https://www.zhipin.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445808052, "name": "猪八戒", "url": "https://chaoyang.zbj.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445828852, "name": "智联招聘", "url": "https://landing.zhaopin.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445842722, "name": "前程无忧", "url": "https://www.51job.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445859621, "name": "人才热线", "url": "https://www.cjol.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683445911490, "name": "拉勾网", "url": "https://www.lagou.com/", "favicon": "", "region": "mainland"},
-            {"id": 5024, "name": "Indeed", "url": "https://www.indeed.com/", "region": "global"},
-            {"id": 5025, "name": "Glassdoor", "url": "https://www.glassdoor.com/", "region": "global"},
-            {"id": 5026, "name": "Wellfound", "url": "https://wellfound.com/", "region": "global"},
-            {"id": 5027, "name": "We Work Remotely", "url": "https://weworkremotely.com/", "region": "global"},
-            {"id": 5028, "name": "Remote OK", "url": "https://remoteok.com/", "region": "global"},
-            {"id": 5029, "name": "Idealist", "url": "https://www.idealist.org/", "region": "global"}
+            {"id": 5024, "name": "Indeed", "url": "https://www.indeed.com/"},
+            {"id": 5025, "name": "Glassdoor", "url": "https://www.glassdoor.com/"},
+            {"id": 5026, "name": "Wellfound", "url": "https://wellfound.com/"},
+            {"id": 5027, "name": "We Work Remotely", "url": "https://weworkremotely.com/"},
+            {"id": 5028, "name": "Remote OK", "url": "https://remoteok.com/"},
+            {"id": 5029, "name": "Idealist", "url": "https://www.idealist.org/"}
           ]
         }
       ]
@@ -172,12 +123,12 @@
           "name": "文档",
           "enName": "Docs",
           "siteList": [
-            {"id": 1683458778330, "name": "MDN", "url": "https://developer.mozilla.org/", "favicon": ""},
-            {"id": 1683458919011, "name": "TypeScript", "url": "https://www.tslang.cn/", "favicon": ""},
-            {"id": 1683458867009, "name": "React", "url": "https://react.docschina.org/", "favicon": ""},
-            {"id": 1683458900897, "name": "Uni-app", "url": "https://uniapp.dcloud.net.cn/", "favicon": ""},
-            {"id": 1683458835188, "name": "Spring", "url": "https://spring.io/", "favicon": ""},
-            {"id": 1683458953528, "name": "MybatisPlus", "url": "https://baomidou.com/pages/24112f/", "favicon": ""}
+            {"id": 1683458778330, "name": "MDN", "url": "https://developer.mozilla.org/"},
+            {"id": 1683458919011, "name": "TypeScript", "url": "https://www.typescriptlang.org/docs/"},
+            {"id": 1683458867009, "name": "React", "url": "https://react.dev/"},
+            {"id": 1683458900897, "name": "Vue", "url": "https://vuejs.org/guide/"},
+            {"id": 1683458835188, "name": "Spring", "url": "https://spring.io/"},
+            {"id": 1683458953528, "name": "Python", "url": "https://docs.python.org/3/"}
           ]
         },
         {
@@ -185,17 +136,12 @@
           "name": "社区",
           "enName": "Community",
           "siteList": [
-            {"id": 1683447052727, "name": "稀土掘金", "url": "https://juejin.cn/", "favicon": "", "region": "mainland"},
-            {"id": 1683447097619, "name": "腾讯云社区", "url": "https://cloud.tencent.com/developer", "favicon": "", "region": "mainland"},
-            {"id": 1683447117570, "name": "阿里云社区", "url": "https://developer.aliyun.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683447166449, "name": "Stackoverflow", "url": "https://stackoverflow.com/", "favicon": ""},
-            {"id": 1683447183594, "name": "Segmentfault", "url": "https://segmentfault.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683447199465, "name": "V2ex", "url": "https://www.v2ex.com/", "favicon": "", "region": "mainland"},
-            {"id": 5062, "name": "DEV Community", "url": "https://dev.to/", "region": "global"},
-            {"id": 5063, "name": "Hacker News", "url": "https://news.ycombinator.com/", "region": "global"},
-            {"id": 5064, "name": "Lobsters", "url": "https://lobste.rs/", "region": "global"},
-            {"id": 5065, "name": "Hashnode", "url": "https://hashnode.com/", "region": "global"},
-            {"id": 5066, "name": "Python Discuss", "url": "https://discuss.python.org/", "region": "global"}
+            {"id": 1683447166449, "name": "Stackoverflow", "url": "https://stackoverflow.com/"},
+            {"id": 5062, "name": "DEV Community", "url": "https://dev.to/"},
+            {"id": 5063, "name": "Hacker News", "url": "https://news.ycombinator.com/"},
+            {"id": 5064, "name": "Lobsters", "url": "https://lobste.rs/"},
+            {"id": 5065, "name": "Hashnode", "url": "https://hashnode.com/"},
+            {"id": 5066, "name": "Python Discuss", "url": "https://discuss.python.org/"}
           ]
         },
         {
@@ -203,14 +149,12 @@
           "name": "平台",
           "enName": "Platforms",
           "siteList": [
-            {"id": 1683447074735, "name": "Github", "url": "https://github.com/", "favicon": ""},
-            {"id": 1683447286636, "name": "Gitee", "url": "https://gitee.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683447295377, "name": "Gitlab", "url": "https://gitlab.com/", "favicon": ""},
-            {"id": 1683447303410, "name": "Coding", "url": "https://coding.net/", "favicon": "", "region": "mainland"},
-            {"id": 1683447311382, "name": "Codepen", "url": "https://codepen.io/", "favicon": ""},
-            {"id": 1683447319359, "name": "Notion", "url": "https://www.notion.so/", "favicon": ""},
-            {"id": 5067, "name": "Codeberg", "url": "https://codeberg.org/", "region": "global"},
-            {"id": 5068, "name": "Bitbucket", "url": "https://bitbucket.org/product/", "region": "global"}
+            {"id": 1683447074735, "name": "Github", "url": "https://github.com/"},
+            {"id": 1683447295377, "name": "Gitlab", "url": "https://gitlab.com/"},
+            {"id": 1683447311382, "name": "Codepen", "url": "https://codepen.io/"},
+            {"id": 1683447319359, "name": "Notion", "url": "https://www.notion.so/"},
+            {"id": 5067, "name": "Codeberg", "url": "https://codeberg.org/"},
+            {"id": 5068, "name": "Bitbucket", "url": "https://bitbucket.org/product/"}
           ]
         },
         {
@@ -218,14 +162,12 @@
           "name": "云服务",
           "enName": "Cloud",
           "siteList": [
-            {"id": 1683458701435, "name": "阿里云", "url": "https://aliyun.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683458709123, "name": "腾讯云", "url": "https://cloud.tencent.com/", "favicon": "", "region": "mainland"},
-            {"id": 1683458716567, "name": "AWS", "url": "https://aws.amazon.com/", "favicon": ""},
-            {"id": 1683458727144, "name": "GoogleCloud", "url": "https://cloud.google.com/", "favicon": ""},
-            {"id": 1683458738963, "name": "Azure", "url": "https://azure.microsoft.com/", "favicon": ""},
-            {"id": 1683458750804, "name": "Cloudflare", "url": "https://www.cloudflare.com/", "favicon": ""},
-            {"id": 5069, "name": "DigitalOcean", "url": "https://www.digitalocean.com/", "region": "global"},
-            {"id": 5070, "name": "Vercel", "url": "https://vercel.com/", "region": "global"}
+            {"id": 1683458716567, "name": "AWS", "url": "https://aws.amazon.com/"},
+            {"id": 1683458727144, "name": "GoogleCloud", "url": "https://cloud.google.com/"},
+            {"id": 1683458738963, "name": "Azure", "url": "https://azure.microsoft.com/"},
+            {"id": 1683458750804, "name": "Cloudflare", "url": "https://www.cloudflare.com/"},
+            {"id": 5069, "name": "DigitalOcean", "url": "https://www.digitalocean.com/"},
+            {"id": 5070, "name": "Vercel", "url": "https://vercel.com/"}
           ]
         },
         {
@@ -233,12 +175,12 @@
           "name": "工具",
           "enName": "Tools",
           "siteList": [
-            {"id": 1691511839205, "name": "CloudCanal", "url": "https://www.clougence.com", "favicon": ""},
-            {"id": 1691511866538, "name": "NameBeta", "url": "https://namebeta.com/", "favicon": ""},
-            {"id": 1691511881294, "name": "VirusTotal", "url": "https://www.virustotal.com/", "favicon": ""},
-            {"id": 1691511961351, "name": "RegExr", "url": "https://regexr.com/", "favicon": ""},
-            {"id": 1691511914671, "name": "Processon", "url": "https://processon.com/", "favicon": ""},
-            {"id": 1691511939871, "name": "Can I Use", "url": "https://caniuse.com/", "favicon": ""}
+            {"id": 1691511839205, "name": "Postman", "url": "https://www.postman.com/"},
+            {"id": 1691511866538, "name": "ICANN Lookup", "url": "https://lookup.icann.org/en"},
+            {"id": 1691511881294, "name": "VirusTotal", "url": "https://www.virustotal.com/"},
+            {"id": 1691511961351, "name": "RegExr", "url": "https://regexr.com/"},
+            {"id": 1691511914671, "name": "draw.io", "url": "https://app.diagrams.net/"},
+            {"id": 1691511939871, "name": "Can I Use", "url": "https://caniuse.com/"}
           ]
         },
         {
@@ -259,14 +201,12 @@
           "name": "练习",
           "enName": "Practice",
           "siteList": [
-            {"id": 357, "name": "力扣", "url": "https://leetcode.cn/", "region": "mainland"},
             {"id": 358, "name": "Exercism", "url": "https://exercism.org/"},
             {"id": 359, "name": "freeCodeCamp", "url": "https://www.freecodecamp.org/"},
             {"id": 360, "name": "Codewars", "url": "https://www.codewars.com/"},
-            {"id": 361, "name": "洛谷", "url": "https://www.luogu.com.cn/", "region": "mainland"},
             {"id": 362, "name": "Project Euler", "url": "https://projecteuler.net/"},
-            {"id": 5071, "name": "HackerRank", "url": "https://www.hackerrank.com/dashboard", "region": "global"},
-            {"id": 5072, "name": "Advent of Code", "url": "https://adventofcode.com/", "region": "global"}
+            {"id": 5071, "name": "HackerRank", "url": "https://www.hackerrank.com/dashboard"},
+            {"id": 5072, "name": "Advent of Code", "url": "https://adventofcode.com/"}
           ]
         },
         {
@@ -274,14 +214,12 @@
           "name": "课程",
           "enName": "Courses",
           "siteList": [
-            {"id": 393, "name": "中国大学MOOC", "url": "https://www.icourse163.org/", "region": "mainland"},
-            {"id": 394, "name": "学堂在线", "url": "https://www.xuetangx.com/", "region": "mainland"},
             {"id": 395, "name": "Coursera", "url": "https://www.coursera.org/"},
             {"id": 396, "name": "edX", "url": "https://www.edx.org/"},
             {"id": 397, "name": "MIT OCW", "url": "https://ocw.mit.edu/"},
             {"id": 398, "name": "可汗学院", "url": "https://www.khanacademy.org/", "enName": "Khan Academy"},
-            {"id": 5080, "name": "OpenLearn", "url": "https://www.open.edu/openlearn/", "region": "global"},
-            {"id": 5081, "name": "CS50", "url": "https://cs50.harvard.edu/x/", "region": "global"}
+            {"id": 5080, "name": "OpenLearn", "url": "https://www.open.edu/openlearn/"},
+            {"id": 5081, "name": "CS50", "url": "https://cs50.harvard.edu/x/"}
           ]
         }
       ]
@@ -296,12 +234,12 @@
           "name": "灵感",
           "enName": "Inspiration",
           "siteList": [
-            {"id": 287, "name": "Dribbble", "url": "https://dribbble.com/", "favicon": ""},
-            {"id": 288, "name": "Behance", "url": "https://www.behance.net/", "favicon": ""},
-            {"id": 289, "name": "Panda", "url": "https://app.usepanda.com/", "favicon": ""},
-            {"id": 290, "name": "abdz.do", "url": "https://abduzeedo.com/", "favicon": ""},
-            {"id": 291, "name": "Land-book", "url": "https://land-book.com/", "favicon": ""},
-            {"id": 292, "name": "Muzli", "url": "https://muz.li/", "favicon": ""}
+            {"id": 287, "name": "Dribbble", "url": "https://dribbble.com/"},
+            {"id": 288, "name": "Behance", "url": "https://www.behance.net/"},
+            {"id": 289, "name": "Panda", "url": "https://app.usepanda.com/"},
+            {"id": 290, "name": "abdz.do", "url": "https://abduzeedo.com/"},
+            {"id": 291, "name": "Land-book", "url": "https://land-book.com/"},
+            {"id": 292, "name": "Muzli", "url": "https://muz.li/"}
           ]
         },
         {
@@ -309,13 +247,12 @@
           "name": "图库",
           "enName": "Photos",
           "siteList": [
-            {"id": 294, "name": "Unsplash", "url": "https://unsplash.com/", "favicon": ""},
-            {"id": 295, "name": "Pinterest", "url": "https://www.pinterest.com/", "favicon": ""},
-            {"id": 296, "name": "Pixabay", "url": "https://pixabay.com/", "favicon": ""},
-            {"id": 297, "name": "花瓣", "url": "https://huaban.com/", "favicon": "", "region": "mainland"},
-            {"id": 298, "name": "500px", "url": "https://500px.com/", "favicon": ""},
-            {"id": 299, "name": "SplitShire", "url": "https://www.splitshire.com/", "favicon": ""},
-            {"id": 5073, "name": "Wikimedia Commons", "url": "https://commons.wikimedia.org/", "region": "global"}
+            {"id": 294, "name": "Unsplash", "url": "https://unsplash.com/"},
+            {"id": 295, "name": "Pinterest", "url": "https://www.pinterest.com/"},
+            {"id": 296, "name": "Pixabay", "url": "https://pixabay.com/"},
+            {"id": 298, "name": "500px", "url": "https://500px.com/"},
+            {"id": 299, "name": "SplitShire", "url": "https://www.splitshire.com/"},
+            {"id": 5073, "name": "Wikimedia Commons", "url": "https://commons.wikimedia.org/"}
           ]
         },
         {
@@ -323,12 +260,12 @@
           "name": "素材",
           "enName": "Assets",
           "siteList": [
-            {"id": 301, "name": "Freepik", "url": "https://www.freepik.com/", "favicon": ""},
-            {"id": 302, "name": "Firmbee", "url": "https://firmbee.com/", "favicon": ""},
-            {"id": 303, "name": "Pixeden", "url": "https://www.pixeden.com/", "favicon": ""},
-            {"id": 304, "name": "Pexels", "url": "https://www.pexels.com/", "favicon": ""},
-            {"id": 305, "name": "Shutterstock", "url": "https://www.shutterstock.com/", "favicon": ""},
-            {"id": 306, "name": "Themeforest", "url": "https://themeforest.net/", "favicon": ""}
+            {"id": 301, "name": "Freepik", "url": "https://www.freepik.com/"},
+            {"id": 302, "name": "Firmbee", "url": "https://firmbee.com/"},
+            {"id": 303, "name": "Pixeden", "url": "https://www.pixeden.com/"},
+            {"id": 304, "name": "Pexels", "url": "https://www.pexels.com/"},
+            {"id": 305, "name": "Shutterstock", "url": "https://www.shutterstock.com/"},
+            {"id": 306, "name": "Themeforest", "url": "https://themeforest.net/"}
           ]
         },
         {
@@ -336,13 +273,12 @@
           "name": "图标",
           "enName": "Icons",
           "siteList": [
-            {"id": 308, "name": "Flaticon", "url": "https://www.flaticon.com/", "favicon": ""},
-            {"id": 309, "name": "iconfont", "url": "https://www.iconfont.cn/", "favicon": "", "region": "mainland"},
-            {"id": 310, "name": "Iconfinder", "url": "https://www.iconfinder.com/", "favicon": ""},
-            {"id": 311, "name": "NounProject", "url": "https://thenounproject.com/", "favicon": ""},
-            {"id": 312, "name": "Icons8", "url": "https://icons8.com/", "favicon": ""},
-            {"id": 313, "name": "CSS Icons", "url": "https://css.gg/", "favicon": ""},
-            {"id": 5074, "name": "Lucide", "url": "https://lucide.dev/icons/", "region": "global"}
+            {"id": 308, "name": "Flaticon", "url": "https://www.flaticon.com/"},
+            {"id": 310, "name": "Iconfinder", "url": "https://www.iconfinder.com/"},
+            {"id": 311, "name": "NounProject", "url": "https://thenounproject.com/"},
+            {"id": 312, "name": "Icons8", "url": "https://icons8.com/"},
+            {"id": 313, "name": "CSS Icons", "url": "https://css.gg/"},
+            {"id": 5074, "name": "Lucide", "url": "https://lucide.dev/icons/"}
           ]
         },
         {
@@ -350,12 +286,12 @@
           "name": "颜色",
           "enName": "Color",
           "siteList": [
-            {"id": 315, "name": "Adobe Color", "url": "https://color.adobe.com/", "favicon": ""},
-            {"id": 316, "name": "ColorHunt", "url": "https://colorhunt.co/", "favicon": ""},
-            {"id": 317, "name": "Coolors", "url": "https://coolors.co/", "favicon": ""},
-            {"id": 318, "name": "WebGradients", "url": "https://webgradients.com/", "favicon": ""},
-            {"id": 319, "name": "Colllor", "url": "http://colllor.com/", "favicon": ""},
-            {"id": 320, "name": "ColourCode", "url": "https://www.toptal.com/designers/colourcode", "favicon": ""}
+            {"id": 315, "name": "Adobe Color", "url": "https://color.adobe.com/"},
+            {"id": 316, "name": "ColorHunt", "url": "https://colorhunt.co/"},
+            {"id": 317, "name": "Coolors", "url": "https://coolors.co/"},
+            {"id": 318, "name": "WebGradients", "url": "https://webgradients.com/"},
+            {"id": 319, "name": "Colllor", "url": "http://colllor.com/"},
+            {"id": 320, "name": "ColourCode", "url": "https://www.toptal.com/designers/colourcode"}
           ]
         },
         {
@@ -366,12 +302,9 @@
             {"id": 378, "name": "Figma", "url": "https://www.figma.com/"},
             {"id": 379, "name": "Penpot", "url": "https://penpot.app/"},
             {"id": 380, "name": "Excalidraw", "url": "https://excalidraw.com/"},
-            {"id": 381, "name": "即时设计", "url": "https://js.design/", "region": "mainland"},
-            {"id": 382, "name": "Pixso", "url": "https://pixso.cn/", "region": "mainland"},
-            {"id": 383, "name": "MasterGo", "url": "https://mastergo.com/", "region": "mainland"},
-            {"id": 5077, "name": "Framer", "url": "https://www.framer.com/", "region": "global"},
-            {"id": 5078, "name": "ProtoPie", "url": "https://www.protopie.io/", "region": "global"},
-            {"id": 5079, "name": "Balsamiq", "url": "https://balsamiq.com/", "region": "global"}
+            {"id": 5077, "name": "Framer", "url": "https://www.framer.com/"},
+            {"id": 5078, "name": "ProtoPie", "url": "https://www.protopie.io/"},
+            {"id": 5079, "name": "Balsamiq", "url": "https://balsamiq.com/"}
           ]
         },
         {
@@ -382,11 +315,9 @@
             {"id": 371, "name": "Google Fonts", "url": "https://fonts.google.com/"},
             {"id": 372, "name": "Adobe Fonts", "url": "https://fonts.adobe.com/"},
             {"id": 373, "name": "Fontshare", "url": "https://www.fontshare.com/"},
-            {"id": 374, "name": "霞鹜文楷", "url": "https://github.com/lxgw/LxgwWenKai", "enName": "LXGW WenKai"},
-            {"id": 375, "name": "字由", "url": "https://www.hellofont.cn/", "region": "mainland"},
-            {"id": 376, "name": "猫啃网", "url": "https://www.maoken.com/", "region": "mainland"},
-            {"id": 5075, "name": "Font Squirrel", "url": "https://www.fontsquirrel.com/", "region": "global"},
-            {"id": 5076, "name": "The League", "url": "https://www.theleagueofmoveabletype.com/", "region": "global"}
+            {"id": 374, "name": "Fontsource", "url": "https://fontsource.org/"},
+            {"id": 5075, "name": "Font Squirrel", "url": "https://www.fontsquirrel.com/"},
+            {"id": 5076, "name": "The League", "url": "https://www.theleagueofmoveabletype.com/"}
           ]
         },
         {

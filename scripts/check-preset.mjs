@@ -4,7 +4,7 @@ import { mergeSettings } from '../src/domain/settings-merge.ts'
 const factory = {
   theme: 'MoonWhite',
   locale: 'auto',
-  catalogSource: 'language',
+  catalogSource: 'global',
   openInNewTab: true,
   showBanner: true,
   iconStyle: 'Plain',
@@ -25,8 +25,7 @@ const updated = mergeSettings(factory, {
 assert.equal(updated.locale, 'en')
 assert.equal(updated.catalogSource, 'global')
 assert.equal(mergeSettings(factory, { catalogSource: 'custom' }).catalogSource, 'custom')
-assert.equal(mergeSettings(factory, { catalogSource: 'all' }).catalogSource, 'language')
-assert.equal(mergeSettings(factory, { catalogSource: 'invalid' }).catalogSource, 'language')
+assert.equal(mergeSettings(factory, { catalogSource: 'invalid' }).catalogSource, 'global')
 assert.equal(updated.openInNewTab, false)
 assert.equal(updated.showBanner, false)
 assert.deepEqual(mergeSettings(factory, { locale: 'invalid', openInNewTab: 'false' }), factory)

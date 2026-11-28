@@ -17,7 +17,7 @@ export function mergeSettings(factory: Settings, cached: unknown): Settings {
     theme: text(cached.theme, factory.theme),
     iconStyle: text(cached.iconStyle, factory.iconStyle),
     siteStyle: text(cached.siteStyle, factory.siteStyle),
-    catalogSource: (catalogSource === 'custom' || catalogSource === 'global' || catalogSource === 'mainland' || catalogSource === 'language')
+    catalogSource: (catalogSource === 'custom' || catalogSource === 'global')
       ? catalogSource
       : factory.catalogSource,
     locale: (locale === 'auto' || locale === 'en' || locale === 'zh-CN') ? locale : factory.locale,

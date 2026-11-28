@@ -178,7 +178,7 @@ export function previewOrganization(base: Category[], suggestions: Map<number, S
       for (const group of category.groupList) {
         const seen = new Set<string>()
         for (const site of group.siteList) {
-          const key = JSON.stringify([importKey(site), site.enName, site.region, site.bgColor, site.favicon])
+          const key = JSON.stringify([importKey(site), site.enName, site.bgColor, site.favicon])
           if (seen.has(key)) {
             duplicates.add(site)
             changes.push({ kind: 'duplicate', title: label(site), detail: label(group), url: site.url })

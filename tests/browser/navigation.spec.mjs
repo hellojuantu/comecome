@@ -110,9 +110,10 @@ test.describe('mobile bookmark editing', () => {
     await page.goto('/setting/bookmarks')
     const bookmarks = page.locator('.site-grid').first().getByRole('button')
     await expect(bookmarks).toHaveCount(6)
-    const originalOrder = await bookmarks.allTextContents()
-    const firstName = bookmarks.nth(0).locator('.site-name')
-    const secondName = bookmarks.nth(1).locator('.site-name')
+    const names = bookmarks.locator('.site-name')
+    const originalOrder = await names.allTextContents()
+    const firstName = names.nth(0)
+    const secondName = names.nth(1)
     await expect(firstName).toHaveCSS('user-select', 'none')
 
     const first = await firstName.boundingBox()
@@ -130,7 +131,7 @@ test.describe('mobile bookmark editing', () => {
       await page.waitForTimeout(45)
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(bookmarks).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
+    await expect(names).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
   })
 
   test('bookmark dialog inputs keep a readable size on touch screens', async ({ page }) => {
@@ -144,6 +145,21 @@ test.describe('mobile bookmark editing', () => {
       await expect(input).toHaveCSS('font-size', '16px')
     }
   })
+})
+
+test('changing the interface language keeps the international catalog', async ({ page }) => {
+  await page.goto('/')
+  const bookmarks = page.locator('.site-grid a')
+  const internationalUrls = await bookmarks.evaluateAll(links => links.map(link => link.href))
+  expect(internationalUrls.length).toBeGreaterThan(0)
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  const source = page.getByLabel('Catalog source', { exact: true })
+  await expect(source).toHaveValue('global')
+  await expect(source.locator('option')).toHaveText(['International', 'Custom'])
+  await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible()
+  expect(await bookmarks.evaluateAll(links => links.map(link => link.href))).toEqual(internationalUrls)
 })
 
 async function selectCatalog(page, source) {
@@ -257,10 +273,6 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
   }
 
   await expectSavedOrder()
-  await selectCatalog(page, 'mainland')
-  await expect(page.getByRole('link', { name: 'DeepSeek', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'My bookmarks', exact: true })).toHaveCount(0)
-
   await selectCatalog(page, 'global')
   await page.reload()
   await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toBeVisible()

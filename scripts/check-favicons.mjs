@@ -2,24 +2,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { faviconCandidates, siteHost } from '../src/utils/favicon.ts'
 
-assert.equal(siteHost('https://www.jd.com/path'), 'jd.com')
-assert.equal(siteHost('jd.com'), null)
-assert.equal(siteHost('file:///jd.com'), null)
+assert.equal(siteHost('https://www.github.com/path'), 'github.com')
+assert.equal(siteHost('github.com'), null)
+assert.equal(siteHost('file:///github.com'), null)
 assert.equal(siteHost(''), null)
 
-const jd = faviconCandidates('https://www.jd.com/', '')
-assert.equal(jd[0], '/site/jd.com.svg')
-assert.ok(jd.includes('https://0x3.com/icon?host=jd.com'))
-assert.ok(jd.at(-1).startsWith('https://t3.gstatic.com/faviconV2?'))
-assert.ok(jd.every(url => !url.includes('iowen')))
-
-const github = faviconCandidates('https://github.com/')
-assert.equal(github[0], '/site/github.com.svg')
-assert.equal(github[1], 'https://0x3.com/icon?host=github.com')
+const bundled = faviconCandidates('https://www.github.com/', '')
+assert.equal(bundled[0], '/site/github.com.svg')
+assert.equal(bundled[1], 'https://0x3.com/icon?host=github.com')
+assert.ok(bundled.at(-1).startsWith('https://t3.gstatic.com/faviconV2?'))
+assert.ok(bundled.every(url => !url.includes('iowen')))
 
 const custom = faviconCandidates('https://github.com/', 'https://example.com/a.png')
 assert.equal(custom[0], 'https://example.com/a.png')
-assert.equal(custom[1], github[0])
+assert.equal(custom[1], bundled[0])
 
 const sheets = new Map()
 const preset = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))

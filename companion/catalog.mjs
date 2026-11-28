@@ -15,7 +15,7 @@ function serialize(catalog) {
       for (const group of category.groupList) {
         fields(group, ['id', 'name', 'siteList'], ['enName'])
         for (const site of group.siteList) {
-          fields(site, ['id', 'name', 'url'], ['enName', 'favicon', 'bgColor', 'region', 'tags'])
+          fields(site, ['id', 'name', 'url'], ['enName', 'favicon', 'bgColor', 'tags'])
           if (site.tags !== undefined)
             list(site.tags, 0, 64).forEach(tag => label(tag, 128))
         }

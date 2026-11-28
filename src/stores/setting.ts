@@ -1,7 +1,7 @@
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
+import type { Language, SettingItem, Settings } from '@/types'
 import { iconStyleList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
@@ -46,9 +46,6 @@ export const useSettingStore = defineStore('setting', () => {
 
   const locale = computed(() => resolveLocale(settings.locale))
 
-  const languageCatalogSource = computed<BuiltInCatalogSource>(() => locale.value === 'zh-CN' ? 'mainland' : 'global')
-  const catalogSource = computed(() => settings.catalogSource === 'language' ? languageCatalogSource.value : settings.catalogSource)
-
   function t(zh: string, en: string): string {
     return locale.value === 'zh-CN' ? zh : en
   }
@@ -80,8 +77,6 @@ export const useSettingStore = defineStore('setting', () => {
     isEditingBookmarks,
     isAbout,
     isTools,
-    catalogSource,
-    languageCatalogSource,
     settings,
     locale,
     t,

@@ -1,5 +1,4 @@
 import type { Category, Group, Site } from '@/types'
-import { filterCatalog } from '@/domain/catalog'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
@@ -22,20 +21,13 @@ function loadData(raw: string | null): Category[] | undefined {
 
 export const useSiteStore = defineStore('site', () => {
   const settingStore = useSettingStore()
-  const factory = copyPreset().data
-  const builtIn = {
-    mainland: filterCatalog(factory, 'mainland'),
-    global: filterCatalog(factory, 'global'),
-  }
+  const builtIn = copyPreset().data
   let catalogCache = localStorage.getItem('cache')
   const customCatalog = ref(loadData(catalogCache))
   const draft = ref<Category[]>()
-  const visibleData = computed(() => {
-    const source = settingStore.catalogSource
-    return source === 'custom'
-      ? customCatalog.value ?? builtIn[settingStore.languageCatalogSource]
-      : builtIn[source]
-  })
+  const visibleData = computed(() => settingStore.settings.catalogSource === 'custom'
+    ? customCatalog.value ?? builtIn
+    : builtIn)
   const data = computed(() => draft.value ?? visibleData.value)
   const cateIndex = ref(0)
   const currentCateData = computed(() => data.value[cateIndex.value] ?? { groupList: [] })
@@ -44,7 +36,7 @@ export const useSiteStore = defineStore('site', () => {
     draft.value = editing ? copySiteTree(customCatalog.value ?? visibleData.value) : undefined
   }, { immediate: true, flush: 'sync' })
 
-  watch(() => settingStore.catalogSource, () => {
+  watch(() => settingStore.settings.catalogSource, () => {
     cateIndex.value = 0
   })
   watch(() => data.value.length, (length) => {
