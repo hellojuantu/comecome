@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addSite, deleteSite, ensureHttps, updateSite } from '../src/domain/site-tree.ts'
+import { addCategory, addGroup, addSite, deleteSite, ensureHttps, updateSite } from '../src/domain/site-tree.ts'
 
 function sample() {
   return [{
@@ -25,9 +25,25 @@ assert.equal(added[0].groupList[0].siteList.length, 1)
 const edited = sample()
 updateSite(edited, 0, 0, 0, { id: 100, name: '微博', url: 'https://weibo.com/', bgColor: '#111111' })
 updateSite(edited, 0, 1, 0, { id: 110, name: '腾讯', url: 'https://www.qq.com/' })
+updateSite(edited, 0, 0, 0, { name: '微博热搜' })
 assert.equal(edited[0].groupList[0].siteList[0].bgColor, '#111111')
-assert.equal(edited[0].groupList[0].siteList[0].name, '微博')
+assert.equal(edited[0].groupList[0].siteList[0].name, '微博热搜')
+assert.equal(edited[0].groupList[0].siteList[0].url, 'https://weibo.com/')
 assert.equal(edited[0].groupList[1].siteList[0].name, '腾讯')
+
+const created = sample()
+addSite(created, 0, 0, { name: '豆瓣', url: 'douban.com', favicon: '' })
+assert.equal(typeof created[0].groupList[0].siteList[1].id, 'number')
+addSite(created, 0, 0, { id: 42, name: '贴吧', url: 'tieba.baidu.com', favicon: '' })
+assert.equal(created[0].groupList[0].siteList[2].id, 42)
+addGroup(created, 0, { name: '工具', siteList: [] })
+assert.equal(typeof created[0].groupList[2].id, 'number')
+addGroup(created, 0, { id: 77, name: '云', siteList: [] })
+assert.equal(created[0].groupList[3].id, 77)
+addCategory(created, { name: '设计', groupList: [] })
+assert.equal(typeof created[1].id, 'number')
+addCategory(created, { id: 9, name: '生活', groupList: [] })
+assert.equal(created[2].id, 9)
 
 const removed = sample()
 deleteSite(removed, 0, 1, 0)

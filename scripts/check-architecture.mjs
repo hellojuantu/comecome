@@ -41,6 +41,8 @@ for (const path of filesUnder(src)) {
   }
   if (path !== presetFile && (text.includes('@/preset.json') || text.includes('preset.settings') || text.includes('preset.data')))
     failures.push(`${path} reads the factory preset directly`)
+  if (!path.endsWith('/domain/site-tree.ts') && text.includes('Date.now('))
+    failures.push(`${path} assigns an id outside the site tree`)
 }
 
 const engineDir = join(src, 'utils/search-engine')

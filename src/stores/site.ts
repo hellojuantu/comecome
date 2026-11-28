@@ -25,13 +25,13 @@ export const useSiteStore = defineStore('site', () => {
   const cateList = computed(() => data.value.map(cate => ({ id: cate.id, name: cate.name })))
   const currentCateData = computed(() => data.value[cateIndex.value] || { groupList: [] })
 
-  function addSiteAt(groupIndex: number, site: Site) {
+  function addSiteAt(groupIndex: number, site: Omit<Site, 'id'> & { id?: number }) {
     addSite(data.value, cateIndex.value, groupIndex, site)
   }
-  function addGroupAt(group: Group) {
+  function addGroupAt(group: Omit<Group, 'id'> & { id?: number }) {
     addGroup(data.value, cateIndex.value, group)
   }
-  function addCate(cate: Category) {
+  function addCate(cate: Omit<Category, 'id'> & { id?: number }) {
     addCategory(data.value, cate)
   }
   function updateSiteAt(groupIndex: number, siteIndex: number, site: Partial<Site>) {

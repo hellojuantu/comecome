@@ -49,12 +49,11 @@ export const useModalStore = defineStore('modal', () => {
       inputValues.name = category.name
   }
 
-  let now = 0
   const commitHandler = {
     add: {
-      site: () => siteStore.addSite(editGroupIndex.value, { id: now, ...inputValues }),
-      group: () => siteStore.addGroup({ id: now, name: inputValues.name, siteList: [] }),
-      cate: () => siteStore.addCate({ id: now, name: inputValues.name, groupList: [] }),
+      site: () => siteStore.addSite(editGroupIndex.value, { ...inputValues }),
+      group: () => siteStore.addGroup({ name: inputValues.name, siteList: [] }),
+      cate: () => siteStore.addCate({ name: inputValues.name, groupList: [] }),
     },
     update: {
       site: () => siteStore.updateSite(editGroupIndex.value, editSiteIndex.value, { ...inputValues }),
@@ -76,7 +75,6 @@ export const useModalStore = defineStore('modal', () => {
       return
     }
     isCommit = true
-    now = Date.now()
     commitHandler[action.value][target.value]()
     modalVisible.value = false
     setTimeout(() => isCommit = false, 1000)
