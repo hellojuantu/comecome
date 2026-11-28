@@ -119,3 +119,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Added production companion files to the dependency graph. It checks imports of browser stores and test files from the companion, and prohibits imports of Node built-ins from the browser.
 - Moved HTML bookmark parsing to the browser page that calls it. The domain module still prepares changes from the same bookmark folder data.
+
+## Lint toolchain
+
+- Aligned UnoCSS and its ESLint integration. The former integration called the newer generator with an incompatible interface. The lockfile now resolves one ESLint version and one UnoCSS core version.
+- Corrected the remaining formatting errors and added the full lint command to CI. The existing warnings for native confirmation dialogs remain visible.

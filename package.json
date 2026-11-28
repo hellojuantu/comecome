@@ -1,5 +1,6 @@
 {
   "name": "c2tab",
+  "type": "module",
   "version": "0.0.0",
   "private": true,
   "author": "Juantu",
@@ -31,9 +32,9 @@
     "@iconify-json/carbon": "^1.1.16",
     "@playwright/test": "^1.65.1",
     "@types/node": "^18.15.11",
-    "@unocss/eslint-config": "^0.51.8",
+    "@unocss/eslint-config": "^0.65.4",
     "@vitejs/plugin-vue": "^5.2.4",
-    "eslint": "^8.37.0",
+    "eslint": "^8.57.1",
     "eslint-plugin-vue": "^9.10.0",
     "husky": "^8.0.0",
     "sass": "^1.60.0",
@@ -42,6 +43,5 @@
     "unocss-preset-scalpel": "^1.2.6",
     "vite": "^6.4.6",
     "vue-tsc": "^3.3.14"
-  },
-  "type": "module"
+  }
 }

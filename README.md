@@ -37,9 +37,10 @@ npm run dev
 
 Open [http://127.0.0.1:1890/](http://127.0.0.1:1890/) to use the local site. Development and production preview use the same address.
 
-Run the architecture checks, type checks, and build before committing.
+Run lint, the architecture and type checks, and the build before committing.
 
 ```sh
+npm run lint
 npm run check:architecture
 npm run check:types
 npm run build
