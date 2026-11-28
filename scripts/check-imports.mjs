@@ -74,11 +74,64 @@ function resolveImport(fromFile, spec) {
   return null
 }
 
-function usesDropdown(node) {
-  return Boolean(node && (dropdownTags.has(node.tag?.toLowerCase()) || node.children?.some(usesDropdown)))
+function templateExpressions(file, root) {
+  const expressions = []
+  function visit(node) {
+    if (file !== selectOwner && dropdownTags.has(node.tag?.toLowerCase()))
+      failures.push(`${relative(src, file)} renders its own dropdown. Use AppSelect.vue.`)
+    for (const prop of node.props ?? []) {
+      if (prop.exp?.content)
+        expressions.push(prop.exp.content)
+    }
+    if (node.content?.content)
+      expressions.push(node.content.content)
+    node.children?.forEach(visit)
+  }
+  if (root)
+    visit(root)
+  return expressions
 }
 
-function scriptImports(text) {
+function member(node) {
+  if (ts.isPropertyAccessExpression(node))
+    return node.name.text
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+    return node.argumentExpression.text
+}
+
+function isUseRoute(node) {
+  return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'useRoute'
+}
+
+function scriptImports(file, text, routes = new Set()) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false)
+  const store = layerOf(file) === 'store'
+  const settingsOwner = file === join(src, 'stores/setting.ts')
+
+  function isSettingsCheck(access, value) {
+    if (!ts.isStringLiteralLike(value))
+      return false
+    const property = member(access)
+    if (!((property === 'name' && value.text === 'setting') || (property === 'path' && value.text === '/setting')))
+      return false
+    return isUseRoute(access.expression) || (ts.isIdentifier(access.expression) && routes.has(access.expression.text))
+  }
+
+  function inspect(node) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isUseRoute(node.initializer))
+      routes.add(node.name.text)
+    if (store && ts.isCallExpression(node) && member(node.expression) === 'parse') {
+      const object = node.expression.expression
+      if (ts.isIdentifier(object) && object.text === 'JSON')
+        failures.push(`${relative(src, file)} parses JSON directly. Use domain/stored-json.ts.`)
+    }
+    if (!settingsOwner && ts.isBinaryExpression(node)
+      && (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
+      && (isSettingsCheck(node.left, node.right) || isSettingsCheck(node.right, node.left)))
+      failures.push(`${relative(src, file)} checks the settings route. Use useSettingStore().isSetting.`)
+    ts.forEachChild(node, inspect)
+  }
+  inspect(source)
   return ts.preProcessFile(text, true, true).importedFiles.map(item => item.fileName)
 }
 
@@ -87,16 +140,18 @@ function importSpecs(file) {
     return []
   const text = readFileSync(file, 'utf8')
   if (!file.endsWith('.vue'))
-    return scriptImports(text)
+    return scriptImports(file, text)
 
   const { descriptor } = parse(text, { filename: file })
-  if (file !== selectOwner && usesDropdown(descriptor.template?.ast))
-    failures.push(`${relative(src, file)} renders its own dropdown. Use AppSelect.vue.`)
-  return [descriptor.script, descriptor.scriptSetup].flatMap((script) => {
+  const routes = new Set(['$route'])
+  const specs = [descriptor.script, descriptor.scriptSetup].flatMap((script) => {
     if (!script)
       return []
-    return script.src ? [script.src] : scriptImports(script.content)
+    return script.src ? [script.src] : scriptImports(file, script.content, routes)
   })
+  for (const expression of templateExpressions(file, descriptor.template?.ast))
+    specs.push(...scriptImports(file, expression, routes))
+  return specs
 }
 
 const files = filesUnder(src)

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
+  { name: 'small desktop', width: 1024, height: 768, bookmarksPerRow: [6] },
   { name: 'mobile', width: 390, height: 844, bookmarksPerRow: [3, 3] },
 ]
 
@@ -24,6 +25,9 @@ for (const { name, width, height, bookmarksPerRow } of viewports) {
       return [...countsByTop.values()]
     })
     expect(rows).toEqual(bookmarksPerRow)
+    const shell = await page.getByRole('main').boundingBox()
+    expect(shell.width).toBe(Math.min(width, 1240))
+    expect(shell.x).toBe((width - shell.width) / 2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 }
@@ -146,6 +150,32 @@ test('a backup exported in an older tab includes the latest saved catalog and pr
   expect(data.data.flatMap(category => category.groupList).flatMap(group => group.siteList))
     .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
 })
+
+for (const width of [639, 640]) {
+  test(`a quick drag ${width === 640 ? 'reorders bookmarks' : 'leaves bookmarks in place'} at ${width}px`, async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/setting/bookmarks')
+    const names = page.locator('.site-grid').first().getByRole('button').locator('.site-name')
+    await expect(names).toHaveCount(6)
+    const original = await names.allTextContents()
+    const first = await names.nth(0).boundingBox()
+    const second = await names.nth(1).boundingBox()
+    const x = first.x + first.width / 2
+    const y = first.y + first.height / 2
+    await page.clock.pauseAt(new Date('2026-01-01T00:05:00Z'))
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 10, y)
+    await page.clock.runFor(16)
+    await page.mouse.move(second.x + second.width * 0.8, y, { steps: 5 })
+    await page.clock.runFor(250)
+    await page.mouse.up()
+    await page.clock.resume()
+    const expected = width === 640 ? [original[1], original[0], ...original.slice(2)] : original
+    await expect(names).toHaveText(expected)
+  })
+}
 
 test.describe('mobile bookmark editing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })

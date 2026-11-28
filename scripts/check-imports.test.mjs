@@ -83,3 +83,20 @@ test('Vite root imports and resource queries respect source boundaries and prese
   assert.match(result.stderr, /import cycle: .*domain\/a\.ts.*domain\/b\.ts/)
   assert.doesNotMatch(result.stderr, /asset\.ts|domain\/preset\.ts imports/)
 })
+
+test('stores delegate JSON decoding and settings views read current routing from the settings store', (t) => {
+  const result = check(t, {
+    'src/stores/draft.ts': 'export const load = (raw) => JSON["parse"](raw)',
+    'src/domain/stored-json.ts': 'export const load = raw => JSON.parse(raw)',
+    'src/stores/setting.ts': 'const current = useRoute(); export const active = current.name === "setting"',
+    'src/components/Tabs.vue': '<script setup>const location = useRoute(); const active = "/setting" === location.path</script>',
+    'src/components/Template.vue': '<template><nav v-if="$route.path === \'/setting\'">Settings</nav></template>',
+    'src/components/Allowed.vue': '<script setup>const route = useRoute(); watch(() => route.path, close); router.push("/setting"); const match = record.name === "setting"</script>',
+    'src/stores/example.ts': '// JSON.parse(raw)\nexport const sample = "JSON.parse(raw)"',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /stores\/draft\.ts.*domain\/stored-json/)
+  assert.match(result.stderr, /components\/Tabs\.vue.*useSettingStore/)
+  assert.match(result.stderr, /components\/Template\.vue.*useSettingStore/)
+  assert.doesNotMatch(result.stderr, /Allowed\.vue|example\.ts|setting\.ts|stored-json\.ts parses/)
+})

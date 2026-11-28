@@ -52,7 +52,7 @@ flowchart TD
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
 
-Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries, detect cycles, and reserve the preset and native dropdowns for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
+Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. It reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
 
 ## State ownership and data contracts
 
@@ -77,7 +77,7 @@ Application components, stores, and composables declare their imports. `scripts/
 
 - `npm ci` installs dependencies from the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. The Vue compiler handles the standard single-file component macros. Vite plugins generate type declarations for third-party components and automatic imports.
 - Squash each pull request into `main`. Keep the independent commits on the work branch during review.
-- The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also builds the site and runs Playwright against the production build in Chromium. Coverage includes six bookmark columns on desktop, three on mobile, shared save controls, and custom bookmark content and order after switching catalogs.
+- The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI builds the site and drives it in Chromium. It checks the page shell and bookmark columns, shared save controls, drag behavior, and preservation of custom bookmarks after switching catalogs. A separate WebKit test verifies the bookmark icon request.
 - The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
 
 ## Architecture review findings
@@ -86,7 +86,7 @@ Application components, stores, and composables declare their imports. `scripts/
 | --- | --- | --- |
 | Browser cache and backup import | The cache used to accept any valid JSON. An object could reach code that expected an array. Backup import already validated the tree. | Both inputs use `readSiteTree`, which accepts older fields and valid empty arrays. |
 | Appearance | `siteStyle` and VueUse used to persist appearance separately. Switching the system to dark mode could override an explicit light preference. | `AppProvider` derives appearance from `settings.siteStyle`. Chrome checks confirmed that explicit choices take precedence and automatic mode responds to system changes. |
-| Architecture checks | A text match in `check-architecture.mjs` treated unrelated uses of `Date.now()` as ID generation. | Behavior checks cover ID generation and compatibility. Import checks enforce module boundaries. The broad `Date.now()` match was removed. |
+| Architecture checks | Text matches depended on CSS classes, component names, and the spelling of route expressions. | Browser tests measure the shell, exercise drag at the breakpoint, and observe icon requests. The parser checks dependencies and state ownership. |
 | Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
 | Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
 | Monitoring and authentication | The user's WebDAV service authenticates backup requests. | The browser talks directly to the user's service. The optional companion validates requests from the local app and limits MCP access to the shared catalog. |

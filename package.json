@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "companion": "node companion/server.mjs",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node --test scripts/check-imports.test.mjs && node scripts/check-favicons.mjs && node scripts/check-bookmark-search.mjs",
+    "check:architecture": "node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node --test scripts/check-imports.test.mjs && node scripts/check-favicons.mjs && node scripts/check-bookmark-search.mjs",
     "check:browser": "playwright test",
     "check:companion": "node --test companion/companion.test.mjs",
     "lint": "eslint .",

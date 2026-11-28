@@ -96,3 +96,10 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Shared companion contract
 
 - Moved local HTTP paths, model provider names, and the model confirmation header to a shared contract. The browser's batch selector and model endpoint use the same item limit. The HTTP test rejects 51 distinct bookmarks before calling the model.
+
+## Architecture checks by behavior
+
+- Checked Vite project-root imports through the same boundaries as relative imports. The fixtures cover preset access, cycles, and source imports with resource queries.
+- Moved stored JSON and settings route ownership checks to the parser. Removed the list of retired symbol names and checks for exact CSS classes.
+- Measured rendered width and drove bookmark dragging on both sides of the 640px breakpoint. The checks rejected changed width and breakpoint in a separate build.
+- Fixed the order of attributes on bookmark icons after WebKit sent a referrer. Added a real HTTP receiver test to Chromium and a scoped WebKit CI check.
