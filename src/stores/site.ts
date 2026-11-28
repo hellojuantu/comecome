@@ -15,6 +15,8 @@ import {
   updateSite,
 } from '@/domain/site-tree'
 
+const catalogKey = 'cache'
+
 function loadData(raw: string | null): Category[] | undefined {
   return readSiteTree(parseStoredJson<unknown>(raw))
 }
@@ -22,7 +24,7 @@ function loadData(raw: string | null): Category[] | undefined {
 export const useSiteStore = defineStore('site', () => {
   const settingStore = useSettingStore()
   const builtIn = copyPreset().data
-  let catalogCache = localStorage.getItem('cache')
+  let catalogCache = localStorage.getItem(catalogKey)
   const customCatalog = ref(loadData(catalogCache))
   const draft = ref<Category[]>()
   const visibleData = computed(() => settingStore.settings.catalogSource === 'custom'
@@ -75,17 +77,22 @@ export const useSiteStore = defineStore('site', () => {
   function setCustomCatalog(value?: Category[]) {
     const raw = value === undefined ? null : JSON.stringify(value)
     if (raw === null)
-      localStorage.removeItem('cache')
+      localStorage.removeItem(catalogKey)
     else
-      localStorage.setItem('cache', raw)
+      localStorage.setItem(catalogKey, raw)
     catalogCache = raw
     customCatalog.value = value
   }
 
-  function setCustomCatalogIfCurrent(value?: Category[]): boolean {
-    if (localStorage.getItem('cache') !== catalogCache)
+  function readSavedCatalog(): Category[] | undefined {
+    return loadData(localStorage.getItem(catalogKey))
+  }
+
+  function saveCustomCatalog(value: Category[]): boolean {
+    if (localStorage.getItem(catalogKey) !== catalogCache)
       return false
     setCustomCatalog(value)
+    settingStore.setSettings({ catalogSource: 'custom' })
     return true
   }
 
@@ -93,7 +100,7 @@ export const useSiteStore = defineStore('site', () => {
     if (customCatalog.value !== undefined)
       return
 
-    const raw = localStorage.getItem('cache')
+    const raw = localStorage.getItem(catalogKey)
     const saved = loadData(raw)
     if (saved) {
       catalogCache = raw
@@ -105,10 +112,7 @@ export const useSiteStore = defineStore('site', () => {
   }
 
   function saveEdits(): boolean {
-    if (!draft.value || !setCustomCatalogIfCurrent(draft.value))
-      return false
-    settingStore.setSettings({ catalogSource: 'custom' })
-    return true
+    return draft.value !== undefined && saveCustomCatalog(draft.value)
   }
 
   function hasUnsavedEdits(): boolean {
@@ -134,7 +138,8 @@ export const useSiteStore = defineStore('site', () => {
     customCatalog,
     startCustomCatalog,
     setCustomCatalog,
-    setCustomCatalogIfCurrent,
+    readSavedCatalog,
+    saveCustomCatalog,
     saveEdits,
     hasUnsavedEdits,
   }

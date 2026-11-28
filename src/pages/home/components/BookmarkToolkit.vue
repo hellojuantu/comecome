@@ -145,12 +145,11 @@ function apply() {
   if (!review.value?.changes.length)
     return
   try {
-    if (!sites.setCustomCatalogIfCurrent(review.value.catalog)) {
+    if (!sites.saveCustomCatalog(review.value.catalog)) {
       reset()
       status.value = t('其他标签页已修改书签。请刷新并重新预览。', 'Bookmarks changed in another tab. Reload and preview again.')
       return
     }
-    settings.setSettings({ catalogSource: 'custom' })
     reset()
     status.value = t('已保存到个人目录。', 'Saved to your personal directory.')
   }

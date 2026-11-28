@@ -22,7 +22,7 @@ onBeforeUnmount(() => {
 })
 
 function snapshot() {
-  return writeBackup(siteStore.customCatalog, settingStore.settings)
+  return writeBackup(siteStore.readSavedCatalog(), settingStore.readSavedSettings())
 }
 
 function apply(data: Backup['data'], settings: Backup['settings']) {

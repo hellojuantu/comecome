@@ -98,11 +98,10 @@ function apply() {
   if (!catalog || !window.confirm(t('用预览中的书签替换此浏览器的自定义目录？', 'Replace this browser’s custom catalog with the bookmarks in the preview?')))
     return
 
-  if (!site.setCustomCatalogIfCurrent(catalog)) {
+  if (!site.saveCustomCatalog(catalog)) {
     status.value = t('另一个标签页已更新自定义目录。请刷新此页后再应用共享内容。', 'Another tab changed your custom catalog. Reload before applying the shared catalog.')
     return
   }
-  settings.setSettings({ catalogSource: 'custom' })
   status.value = t('自定义目录已更新。', 'Custom catalog updated.')
 }
 

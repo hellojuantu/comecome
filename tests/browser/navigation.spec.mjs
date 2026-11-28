@@ -103,6 +103,50 @@ test('bookmark editing rejects a URL that cannot be loaded again', async ({ page
   await expect(page.getByRole('link', { name: 'Custom X', exact: true })).toHaveAttribute('href', 'https://example.com:8443/path')
 })
 
+test('import has its own review and does not silently discard a bookmark draft', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
+  await page.getByRole('button', { name: 'X', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Unsaved X')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
+
+  const importLink = page.getByRole('link', { name: 'Import & organize' })
+  page.once('dialog', dialog => dialog.dismiss())
+  await importLink.click()
+  await expect(page).toHaveURL('/setting/bookmarks')
+  await expect(page.getByRole('button', { name: 'Unsaved X', exact: true })).toBeVisible()
+
+  page.once('dialog', dialog => dialog.accept())
+  await importLink.click()
+  await expect(page).toHaveURL('/setting/bookmarks/import')
+  await expect(page.getByRole('group', { name: 'Settings actions' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+  await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
+})
+
+test('a backup exported in an older tab includes the latest saved catalog and preferences', async ({ page, context }) => {
+  await page.goto('/setting')
+  const editor = await context.newPage()
+  await editor.goto('/setting/bookmarks')
+  await editor.getByRole('button', { name: 'X', exact: true }).click()
+  const edit = editor.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Saved in another tab')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
+  await editor.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('link', { name: 'Saved in another tab' })).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  const data = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(data.settings.catalogSource).toBe('custom')
+  expect(data.data.flatMap(category => category.groupList).flatMap(group => group.siteList))
+    .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
+})
+
 test.describe('mobile bookmark editing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
