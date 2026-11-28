@@ -1,36 +1,39 @@
 <script setup lang="ts">
-import draggable from 'vuedraggable'
+import CatalogList from './CatalogList.vue'
 import Favicon from './Favicon.vue'
 import type { Group, Site } from '@/types'
+import { SITES_PER_GROUP } from '@/domain/catalog'
+import { PREVIEW_GROUPS } from '@/domain/preset'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
-const route = useRoute()
+const settingStore = useSettingStore()
 
-function handleSiteClick(url: string, groupIndex: number, siteIndex: number, e: Event) {
-  if (route.name === 'setting') {
-    e.preventDefault()
+const { t, bookmarkLabel } = settingStore
+
+function handleSiteClick(groupIndex: number, siteIndex: number) {
+  if (settingStore.isEditingBookmarks)
     modalStore.showModal('update', 'site', groupIndex, siteIndex)
-  }
 }
 
-function handleGroupClick(groupIndex: number) {
-  if (route.name === 'setting') {
-    modalStore.showModal('update', 'group', groupIndex)
-  }
-}
-
-const addGroupVisible = computed(() => route.name === 'setting' && siteStore.data.length > 0)
+const addGroupVisible = computed(() => settingStore.isEditingBookmarks && siteStore.data.length > 0)
 const { draggableOptions, handleStart, handleEnd } = useDrag()
 
-const settingStore = useSettingStore()
-const renderStore = useRenderStore()
+const showMore = ref(false)
+const groups = computed(() => {
+  const current = siteStore.currentCateData.groupList
+  return (settingStore.isEditingBookmarks || showMore.value) ? current : current.slice(0, PREVIEW_GROUPS)
+})
+const hasMore = computed(() => !settingStore.isEditingBookmarks && siteStore.currentCateData.groupList.length > PREVIEW_GROUPS)
+watch(() => siteStore.cateIndex, () => {
+  showMore.value = false
+})
 </script>
 
 <template>
-  <section :key="renderStore.siteGroupListKey" pb-14 text-14 md="text-15" lg="text-15">
-    <draggable
-      :list="siteStore.data[siteStore.cateIndex].groupList"
+  <section class="site-board">
+    <CatalogList
+      :list="groups"
       item-key="id"
       handle=".group__handle"
       drag-class="dragging"
@@ -43,25 +46,31 @@ const renderStore = useRenderStore()
       @end="handleEnd"
     >
       <template #item="{ element: group, index: i }: { element: Group, index: number }">
-        <div :class="{
-            'group__header--line': siteStore.data[siteStore.cateIndex].groupList.length !== i + 1
+        <div
+          :class="{
+            'group__header--line': groups.length !== i + 1,
           }"
-          flex style="align-items: center;">
-          <!-- Group header -->
-          <div class="group__header--all" grid justify-start>
-            <span class="group__handle" @click="handleGroupClick(i)" :class="{
-                'cursor-pointer': settingStore.isSetting,
-                'group__header--setting': settingStore.isWhiteTheme,
+          class="group-row"
+        >
+          <div class="group__header--all">
+            <button
+              v-if="settingStore.isEditingBookmarks"
+              class="group__handle"
+              :class="{
+                'group__header--setting': settingStore.isEditingBookmarks && settingStore.isWhiteTheme,
                 'group__header--setting--colorful': !settingStore.isWhiteTheme,
-                'site--setting': settingStore.isSetting,                
-              }" shrink-0 px-0 py-4 whitespace-nowrap ellipsis text-13 md="text-15" lg="text-15" op-80 overflow-hidden>
-              {{ group.name }}
-            </span>
+              }"
+              type="button"
+              @click="modalStore.showModal('update', 'group', i)"
+            >
+              {{ bookmarkLabel(group) }}
+            </button>
+            <span v-else :title="bookmarkLabel(group)">{{ bookmarkLabel(group) }}</span>
           </div>
-          <!-- Group content -->
           <div flex class="group__content--all">
-            <draggable
-              :list="siteStore.data[siteStore.cateIndex].groupList[i].siteList"
+            <CatalogList
+              :list="group.siteList"
+              class="site-grid"
               item-key="id"
               group="site"
               handle=".site__handle"
@@ -69,114 +78,235 @@ const renderStore = useRenderStore()
               :component-data="{
                 tag: 'div',
                 type: 'transition-group',
-                class: 'grid gap-8 grid-cols-3 md:gap-12 lg:gap-12 xl:gap-12 md:grid-cols-6 lg:grid-cols-6 xl:grid-cols-6',
               }"
               v-bind="draggableOptions"
               @start="handleStart"
               @end="handleEnd"
-              flex
-              style="flex: 0 0 100%;"
             >
               <template #item="{ element: site, index }: { element: Site, index: number }">
-                <div>
-                  <!-- Site item -->
-                  <a
-                    class="site__handle"
-                    :class="{ 'site--setting': settingStore.isSetting, 'hover:bg-$site-hover-c': !settingStore.isDragging }"
-                    :href="site.url" target="_blank"
-                    inline-flex cursor-pointer items-center gap-x-4 px-4 py-4 max-w-100p
-                    @click="e => handleSiteClick(site.url, i, index, e)"
-                    style="margin: 0 2px;"
+                <div min-w-0>
+                  <component
+                    :is="settingStore.isEditingBookmarks ? 'button' : 'a'"
+                    class="site__handle site-link"
+                    :class="{ 'site--setting': settingStore.isEditingBookmarks }"
+                    :type="settingStore.isEditingBookmarks ? 'button' : undefined"
+                    :href="settingStore.isEditingBookmarks ? undefined : site.url"
+                    :target="settingStore.isEditingBookmarks ? undefined : settingStore.settings.openInNewTab ? '_blank' : '_self'"
+                    :rel="settingStore.isEditingBookmarks ? undefined : 'noopener noreferrer'"
+                    :title="bookmarkLabel(site)"
+                    @click="handleSiteClick(i, index)"
                   >
-                    <Favicon class="shrink-0" :site="site" :site-index="index" :group-index="i" />
-                    <span ellipsis whitespace-nowrap text-14 md="text-15" lg="text-15" overflow-hidden>{{ site.name }}</span>
-                  </a>
+                    <Favicon
+                      v-if="settingStore.settings.iconStyle !== 'None'"
+                      class="shrink-0"
+                      :site="site"
+                    />
+                    <span class="site-name">{{ bookmarkLabel(site) }}</span>
+                  </component>
                 </div>
               </template>
               <template #footer>
-                <div v-if="!settingStore.isDragging && settingStore.isSetting && siteStore.data[siteStore.cateIndex].groupList[i].siteList.length < 6" min-h-32>
-                  <n-button class="h-full" type="primary" secondary :focusable="false" @click="modalStore.showModal('add', 'site', i)">
-                    <template #icon>
-                      <div i-carbon:add />
-                    </template>
-                  </n-button>
+                <div v-if="!settingStore.isDragging && settingStore.isEditingBookmarks && group.siteList.length < SITES_PER_GROUP" class="add-slot">
+                  <button class="add-chip" type="button" :aria-label="t('添加站点', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">
+                    +
+                  </button>
                 </div>
               </template>
-            </draggable>
+            </CatalogList>
           </div>
         </div>
       </template>
-    </draggable>
-    <!-- Add group button -->
-    <div v-if="addGroupVisible" my-20 md="my-32" lg="my-32">
-      <n-button type="primary" secondary w-full :focusable="false" @click="modalStore.showModal('add', 'group')">
-        <template #icon>
-          <div i-carbon:add />
-        </template>
-      </n-button>
+    </CatalogList>
+    <button
+      v-if="hasMore"
+      type="button"
+      class="more-groups"
+      :aria-expanded="showMore"
+      :aria-label="showMore ? t('收起分组', 'Fewer groups') : t('更多分组', 'More groups')"
+      @click="showMore = !showMore"
+    >
+      {{ showMore ? t('收起', 'Less') : t('更多', 'More') }}
+    </button>
+    <div v-if="addGroupVisible" class="add-group">
+      <button class="add-chip" type="button" :aria-label="t('添加分组', 'Add group')" @click="modalStore.showModal('add', 'group')">
+        +
+      </button>
     </div>
   </section>
 </template>
 
-<style lang="scss" scoped>
-.site--setting {
-  border: 1px dashed var(--setting-border-c);
-  border-radius: 2px;
+<style scoped>
+.site-board {
+  width: min(100%, 1050px);
+  margin: 0 auto;
 }
 
-.group__header--setting {
-  background-color: var(--setting-group-bg-c);
-  color: var(--text-c);
-  margin: 0 2px;
-  padding: 4px;
-  border-radius: 2px;
-}
-
-.group__header--setting--colorful {
-  background-color: var(--setting-group-bg-c);
-  color: var(--primary-c);
-  margin: 0 2px;
-  padding: 4px;
-  border-radius: 2px;
+.group-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 12%) minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
 }
 
 .group__header--all {
-  max-width: 10%;
-  overflow: hidden;
-  align-items: center;
-  flex: 0 0 10%;
+  min-width: 0;
+  padding: 8px 10px 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-c-1);
+  overflow-wrap: anywhere;
 }
 
-.site--setting:hover {
-  background-color: var(--site-hover-c);
+.group__header--setting,
+.group__header--setting--colorful {
+  padding: 3px 7px;
+  margin: -3px 0;
+  border-radius: 5px;
+  background: var(--setting-group-bg-c);
+  color: var(--text-c);
+  font: inherit;
+  cursor: pointer;
+}
+
+.group__header--setting--colorful {
+  color: var(--primary-c);
 }
 
 .group__content--all {
-  flex: 0 0 90%;
-  max-width: 90%;
+  min-width: 0;
+}
+
+.site-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px 8px;
+  width: 100%;
+}
+
+.site-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  gap: 7px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-c);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.site-link:hover,
+.site-link:focus-visible {
+  background: var(--site-hover-c);
+}
+
+.site--setting {
+  border: 1px dashed var(--setting-border-c);
+}
+
+.site-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - 10px), transparent);
 }
 
 .group__header--line {
-  margin-bottom: 10rem;
+  margin-bottom: 16px;
 }
 
-@media screen and (max-width: 767px) {
+.add-slot {
+  display: flex;
+  align-items: center;
+}
+
+.more-groups {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 4px auto 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-c-1);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.more-groups::before,
+.more-groups::after {
+  width: 12px;
+  height: 1px;
+  background: currentColor;
+  opacity: .25;
+  content: '';
+}
+
+.more-groups:hover,
+.more-groups:focus-visible {
+  color: var(--text-c);
+}
+
+.add-group {
+  margin-top: 8px;
+}
+
+.add-chip {
+  width: 36px;
+  height: 36px;
+  border: 1px dashed var(--setting-border-c);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-c);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 1023px) {
+  .site-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .group-row {
+    grid-template-columns: minmax(44px, 16%) minmax(0, 1fr);
+    align-items: center;
+  }
+
   .group__header--all {
-    max-width: 15%;
-    flex: 0 0 15%;
+    padding: 0 4px 0 0;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
-  .group__content--all {
-    flex: 0 0 85%;
-    max-width: 85%;
+  .group__header--all button {
+    max-width: 100%;
+    overflow: hidden;
   }
 
-  .group__header--line {
-    margin-bottom: 4rem;
+  .site-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 3px;
   }
 
-  // .group__setting--all {
-  //   padding-top: 3.5rem;
-  // }
+  .site-link {
+    gap: 5px;
+    padding-inline: 5px;
+    font-size: 14px;
+  }
 }
 </style>

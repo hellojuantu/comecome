@@ -1,4 +1,13 @@
+export type Language = 'zh-CN' | 'en'
+export type BuiltInCatalogSource = 'mainland' | 'global'
+export type CatalogSource = BuiltInCatalogSource | 'custom'
+
 export interface Settings {
+  catalogSource: CatalogSource | 'language'
+  locale: Language | 'auto'
+  autocomplete: boolean
+  openInNewTab: boolean
+  showBanner: boolean
   theme: string
   search: string
   iconStyle: string
@@ -30,13 +39,12 @@ export interface Search {
   url: string
   key: string
   favicon: string
-  s: string
 }
 
 export interface IconStyle {
   name: string
   enName: string
-  style: Partial<CSSStyleDeclaration>
+  style: { opacity?: string; filter?: string }
 }
 
 export interface DarkMode {

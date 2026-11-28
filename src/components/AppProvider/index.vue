@@ -1,48 +1,44 @@
 <script setup lang="ts">
+import { usePreferredDark } from '@vueuse/core'
 import {
   darkTheme,
   dateZhCN,
-  useDialog,
-  useLoadingBar,
-  useMessage,
-  useNotification,
   zhCN,
 } from 'naive-ui'
 
-const {
-  primaryC,
-  primaryLightC,
-  primaryDarkC,
-} = themeVars
+const settingStore = useSettingStore()
+const systemPrefersDark = usePreferredDark()
+const isDark = computed(() => {
+  const mode = settingStore.settings.siteStyle
+  return mode === 'dark' || (mode === 'auto' && systemPrefersDark.value)
+})
+
+watchEffect(() => {
+  const root = document.documentElement
+  root.lang = settingStore.locale
+  root.classList.toggle('dark', isDark.value)
+})
+
+watchEffect(() => {
+  for (const [key, value] of Object.entries(settingStore.theme)) {
+    const variable = key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+    document.documentElement.style.setProperty(`--${variable}`, value)
+  }
+})
 
 defineOptions({
   name: 'AppProvider',
 })
 
 const themeOverrides = computed(() => {
+  const { primaryC, primaryLightC, primaryDarkC } = settingStore.theme
   return {
     common: {
-      primaryColor: primaryC.value,
-      primaryColorHover: primaryLightC.value,
-      primaryColorPressed: primaryDarkC.value,
+      primaryColor: primaryC,
+      primaryColorHover: primaryLightC,
+      primaryColorPressed: primaryDarkC,
     },
   }
-})
-
-function setupNaiveTools() {
-  window.$loadingBar = useLoadingBar()
-  window.$dialog = useDialog()
-  window.$message = useMessage()
-  window.$notification = useNotification()
-}
-
-const NaiveProviderContent = defineComponent({
-  setup() {
-    setupNaiveTools()
-  },
-  render() {
-    return h('div')
-  },
 })
 </script>
 
@@ -50,20 +46,13 @@ const NaiveProviderContent = defineComponent({
   <n-config-provider
     :theme="isDark ? darkTheme : undefined"
     :theme-overrides="themeOverrides"
-    :locale="zhCN"
-    :date-locale="dateZhCN"
+    :locale="settingStore.locale === 'zh-CN' ? zhCN : undefined"
+    :date-locale="settingStore.locale === 'zh-CN' ? dateZhCN : undefined"
     preflight-style-disabled
     style="position: relative;"
   >
-    <n-loading-bar-provider>
-      <n-dialog-provider>
-        <n-notification-provider>
-          <n-message-provider>
-            <slot />
-            <NaiveProviderContent />
-          </n-message-provider>
-        </n-notification-provider>
-      </n-dialog-provider>
-    </n-loading-bar-provider>
+    <n-message-provider>
+      <slot />
+    </n-message-provider>
   </n-config-provider>
 </template>

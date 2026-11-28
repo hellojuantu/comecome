@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue'
 import SiteNavBar from './SiteNavBar.vue'
 import SiteGroupList from './SiteGroupList.vue'
-import SiteModal from './SiteModal.vue'
+
+const settingStore = useSettingStore()
+const SiteModal = defineAsyncComponent(() => import('./SiteModal.vue'))
 </script>
 
 <template>
-  <div px="md:60 lg:120" text="$text-c-1 dark:$text-dark-c-1" z-8>
+  <div text="$text-c-1 dark:$text-dark-c-1" z-8>
     <SiteNavBar />
     <SiteGroupList />
-    <SiteModal />
+    <SiteModal v-if="settingStore.isEditingBookmarks" />
   </div>
 </template>

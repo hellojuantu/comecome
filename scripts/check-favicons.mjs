@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { faviconCandidates, siteHost } from '../src/utils/favicon.ts'
+
+assert.equal(siteHost('https://www.jd.com/path'), 'jd.com')
+assert.equal(siteHost('jd.com'), 'jd.com')
+assert.equal(siteHost(''), null)
+
+const jd = faviconCandidates('https://www.jd.com/', '')
+assert.equal(jd[0], '/site/jd.com.svg')
+assert.ok(jd.includes('https://0x3.com/icon?host=jd.com'))
+assert.ok(jd.at(-1).startsWith('https://t3.gstatic.com/faviconV2?'))
+assert.ok(jd.every(url => !url.includes('iowen')))
+
+const github = faviconCandidates('https://github.com/')
+assert.equal(github[0], '/site/github.com.svg')
+assert.equal(github[1], 'https://0x3.com/icon?host=github.com')
+
+const custom = faviconCandidates('https://github.com/', 'https://example.com/a.png')
+assert.equal(custom[0], 'https://example.com/a.png')
+assert.equal(custom[1], github[0])
+
+const sheets = new Map()
+const preset = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
+const hosts = new Set()
+for (const category of preset.data) {
+  for (const group of category.groupList) {
+    for (const site of group.siteList) {
+      const host = siteHost(site.url)
+      assert.ok(host, site.url)
+      const candidates = faviconCandidates(site.url, site.favicon)
+      assert.ok(candidates.length >= 2, site.url)
+      assert.ok(candidates.every(url => !url.includes('iowen')), site.url)
+      const first = candidates[0]
+      assert.ok(first.startsWith('/site/'), `Missing bundled icon for ${site.url}`)
+      const file = new URL(first, 'https://comecome.invalid')
+      const path = file.pathname
+      const fragment = file.hash.slice(1)
+      if (!sheets.has(path))
+        sheets.set(path, readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8'))
+      if (fragment)
+        assert.ok(sheets.get(path).includes(`<view id="${fragment}" `), host)
+      hosts.add(host)
+    }
+  }
+}
+
+console.log(`Bundled icons verified for ${hosts.size} preset hosts.`)

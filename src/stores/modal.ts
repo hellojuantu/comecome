@@ -1,22 +1,31 @@
 export type ActionType = 'add' | 'update'
 export type ActionTarget = 'cate' | 'group' | 'site'
 
-const ACTION_NAME = {
-  add: '添加',
-  update: '编辑',
-}
-const TARGET_NAME = {
-  cate: '分类',
-  group: '分组',
-  site: '网页',
-}
+const ACTION_LABEL = {
+  add: ['添加', 'Add'],
+  update: ['编辑', 'Edit'],
+} as const
+
+const TARGET_LABEL = {
+  cate: ['分类', 'category'],
+  group: ['分组', 'group'],
+  site: ['站点', 'bookmark'],
+} as const
+
 export const useModalStore = defineStore('modal', () => {
   const modalVisible = ref(false)
   const action = ref<ActionType>('add')
   const target = ref<ActionTarget>('site')
-  const title = computed(() => ACTION_NAME[action.value] + TARGET_NAME[target.value])
+  const settingStore = useSettingStore()
+  const title = computed(() => {
+    const [zhAction, enAction] = ACTION_LABEL[action.value]
+    const [zhTarget, enTarget] = TARGET_LABEL[target.value]
+    return settingStore.t(zhAction + zhTarget, `${enAction} ${enTarget}`)
+  })
 
   const siteStore = useSiteStore()
+  const editGroupIndex = ref(-1)
+  const editSiteIndex = ref(-1)
   const inputValues = reactive({
     name: '',
     url: '',
@@ -24,56 +33,42 @@ export const useModalStore = defineStore('modal', () => {
     bgColor: '',
   })
 
-  // ! get common props
-  type CommonProperties<T, U> = {
-    [K in Extract<keyof T, keyof U>]: T[K] | U[K];
-  }
-  function getCommonProps<T extends object, U extends object>(obj1: T, obj2: U): CommonProperties<T, U> {
-    const commonProps = {} as CommonProperties<T, U>
-    Object.keys(obj1).forEach((key) => {
-      const K = key as keyof CommonProperties<T, U>
-      if (obj1[K] !== undefined && obj2[K] !== undefined)
-        commonProps[K] = obj2[K]
-    })
-    return commonProps
-  }
   function showModal(actionType: ActionType, actionTarget: ActionTarget, groupIndex = -1, siteIndex = -1) {
     action.value = actionType
     target.value = actionTarget
-    if (groupIndex !== -1) {
-      siteStore.setGroupIndex(groupIndex)
-    }
-    if (siteIndex !== -1) {
-      siteStore.setSiteIndex(siteIndex)
-    }
+    editGroupIndex.value = groupIndex
+    editSiteIndex.value = siteIndex
     modalVisible.value = true
-    // init inputs
-    if (actionType === 'update') {
-      const updateTarget = {
-        site: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex].groupList[groupIndex].siteList[siteIndex]),
-        group: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex].groupList[groupIndex]),
-        cate: () => getCommonProps(inputValues, siteStore.data[siteStore.cateIndex]),
-      }
-      Object.assign(inputValues, updateTarget[actionTarget]())
+    if (actionType !== 'update')
+      return
+    const category = siteStore.data[siteStore.cateIndex]
+    if (actionTarget === 'site') {
+      const site = category.groupList[groupIndex].siteList[siteIndex]
+      inputValues.name = settingStore.bookmarkLabel(site)
+      inputValues.url = site.url
+      inputValues.favicon = site.favicon ?? ''
+      inputValues.bgColor = site.bgColor ?? ''
+      return
     }
+    const item = actionTarget === 'group' ? category.groupList[groupIndex] : category
+    inputValues.name = settingStore.bookmarkLabel(item)
   }
 
-  let now = 0
   const commitHandler = {
     add: {
-      site: () => siteStore.addSite({ id: now, ...inputValues }),
-      group: () => siteStore.addGroup({ id: now, name: inputValues.name, siteList: [] }),
-      cate: () => siteStore.addCate({ id: now, name: inputValues.name, groupList: [] }),
+      site: () => siteStore.addSite(editGroupIndex.value, { ...inputValues }),
+      group: () => siteStore.addGroup({ name: inputValues.name, siteList: [] }),
+      cate: () => siteStore.addCate({ name: inputValues.name, groupList: [] }),
     },
     update: {
-      site: () => siteStore.updateSite({ ...inputValues }),
-      group: () => siteStore.updateGroup({ name: inputValues.name }),
+      site: () => siteStore.updateSite(editGroupIndex.value, editSiteIndex.value, { ...inputValues }),
+      group: () => siteStore.updateGroup(editGroupIndex.value, { name: inputValues.name }),
       cate: () => siteStore.updateCate({ name: inputValues.name }),
     },
   }
   const deleteHandler = {
-    site: () => siteStore.deleteSite(),
-    group: () => siteStore.deleteGroup(),
+    site: () => siteStore.deleteSite(editGroupIndex.value, editSiteIndex.value),
+    group: () => siteStore.deleteGroup(editGroupIndex.value),
     cate: () => siteStore.deleteCate(),
   }
   function handleCancel() {
@@ -81,11 +76,10 @@ export const useModalStore = defineStore('modal', () => {
   }
   let isCommit = false
   function handleCommit() {
-    if (isCommit) {
+    if (isCommit)
       return
-    }
+
     isCommit = true
-    now = Date.now()
     commitHandler[action.value][target.value]()
     modalVisible.value = false
     setTimeout(() => isCommit = false, 1000)
@@ -94,15 +88,13 @@ export const useModalStore = defineStore('modal', () => {
     deleteHandler[target.value]()
     modalVisible.value = false
     // If delete a cate, cateIndex--
-    if (target.value === 'cate' && siteStore.cateIndex > 0) {
+    if (target.value === 'cate' && siteStore.cateIndex > 0)
       siteStore.setCateIndex(siteStore.cateIndex - 1)
-    }
   }
   function clearInput() {
     let key: keyof typeof inputValues
-    for (key in inputValues) {
+    for (key in inputValues)
       inputValues[key] = ''
-    }
   }
 
   return {

@@ -1,52 +1,57 @@
-const FAVICON_API = 'https://api.iowen.cn/favicon/'
+import { bundledFaviconFiles } from './bundled-favicons.js'
 
-export const DEFAULT_FAVICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgMzIgMzIiPjxwYXRoIGQ9Ik0xNyAyMmgydjJoLTJ6IiBmaWxsPSJjdXJyZW50Q29sb3IiPjwvcGF0aD48cGF0aCBkPSJNMTcgMThoMnYyaC0yeiIgZmlsbD0iY3VycmVudENvbG9yIj48L3BhdGg+PHBhdGggZD0iTTE0IDI0aDN2MmgtM3oiIGZpbGw9ImN1cnJlbnRDb2xvciI+PC9wYXRoPjxwYXRoIGQ9Ik0xNiAyYTE0IDE0IDAgMSAwIDE0IDE0QTE0LjAxNiAxNC4wMTYgMCAwIDAgMTYgMnpNNC43IDIwSDZsNC4xNzcgMi42YTEgMSAwIDAgMCAxLjM2LS4yOTRsMS4wMDgtMS41MTJhMSAxIDAgMCAwLS4xMjUtMS4yNjFMMTAgMTcuMTEyTDExIDE0aDUuMzIzYTEgMSAwIDAgMCAuOTI4LS42MjhsMS41ODItMy45NTVhMSAxIDAgMCAwLS4wMzQtLjgxOWwtMi4yODYtNC41NzJBMTEuOTY1IDExLjk2NSAwIDAgMSAyNi4zNzYgMjJIMjNhMSAxIDAgMCAwLTEgMXYzLjM3N0ExMS45NTggMTEuOTU4IDAgMCAxIDQuNyAyMHoiIGZpbGw9ImN1cnJlbnRDb2xvciI+PC9wYXRoPjwvc3ZnPg=='
+export function siteHost(url: string): string | null {
+  const trimmed = url.trim()
+  if (!trimmed)
+    return null
 
-const siteToUrl: Map<string, string> = new Map()
-const sites: string[] = [
-  "clougence.com",
-  "jd.com",
-  "taobao.com",
-  "pinduoduo.com"
-]
-const otherUrls: string[] = [
-  'github.com',
-  'coding.net',
-  '500px.com',
-  'themeforest.net'
-]
-
-sites.forEach((e: string) => {
-  siteToUrl.set(e , '/site/' + e + '.svg')
-})
-
-otherUrls.forEach((url: string) => {
-  siteToUrl.set(url, 'https://0x3.com/icon?host=' + url)
-})
-
-function getDomainName(url: string) {
-  var domain = url.replace(/(^\w+:|^)\/\//, '')
-  domain = domain.replace(/^www\./, '')
-
-  var matches = domain.match(/([a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)/)
-
-  if (matches && matches.length > 1) {
-    return matches[1]
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const host = new URL(withProtocol).hostname.toLowerCase()
+    return host.startsWith('www.') ? host.slice(4) : host
   }
-
-  return null
+  catch {
+    return null
+  }
 }
 
-export function getFaviconUrl(url: string) {
-  const paramsUrl = getDomainName(url)
-  if (paramsUrl == null) {
-    return ''
-  }
+function remoteIcons(host: string): string[] {
+  const page = `https://${host}`
+  return [
+    `https://0x3.com/icon?host=${encodeURIComponent(host)}`,
+    `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(page)}&size=64`,
+  ]
+}
 
-  const optUrl = siteToUrl.get(paramsUrl)
-  if (optUrl) {
-    return optUrl
+export function faviconCandidates(url: string, custom?: string): string[] {
+  const list: string[] = []
+  const own = custom?.trim()
+  if (own)
+    list.push(own)
+
+  const host = siteHost(url)
+  if (!host)
+    return list
+
+  const local = bundledFaviconFiles.get(host)
+  if (local && !list.includes(local))
+    list.push(local)
+
+  for (const remote of remoteIcons(host)) {
+    if (!list.includes(remote))
+      list.push(remote)
   }
-  
-  return FAVICON_API + getDomainName(url) + '.png'
+  return list
+}
+
+export function getFaviconUrl(url: string): string {
+  return faviconCandidates(url)[0] ?? ''
+}
+
+export function faviconColor(key: string) {
+  let hash = 0
+  for (const character of key)
+    hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0
+
+  return `hsl(${hash % 360} 38% 38%)`
 }

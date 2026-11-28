@@ -1,60 +1,32 @@
 <script setup lang="ts">
-import dayjs from 'dayjs'
-import solarLunar from 'solarlunar-es'
-
-const date = ref('')
 const time = ref('')
-const lunarDate = ref('')
-const week = ref('')
+let timer: number
 
-let timeInterval: NodeJS.Timer
-
-function refreshTime() {
-  const now = dayjs().format('YYYY年MM月DD日 HH:mm')
-  const timeArr = now.split(' ')
-  date.value = timeArr[0]
-  time.value = timeArr[1]
-  if (!lunarDate.value || time.value === '00:00') {
-    getDate()
-  }
-  return refreshTime
+function updateTime() {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  time.value = `${hours}:${minutes}`
+  timer = window.setTimeout(updateTime, 60_000 - now.getSeconds() * 1_000 - now.getMilliseconds())
 }
 
-function getDate() {
-  const now = dayjs().format('YYYY-MM-DD')
-  const dateArr = now.split('-').map(val => Number(val))
-  const lunar = solarLunar.solar2lunar(dateArr[0], dateArr[1], dateArr[2])
-  if (typeof lunar !== 'number') {
-    lunarDate.value = `${lunar.gzYear}${lunar.animal}年${lunar.monthCn}${lunar.dayCn}`
-    week.value = lunar.ncWeek
-  }
-}
-
-function timing() {
-  refreshTime()
-  const nowMinute = time.value
-  timeInterval = setInterval(() => {
-    refreshTime()
-    if (nowMinute !== time.value) {
-      clearInterval(timeInterval)
-      timeInterval = setInterval(refreshTime, 60000)
-    }
-  }, 1000)
-}
-
-onMounted(() => {
-  timing()
-})
-
-onBeforeUnmount(() => {
-  clearInterval(timeInterval)
-})
+onMounted(updateTime)
+onBeforeUnmount(() => window.clearTimeout(timer))
 </script>
 
 <template>
-  <div text-center>
-    <div text-48>
-      {{ time }}
-    </div>
-  </div>
+  <time class="clock" :datetime="time">{{ time }}</time>
 </template>
+
+<style scoped>
+.clock {
+  display: block;
+  color: var(--text-c);
+  font-size: clamp(43px, 6vw, 62px);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.06em;
+  line-height: 1.15;
+  text-align: center;
+}
+</style>

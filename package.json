@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node scripts/check-favicons.mjs",
+    "check:browser": "playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky install"
@@ -17,11 +19,7 @@
     "@vueuse/core": "^10.0.2",
     "axios": "^1.4.0",
     "axios-jsonp": "^1.0.4",
-    "dayjs": "^1.11.7",
-    "default-passive-events": "^2.0.0",
     "pinia": "^2.0.32",
-    "solarlunar-es": "^1.0.9",
-    "uuid": "^9.0.1",
     "vue": "^3.2.47",
     "vue-router": "^4.1.6",
     "vuedraggable": "^4.1.0"
@@ -29,16 +27,13 @@
   "devDependencies": {
     "@antfu/eslint-config": "0.38.4",
     "@iconify-json/carbon": "^1.1.16",
-    "@iconify/utils": "^2.1.5",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^18.15.11",
     "@unocss/eslint-config": "^0.51.8",
     "@vitejs/plugin-vue": "^4.0.0",
-    "@vitejs/plugin-vue-jsx": "^3.0.0",
     "eslint": "^8.37.0",
     "eslint-plugin-vue": "^9.10.0",
     "husky": "^8.0.0",
-    "less": "^4.1.3",
-    "lint-staged": "^13.2.2",
     "naive-ui": "^2.34.3",
     "sass": "^1.60.0",
     "typescript": "^5.0.4",
@@ -49,8 +44,5 @@
     "unplugin-vue-macros": "^2.0.0",
     "vite": "^4.3.5",
     "vite-plugin-pages": "^0.29.0"
-  },
-  "lint-staged": {
-    "*": "eslint --fix"
   }
 }

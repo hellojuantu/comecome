@@ -1,9 +1,5 @@
-import axios from 'axios';
-import jsonpAdapter from 'axios-jsonp';
-
-function target(wd) {
-  return 'https://zh.wikipedia.org/w/index.php?search=' + encodeURIComponent(wd)
-}
+import axios from 'axios'
+import jsonpAdapter from 'axios-jsonp'
 
 function complete(wd, callback) {
   axios.get('https://zh.wikipedia.org/w/api.php', {
@@ -15,16 +11,15 @@ function complete(wd, callback) {
       search: wd,
     },
     adapter: jsonpAdapter,
-  }).then(resposnse => {
+  }).then((response) => {
     callback({
       eng: 'wikipedia',
-      wd: resposnse.data[0],
-      list: resposnse.data[1],
+      wd: response.data[0],
+      list: response.data[1],
     })
   }).catch(error => console.error(error))
 }
 
 export default {
-  target,
   complete,
 }

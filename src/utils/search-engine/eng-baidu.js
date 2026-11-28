@@ -1,28 +1,24 @@
-import axios from 'axios';
-import jsonpAdapter from 'axios-jsonp';
-
-function target(wd) {
-  return 'https://www.baidu.com/s?wd=' + encodeURIComponent(wd)
-}
+import axios from 'axios'
+import jsonpAdapter from 'axios-jsonp'
 
 function complete(wd, callback) {
   axios.get('https://www.baidu.com/sugrec', {
     params: {
       prod: 'wise',
-      wd: wd,
+      wd,
     },
     adapter: jsonpAdapter,
-  }).then(resposnse => {
+  }).then((response) => {
     callback({
       eng: 'baidu',
-      wd: resposnse.data.q,
-      list: resposnse.data.g ?
-        resposnse.data.g.map(g => g.q) : [],
+      wd: response.data.q,
+      list: response.data.g
+        ? response.data.g.map(g => g.q)
+        : [],
     })
   }).catch(error => console.error(error))
 }
 
 export default {
-  target,
   complete,
 }

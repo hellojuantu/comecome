@@ -1,11 +1,11 @@
-import { isSmScreen } from "./app"
+const isSmScreen = useMediaQuery('(min-width: 640px)')
 
 export function useDrag() {
   const settingStore = useSettingStore()
 
   const draggableOptions = computed(() => ({
     animation: 200,
-    disabled: !settingStore.isSetting,
+    disabled: !settingStore.isEditingBookmarks,
     ghostClass: 'ghost',
     forceFallback: true,
     delay: isSmScreen.value ? 0 : 100,

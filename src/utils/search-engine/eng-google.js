@@ -1,9 +1,5 @@
-import axios from 'axios';
-import jsonpAdapter from 'axios-jsonp';
-
-function target(wd) {
-  return 'https://www.google.com/search?q=' + encodeURIComponent(wd)
-}
+import axios from 'axios'
+import jsonpAdapter from 'axios-jsonp'
 
 function complete(wd, callback) {
   axios.get('https://www.google.com/complete/search', {
@@ -13,16 +9,15 @@ function complete(wd, callback) {
       q: wd,
     },
     adapter: jsonpAdapter,
-  }).then(resposnse => {
+  }).then((response) => {
     callback({
       eng: 'google',
-      wd: resposnse.data[0],
-      list: resposnse.data[1].map(a => a[0]),
+      wd: response.data[0],
+      list: response.data[1].map(a => a[0]),
     })
   }).catch(error => console.error(error))
 }
 
 export default {
-  target,
   complete,
 }

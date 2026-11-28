@@ -8,10 +8,12 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.audit
 .DS_Store
 dist
 dist-ssr
 coverage
+/test-results/
 *.local
 
 /cypress/videos/
