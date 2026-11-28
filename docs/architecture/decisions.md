@@ -62,7 +62,11 @@ The settings store derives `isSetting` from the active settings route. Groups, c
 
 ## Settings route
 
-The homepage owns the `/setting` child route, named `setting`. A separate page in `src/pages/setting` mounted a second homepage at the same URL. Removing that page gave the route one owner.
+`src/router/index.ts` registers the home page and its five settings routes. They share the parent view and its navigation guard. Home renders the active panel using the settings store. Explicit routes remove the component paths that the file scanner exposed. Unknown URLs return to the home page.
+
+## Build plugin ownership
+
+The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router helpers, and Naive UI components are imported where they are used. This keeps the compiled dependency graph visible in the source. Vite 6 preserves the previous browser target and receives security patches. The lockfile uses the official npm registry. [Vite support policy](https://vite.dev/releases)
 
 ## Browser storage
 

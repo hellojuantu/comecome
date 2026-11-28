@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed, watchEffect } from 'vue'
 import { usePreferredDark } from '@vueuse/core'
 import {
+  NConfigProvider,
+  NMessageProvider,
   commonDark,
   commonLight,
   darkTheme,
@@ -46,7 +49,7 @@ const themeOverrides = computed(() => {
 </script>
 
 <template>
-  <n-config-provider
+  <NConfigProvider
     :theme="isDark ? darkTheme : undefined"
     :theme-overrides="themeOverrides"
     :locale="settingStore.locale === 'zh-CN' ? zhCN : undefined"
@@ -54,8 +57,8 @@ const themeOverrides = computed(() => {
     preflight-style-disabled
     style="position: relative;"
   >
-    <n-message-provider>
+    <NMessageProvider>
       <slot />
-    </n-message-provider>
-  </n-config-provider>
+    </NMessageProvider>
+  </NConfigProvider>
 </template>

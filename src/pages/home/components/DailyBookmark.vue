@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { dailyBookmark } from '@/domain/preset'
 import { useSettingStore } from '@/stores/setting'
 

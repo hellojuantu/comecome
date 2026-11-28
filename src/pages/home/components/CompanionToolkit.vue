@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { readSiteTree } from '@/domain/site-tree'
 import type { Category } from '@/types'
 import {

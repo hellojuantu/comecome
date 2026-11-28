@@ -1,3 +1,6 @@
+import { defineStore } from 'pinia'
+import { computed, readonly, ref, shallowRef } from 'vue'
+import { useRoute } from 'vue-router'
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'

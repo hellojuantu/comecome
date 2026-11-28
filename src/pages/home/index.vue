@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useMessage } from 'naive-ui'
-import { onBeforeRouteUpdate } from 'vue-router'
+import { RouterLink, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import MainHeader from './components/MainHeader.vue'
 import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
@@ -40,6 +40,7 @@ const settingsSubpage = computed(() => {
       backLabel: t('返回关于', 'Back to About'),
     }
   }
+  return undefined
 })
 
 onBeforeRouteUpdate((to, from) => {
@@ -190,36 +191,3 @@ async function saveBookmarks() {
   }
 }
 </style>
-
-<route lang="json">
-{
-  "path": "/",
-  "children": [
-    {
-      "name": "setting",
-      "path": "setting",
-      "component": "@/components/Blank.vue"
-    },
-    {
-      "name": "edit-bookmarks",
-      "path": "setting/bookmarks",
-      "component": "@/components/Blank.vue"
-    },
-    {
-      "name": "settings-about",
-      "path": "setting/about",
-      "component": "@/components/Blank.vue"
-    },
-    {
-      "name": "bookmark-import",
-      "path": "setting/bookmarks/import",
-      "component": "@/components/Blank.vue"
-    },
-    {
-      "name": "settings-connections",
-      "path": "setting/connections",
-      "component": "@/components/Blank.vue"
-    }
-  ]
-}
-</route>

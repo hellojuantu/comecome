@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput, NModal } from 'naive-ui'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 
@@ -13,7 +14,7 @@ function submitOnEnter(event: KeyboardEvent) {
 </script>
 
 <template>
-  <n-modal
+  <NModal
     v-model:show="modalStore.modalVisible"
     preset="dialog"
     :title="modalStore.title"
@@ -28,7 +29,7 @@ function submitOnEnter(event: KeyboardEvent) {
       <p v-if="modalStore.action === 'quick-add'" class="edit-location">
         {{ t('保存到「快速收藏」', 'Save to Quick saves') }}
       </p>
-      <n-input
+      <NInput
         v-model:value="modalStore.inputValues.name"
         :status="modalStore.error === 'name' ? 'error' : undefined"
         :input-props="modalStore.error === 'name' ? { 'aria-invalid': 'true', 'aria-describedby': 'bookmark-name-error' } : undefined"
@@ -40,7 +41,7 @@ function submitOnEnter(event: KeyboardEvent) {
       <p v-if="modalStore.error === 'name'" id="bookmark-name-error" class="edit-error" role="alert">
         {{ t('请输入名称。', 'Enter a name.') }}
       </p>
-      <n-input
+      <NInput
         v-if="modalStore.target === 'site'"
         v-model:value="modalStore.inputValues.url"
         :placeholder="t('链接', 'URL')"
@@ -53,7 +54,7 @@ function submitOnEnter(event: KeyboardEvent) {
       <p v-if="modalStore.error === 'url'" id="bookmark-url-error" class="edit-error" role="alert">
         {{ t('请输入有效的网址。', 'Enter a valid web URL.') }}
       </p>
-      <n-input
+      <NInput
         v-if="modalStore.target === 'site' && modalStore.action !== 'quick-add'"
         v-model:value="modalStore.inputValues.favicon"
         :placeholder="t('图标链接（选填）', 'Icon URL (optional)')"
@@ -72,18 +73,18 @@ function submitOnEnter(event: KeyboardEvent) {
     </div>
     <template #action>
       <div class="dialog-actions">
-        <n-button :disabled="modalStore.saving" @click="modalStore.handleCancel">
+        <NButton :disabled="modalStore.saving" @click="modalStore.handleCancel">
           {{ t('取消', 'Cancel') }}
-        </n-button>
-        <n-button v-if="modalStore.action === 'update'" type="error" @click="modalStore.handleDelete">
+        </NButton>
+        <NButton v-if="modalStore.action === 'update'" type="error" @click="modalStore.handleDelete">
           {{ t('删除', 'Delete') }}
-        </n-button>
-        <n-button type="primary" :loading="modalStore.saving" @click="modalStore.handleCommit">
+        </NButton>
+        <NButton type="primary" :loading="modalStore.saving" @click="modalStore.handleCommit">
           {{ modalStore.action === 'quick-add' ? t('保存', 'Save') : t('应用', 'Apply') }}
-        </n-button>
+        </NButton>
       </div>
     </template>
-  </n-modal>
+  </NModal>
 </template>
 
 <style scoped>

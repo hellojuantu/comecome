@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import { useSettingStore } from '@/stores/setting'
 
 defineProps<{ saving?: boolean }>()

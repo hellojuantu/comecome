@@ -103,3 +103,9 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Moved stored JSON and settings route ownership checks to the parser. Removed the list of retired symbol names and checks for exact CSS classes.
 - Measured rendered width and drove bookmark dragging on both sides of the 640px breakpoint. The checks rejected changed width and breakpoint in a separate build.
 - Fixed the order of attributes on bookmark icons after WebKit sent a referrer. Added a real HTTP receiver test to Chromium and a scoped WebKit CI check.
+
+## Explicit build dependencies and routes
+
+- Removed the framework-function, component, and route generation plugins. The six documented routes retain their behavior. URLs previously generated for internal components now use the unknown-route redirect.
+- Updated to Vite 6 and compatible Vue and UnoCSS plugins. The browser bundle shares one Vue runtime with the drag and drop adapter. Development and preview keep the same local port.
+- Declared Naive UI as a runtime dependency. Verified the npm registry files against their existing integrity hashes and installed from an empty cache. The full npm audit found no advisories after the change.

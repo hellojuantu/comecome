@@ -1,35 +1,18 @@
-import path from 'node:path'
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
 import Vue from '@vitejs/plugin-vue'
-import Pages from 'vite-plugin-pages'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
 import Unocss from 'unocss/vite'
-import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
+import { defineConfig } from 'vite'
 
 const localServer = { host: '127.0.0.1', port: 1890, strictPort: true }
 
 export default defineConfig({
-  plugins: [
-    Vue(),
-    Unocss(),
-    Pages(),
-    AutoImport({
-      imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
-      dts: 'src/auto-imports.d.ts',
-      vueTemplate: true,
-    }),
-    Components({
-      resolvers: [NaiveUiResolver()],
-      dirs: [],
-      extensions: ['vue'],
-      dts: 'src/components.d.ts',
-    }),
-  ],
+  plugins: [Vue(), Unocss()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      // vuedraggable also imports Vue through CommonJS. Share the browser runtime.
+      { find: /^vue$/, replacement: 'vue/dist/vue.runtime.esm-bundler.js' },
+    ],
   },
   server: localServer,
   preview: localServer,

@@ -1,3 +1,5 @@
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
 import type { Category, Group, Settings, Site } from '@/types'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'

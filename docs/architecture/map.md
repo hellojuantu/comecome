@@ -21,7 +21,7 @@ Bookmark import and Local connections use the same layout for their return links
 
 ```mermaid
 flowchart TD
-    App["main.ts and App.vue"] --> Router["router/index.ts and vite-plugin-pages"]
+    App["main.ts and App.vue"] --> Router["router/index.ts"]
     Router --> Home["pages/home"]
     Home --> Composables["composables"]
     Home --> Stores["stores"]
@@ -75,7 +75,7 @@ Application components, stores, and composables declare their imports. `scripts/
 
 ## Build and automated checks
 
-- `npm ci` installs dependencies from the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. The Vue compiler handles the standard single-file component macros. Vite plugins generate type declarations for third-party components and automatic imports.
+- `npm ci` installs dependencies from the official npm registry using the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. Vite uses the Vue and UnoCSS plugins. The Vue compiler handles single-file component macros, and source files import framework functions and components.
 - Squash each pull request into `main`. Keep the independent commits on the work branch during review.
 - The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI builds the site and drives it in Chromium. It checks the page shell and bookmark columns, shared save controls, drag behavior, and preservation of custom bookmarks after switching catalogs. A separate WebKit test verifies the bookmark icon request.
 - The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
