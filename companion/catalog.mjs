@@ -4,7 +4,7 @@ import { closeSync, openSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { readSiteTree } from '../src/domain/site-tree.ts'
-import { InputError, catalogLimit, fields, label, list } from './contract.mjs'
+import { InputError, catalogLimit, fields } from './contract.mjs'
 
 function serialize(catalog) {
   if (catalog !== null) {
@@ -14,11 +14,8 @@ function serialize(catalog) {
       fields(category, ['id', 'name', 'groupList'], ['enName'])
       for (const group of category.groupList) {
         fields(group, ['id', 'name', 'siteList'], ['enName'])
-        for (const site of group.siteList) {
+        for (const site of group.siteList)
           fields(site, ['id', 'name', 'url'], ['enName', 'favicon', 'bgColor', 'tags'])
-          if (site.tags !== undefined)
-            list(site.tags, 0, 64).forEach(tag => label(tag, 128))
-        }
       }
     }
   }

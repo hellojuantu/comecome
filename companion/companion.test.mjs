@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { catalogLimit } from './contract.mjs'
 import { createModel } from './model.mjs'
 import { startCompanion } from './server.mjs'
 
@@ -100,6 +101,29 @@ async function stdio(t, file, write = false) {
     call: (name, args) => request('tools/call', { name, arguments: args }),
   }
 }
+
+test('the shared catalog round-trips accumulated browser tags', async (t) => {
+  const { api } = await fixture(t)
+  const catalog = structuredClone(sample)
+  const site = catalog[0].groupList[0].siteList[0]
+  site.tags = Array.from({ length: 72 }, (_, i) => `saved-tag-${i}`)
+  const write = (revision = '0') => api('catalog', 'PUT', { catalog }, { 'If-Match': revision })
+  const shared = await write()
+  assert.equal(shared.status, 200)
+  const snapshot = await shared.json()
+  assert.deepEqual(snapshot.catalog, catalog)
+  assert.deepEqual(await (await api('catalog', 'GET')).json(), snapshot)
+
+  site.unexpected = true
+  assert.equal((await write(snapshot.revision)).status, 400)
+  delete site.unexpected
+  site.tags = [17]
+  assert.equal((await write(snapshot.revision)).status, 400)
+  site.tags = []
+  site.name += 'x'.repeat(catalogLimit + 1 - JSON.stringify(catalog).length)
+  assert.equal((await write(snapshot.revision)).status, 413)
+  assert.deepEqual(await (await api('catalog', 'GET')).json(), snapshot)
+})
 
 test('browser and separate MCP processes share revisions, ordering and revocation', { timeout: 15_000 }, async (t) => {
   const { api, file } = await fixture(t)
