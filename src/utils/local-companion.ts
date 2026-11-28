@@ -51,11 +51,11 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
   return (await getLocalCompanionStatus())?.provider ?? null
 }
 
-export function requestLocalModel(task: 'organize', payload: unknown, provider: LocalModelProvider): Promise<unknown> {
-  return request(`model/${task}`, {
+export function requestBookmarkSuggestions(bookmarks: { id: number; title: string; url: string }[], provider: LocalModelProvider): Promise<unknown> {
+  return request('model/organize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-C2Tab-Model-Provider': provider },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ bookmarks }),
   })
 }
 

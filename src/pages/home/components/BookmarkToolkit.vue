@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
+import AppSelect from '@/components/AppSelect.vue'
 import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '@/domain/browser-bookmarks'
 import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
-import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestLocalModel } from '@/utils/local-companion'
+import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '@/utils/local-companion'
+import type { LocalModelProvider } from '@/utils/local-companion'
 
 const settings = useSettingStore()
 const sites = useSiteStore()
@@ -31,10 +33,14 @@ const personalCount = computed(() => base.value.reduce((total, category) =>
 const status = ref('')
 const pending = ref(false)
 const batch = ref(0)
-const provider = ref<'ollama' | 'openai' | null>(null)
+const provider = ref<LocalModelProvider | null>(null)
 const outgoing = computed(() => modelBookmarks(base.value, bookmarkLabel))
 const batchSize = 50
 const batches = computed(() => Math.ceil(outgoing.value.length / batchSize))
+const batchOptions = computed(() => Array.from({ length: batches.value }, (_, value) => ({
+  value,
+  label: `${value * batchSize + 1}–${Math.min((value + 1) * batchSize, outgoing.value.length)}`,
+})))
 const selection = computed(() => outgoing.value.slice(batch.value * batchSize, (batch.value + 1) * batchSize))
 const eligible = computed(() => selection.value.length && selection.value.every(site => site.title.trim() && site.title.length <= 512 && site.url.length <= 8192))
 let generation = 0
@@ -103,7 +109,7 @@ async function organizeWithModel() {
     return
   pending.value = true
   try {
-    const raw = await requestLocalModel('organize', { bookmarks }, confirmedProvider)
+    const raw = await requestBookmarkSuggestions(bookmarks, confirmedProvider)
     if (request !== generation)
       return
     const suggestions = readModelSuggestions(raw, bookmarks.map(site => site.id))
@@ -177,11 +183,7 @@ function apply() {
         <p>{{ provider === 'ollama' ? t('所选书签的名称和网址将交给本机 Ollama。', 'Your local Ollama model will receive the selected titles and URLs.') : t('所选书签的名称和网址将通过你的本机服务发送至 OpenAI。', 'Your companion will send the selected titles and URLs to OpenAI.') }}</p>
         <label v-if="batches > 1" class="tool-field">
           {{ t('书签范围', 'Bookmarks') }}
-          <select v-model.number="batch" :disabled="pending">
-            <option v-for="page in batches" :key="page" :value="page - 1">
-              {{ (page - 1) * batchSize + 1 }}–{{ Math.min(page * batchSize, outgoing.length) }}
-            </option>
-          </select>
+          <AppSelect v-model="batch" :label="t('书签范围', 'Bookmarks')" :options="batchOptions" :disabled="pending" />
         </label>
         <ul>
           <li v-for="site in selection" :key="site.id">

@@ -53,6 +53,7 @@ function filesUnder(dir) {
 }
 
 const presetFile = join(src, 'domain/preset.ts')
+const selectComponent = join(src, 'components/AppSelect.vue')
 const failures = []
 for (const path of filesUnder(src)) {
   const text = readFileSync(path, 'utf8')
@@ -64,6 +65,8 @@ for (const path of filesUnder(src)) {
     failures.push(`${path} reads the factory preset directly`)
   if (path.includes('/stores/') && text.includes('JSON.parse('))
     failures.push(`${path} parses stored JSON itself`)
+  if (path.endsWith('.vue') && path !== selectComponent && /<(?:select|n-select|nselect)(?:\s|>)/i.test(text))
+    failures.push(`${path} renders its own dropdown. Use AppSelect.vue.`)
   if (!path.endsWith('/stores/setting.ts') && (text.includes('route.name === \'setting\'') || text.includes('route.path === \'/setting\'')))
     failures.push(`${path} checks the setting route itself`)
 }

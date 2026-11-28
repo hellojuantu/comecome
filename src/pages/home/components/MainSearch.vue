@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { vOnClickOutside } from '@vueuse/components'
+import AppSelect from '@/components/AppSelect.vue'
 import { searchBookmarks } from '@/domain/bookmark-search'
 import type { Provider } from '@/domain/search-launcher'
 import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
+import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
+import { siteHost } from '@/utils/favicon'
 
 const settings = useSettingStore()
 const sites = useSiteStore()
@@ -12,11 +15,17 @@ const query = ref('')
 const active = ref(false)
 const selectedIndex = ref(-1)
 const provider = ref<Provider>('chatgpt')
+const providerOptions = providers.map(value => ({ label: destinations[value].label, value }))
 const platform = computed(() => destinations[provider.value])
+const platformIcon = computed(() => {
+  const host = siteHost(platform.value.home)
+  return host ? bundledFaviconFiles.get(host) : undefined
+})
 const placeholder = computed(() => provider.value === 'google'
   ? t('用 Google 搜索', 'Search Google')
   : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
 const parsed = computed(() => parseLauncherQuery(query.value))
+const actionProvider = computed(() => parsed.value.kind === 'action' ? parsed.value.provider ?? provider.value : provider.value)
 const bookmarks = computed(() => {
   const search = parsed.value
   if ((search.kind !== 'text' && !(search.kind === 'command' && search.command === 'bookmarks')) || !search.term)
@@ -41,7 +50,7 @@ const options = computed<Option[]>(() => {
     return search.choices.map(choice => ({ kind: 'command', ...choice }))
 
   if (search.kind === 'action')
-    return search.prompt ? [toolOption(search.provider ?? provider.value, search.prompt)] : []
+    return (search.prompt && actionProvider.value !== 'google') ? [toolOption(actionProvider.value, search.prompt)] : []
   if (search.kind === 'invalidActionTarget')
     return []
 
@@ -73,7 +82,7 @@ const submitLabel = computed(() => {
   if (search.kind === 'command' && search.command !== 'bookmarks')
     return destinations[search.command].label
   if (search.kind === 'action')
-    return destinations[search.provider ?? provider.value].label
+    return destinations[actionProvider.value].label
   if (search.kind !== 'text' || search.intent === 'bookmarks')
     return t('搜索', 'Search')
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
@@ -88,6 +97,8 @@ const hint = computed(() => {
     return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
   if (search.kind === 'invalidActionTarget')
     return t('请选择一个平台来使用 / 操作。', 'Choose a destination before using a / action.')
+  if (search.kind === 'action' && actionProvider.value === 'google')
+    return t('选择 AI 平台来执行斜杠操作。', 'Choose an AI to run a slash action.')
   if (search.kind === 'action' && !search.prompt) {
     if (search.name === 'translate')
       return t('输入要翻译的文字。默认译为英语，可用 --to French: 指定目标语言。', 'Add text to translate into English, or use --to French: followed by your text.')
@@ -177,11 +188,11 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 <template>
   <div class="search-wrap">
     <div v-on-click-outside="dismiss" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
-      <select v-model="provider" class="platform-select" :aria-label="t('目标平台', 'Destination')" @focus="dismiss" @change="input?.focus()">
-        <option v-for="id in providers" :key="id" :value="id">
-          {{ destinations[id].label }}
-        </option>
-      </select>
+      <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" :title="platform.label" @focus="dismiss" @change="input?.focus()">
+        <template #display>
+          <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="20" height="20">
+        </template>
+      </AppSelect>
       <input
         ref="input" v-model="query" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
         role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="!!options.length"
@@ -217,8 +228,8 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 .web-search { position: relative; display: flex; align-items: center; width: min(100%, 460px); min-height: 48px; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 19%, transparent); border-radius: 14px; background: var(--main-bg-c); color: var(--text-c); }
 .web-search:focus-within { border-color: var(--primary-c); }
 .search-action { position: relative; display: grid; place-items: center; flex: 0 0 38px; height: 38px; color: inherit; border-radius: 8px; }
-.platform-select { flex: 0 0 auto; height: 2.5rem; max-width: 40%; margin-inline-start: .125rem; padding-inline: .375rem; border: 0; border-radius: .375rem; background-color: var(--main-bg-c); color: inherit; font: inherit; font-size: 1rem; cursor: pointer; }
-.platform-select:focus-visible, .search-action:focus-visible { outline: 2px solid var(--primary-c); }
+.provider-icon { object-fit: contain; }
+.search-action:focus-visible { outline: 2px solid var(--primary-c); }
 .web-query { flex: 1; min-width: 0; height: 40px; padding: 0 .625rem; background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .web-query::placeholder { color: var(--text-c-1); opacity: .8; }
 .search-action { font-size: 19px; background: transparent; cursor: pointer; }

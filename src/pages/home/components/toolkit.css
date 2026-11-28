@@ -3,7 +3,7 @@
   --tool-surface: color-mix(in srgb, var(--text-c) 5%, var(--main-bg-c));
 }
 
-.tool-panel, .tool-form {
+.tool-panel {
   display: grid;
   align-content: start;
   gap: 1.5rem;
@@ -34,26 +34,7 @@
 
 .tool-panel h3 { font-size: 1rem; font-weight: 650; }
 .tool-description { max-width: 64ch; color: var(--text-c-1); }
-.tool-form { gap: 1rem; }
-.tool-intro { display: grid; justify-items: start; gap: 1rem; margin-top: -.5rem; }
-
 .tool-field { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 550; }
-
-.tool-field :is(input, textarea, select) {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.625rem;
-  padding: .5rem .75rem;
-  border: 1px solid var(--tool-line);
-  border-radius: .45rem;
-  color: var(--text-c);
-  background: var(--tool-surface);
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.tool-field textarea { resize: vertical; }
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -79,7 +60,7 @@
   .tool-button.primary:not(:disabled):hover { opacity: .85; }
 }
 
-.tool-panel :is(button, a, input, select, textarea, summary):focus-visible {
+.tool-panel :is(button, a, summary):focus-visible {
   outline: 2px solid var(--text-c);
   outline-offset: 2px;
 }
