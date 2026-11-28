@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
-import { vOnClickOutside } from '@vueuse/components'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { onClickOutside, useEventListener } from '@vueuse/core'
 import AppSelect from '@/components/AppSelect.vue'
 import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
@@ -20,6 +19,7 @@ const emit = defineEmits<{
 const settings = useSettingStore()
 const sites = useSiteStore()
 const { t } = settings
+const searchPanel = ref<HTMLElement>()
 const input = ref<HTMLInputElement>()
 const query = ref('')
 const mentions = ref<BookmarkMention[]>([])
@@ -252,6 +252,10 @@ function navigate(event: KeyboardEvent, step: number) {
   nextTick(() => document.getElementById(`web-option-${selectedIndex.value}`)?.scrollIntoView({ block: 'nearest' }))
 }
 
+onMounted(() => {
+  onClickOutside(searchPanel, dismiss)
+})
+
 useEventListener('keydown', (event: KeyboardEvent) => {
   if (event.isComposing || event.repeat || event.defaultPrevented)
     return
@@ -271,7 +275,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 
 <template>
   <div class="search-wrap">
-    <div v-on-click-outside="dismiss" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
+    <div ref="searchPanel" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
       <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" :title="platform.label" @focus="dismiss" @change="input?.focus()">
         <template #display>
           <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="20" height="20">

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 
 const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
@@ -188,7 +188,7 @@ test('mention results follow the active directory and send the requested task', 
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[X](https://x.com/) explain how Lists work')
 })
 
-test('bare @ lists active catalog bookmarks and Escape dismisses the results', async ({ page, context }) => {
+test('bare @ lists the active catalog and can be dismissed by keyboard or outside click', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@')
@@ -196,6 +196,10 @@ test('bare @ lists active catalog bookmarks and Escape dismisses the results', a
   await expect(choices.nth(0)).toContainText('Private Atlas')
   await expect(choices.nth(1)).toContainText('Vercel')
   await input.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await input.click()
+  await expect(choices).toHaveCount(2)
+  await page.locator('time').click()
   await expect(page.getByRole('listbox')).toBeHidden()
   await expect(input).toHaveValue('@')
   expect(outbound).toEqual([])
@@ -300,15 +304,20 @@ test('add hands the bookmark form an empty string or the full URL', () => {
 })
 
 test.describe('mobile actions', () => {
-  test.use({ hasTouch: true })
+  const { userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone SE']
+  test.use({ userAgent, deviceScaleFactor, hasTouch, isMobile, viewport: { width: 320, height: 680 } })
 
   test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
-    await page.setViewportSize({ width: 320, height: 680 })
     const { input, outbound, clipboard } = await launch({ page, context })
     await input.tap()
     await expect(page.getByRole('status')).toBeVisible()
     await input.fill('@')
     const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+    await expect(choices).toHaveCount(2)
+    await page.locator('time').tap()
+    await expect(choices).toHaveCount(0)
+    await expect(input).toHaveValue('@')
+    await input.tap()
     await expect(choices).toHaveCount(2)
     await choices.filter({ hasText: 'Vercel' }).tap()
     await expect(input).toHaveValue('@Vercel ')

@@ -176,3 +176,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Shared the 512 KiB request limit between the browser and the companion. The range picker uses the bytes that redacted bookmarks take after JSON escaping and UTF-8 encoding. It keeps the catalog order and sends only the range the user confirms.
 - Covered the exact limit and a one-byte overflow in the domain check and the companion's loopback HTTP test. Browser tests verify both selected request bodies, the range after duplicate removal, and the warning when the companion disables its model.
+
+## Launcher event handling
+
+- Use the existing VueUse core composable to dismiss launcher suggestions when the user clicks or taps outside the search area. Removed the VueUse components dependency. The mobile browser test uses an iPhone profile to exercise WebKit's synthesized click and covers dismissing and reopening suggestions with the same input.
