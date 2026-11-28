@@ -11,6 +11,7 @@ defineOptions({ name: 'HomePage' })
 
 const AboutPage = defineAsyncComponent(() => import('./components/AboutPage.vue'))
 const MainSetting = defineAsyncComponent(() => import('./components/MainSetting.vue'))
+const ToolsPage = defineAsyncComponent(() => import('./components/ToolsPage.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
@@ -41,18 +42,19 @@ function saveBookmarks() {
       </RouterLink>
     </nav>
 
-    <div v-else class="start-tools">
+    <div v-else-if="!settingStore.isTools" class="start-tools">
       <MainClock />
       <MainSearch />
     </div>
 
-    <AboutPage v-if="settingStore.isAbout" />
+    <ToolsPage v-if="settingStore.isTools" />
+    <AboutPage v-else-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
       <SiteContainer />
       <SettingsActions v-if="settingStore.isEditingBookmarks" @save="saveBookmarks" />
     </template>
-    <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
+    <DailyBookmark v-if="!settingStore.isSetting && !settingStore.isTools && settingStore.settings.showBanner" />
   </main>
 </template>
 
@@ -126,6 +128,11 @@ function saveBookmarks() {
     {
       "name": "settings-about",
       "path": "setting/about",
+      "component": "@/components/Blank.vue"
+    },
+    {
+      "name": "tools",
+      "path": "tools/:tool?",
       "component": "@/components/Blank.vue"
     }
   ]

@@ -34,6 +34,7 @@ export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
   const isAbout = computed(() => route.name === 'settings-about')
+  const isTools = computed(() => route.name === 'tools')
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
   const storedSettings = localStorage.getItem('settings')
   const cachedSettings = parseStoredJson<unknown>(storedSettings)
@@ -90,6 +91,7 @@ export const useSettingStore = defineStore('setting', () => {
     isSetting,
     isEditingBookmarks,
     isAbout,
+    isTools,
     catalogSource,
     languageCatalogSource,
     settings,
