@@ -405,5 +405,5 @@
       ]
     }
   ],
-  "settings": {"theme": "MoonWhite", "search": "auto", "iconStyle": "Plain", "siteStyle": "auto"}
+  "settings": {"theme": "MoonWhite", "iconStyle": "Plain", "siteStyle": "auto"}
 }

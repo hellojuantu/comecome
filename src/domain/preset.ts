@@ -18,7 +18,6 @@ const factorySettings: Settings = {
   ...preset.settings,
   locale: 'auto',
   catalogSource: 'language',
-  autocomplete: true,
   openInNewTab: true,
   showBanner: true,
 }

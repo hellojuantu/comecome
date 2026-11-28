@@ -19,8 +19,6 @@
   "dependencies": {
     "@vueuse/components": "^10.1.2",
     "@vueuse/core": "^10.0.2",
-    "axios": "^1.4.0",
-    "axios-jsonp": "^1.0.4",
     "pinia": "^2.0.32",
     "vue": "^3.2.47",
     "vue-router": "^4.1.6",

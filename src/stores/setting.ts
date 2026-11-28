@@ -2,11 +2,10 @@ import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
-import { iconStyleList, mainlandSearchAttribute, searchList, siteStyleList, themeList } from '@/utils'
+import { iconStyleList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
   theme: themeList,
-  search: [{ enName: 'auto' }, ...searchList],
   iconStyle: iconStyleList,
   siteStyle: siteStyleList,
 }
@@ -37,8 +36,6 @@ export const useSettingStore = defineStore('setting', () => {
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
   const cachedSettings = parseStoredJson<unknown>(localStorage.getItem('settings'))
   const settings = reactive(normalizeSettings(cachedSettings))
-  const regionalEngine = document.documentElement.hasAttribute(mainlandSearchAttribute) ? 'Bing' : 'Google'
-  const defaultSearchEngine = computed(() => settings.search === 'auto' ? regionalEngine : settings.search)
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
     if (value !== 'auto')
@@ -77,7 +74,6 @@ export const useSettingStore = defineStore('setting', () => {
   const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
 
   return {
-    defaultSearchEngine,
     isWhiteTheme,
     theme,
     isSetting,

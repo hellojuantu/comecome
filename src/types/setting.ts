@@ -5,11 +5,9 @@ export type CatalogSource = BuiltInCatalogSource | 'custom'
 export interface Settings {
   catalogSource: CatalogSource | 'language'
   locale: Language | 'auto'
-  autocomplete: boolean
   openInNewTab: boolean
   showBanner: boolean
   theme: string
-  search: string
   iconStyle: string
   siteStyle: string
 }
@@ -31,14 +29,6 @@ export interface Theme {
   mainBgC: string
   buttonC: string
   categoryC: string
-}
-
-export interface Search {
-  name: string
-  enName: string
-  url: string
-  key: string
-  favicon: string
 }
 
 export interface IconStyle {

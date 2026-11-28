@@ -1,6 +1,4 @@
-import type { Search, SettingItem } from '../types'
-
-const commands = ['github', 'perplexity', 'chatgpt', 'claude', 'google', 'bing', 'bookmarks'] as const
+const commands = ['github', 'perplexity', 'chatgpt', 'google', 'bookmarks'] as const
 type Command = typeof commands[number]
 type Tool = Exclude<Command, 'bookmarks'>
 
@@ -38,46 +36,16 @@ export const chatTools = {
   perplexity: { label: 'Perplexity', url: 'https://www.perplexity.ai/' },
 }
 
-type SearchAction =
-  | { kind: 'open'; label: string; url: string }
-  | { kind: 'copy'; label: string; url: string; text: string }
+const destinations = {
+  chatgpt: { label: chatTools.chatgpt.label, url: new URL('?hints=search', chatTools.chatgpt.url).href },
+  perplexity: { label: chatTools.perplexity.label, url: new URL('search?s=o', chatTools.perplexity.url).href },
+  github: { label: 'GitHub', url: 'https://github.com/search?type=Repositories' },
+  google: { label: 'Google', url: 'https://www.google.com/search' },
+} satisfies Record<Tool, { label: string; url: string }>
 
-export function engineAction(engine: Search, term: string): SearchAction {
-  const url = new URL(engine.url)
-  url.searchParams.set(engine.key, term)
-  return { kind: 'open', label: engine.enName, url: url.href }
-}
-
-export function toolAction(tool: Tool, term: string, engines: readonly SettingItem<Search>[]): SearchAction {
-  switch (tool) {
-    case 'google':
-    case 'bing': {
-      const engine = engines.find(item => item.enName.toLowerCase() === tool)
-      if (!engine)
-        throw new Error(`Missing search engine for @${tool}`)
-      return engineAction(engine.value, term)
-    }
-    case 'github': {
-      const url = new URL('https://github.com/search')
-      url.searchParams.set('q', term)
-      url.searchParams.set('type', 'Repositories')
-      return { kind: 'open', label: 'GitHub', url: url.href }
-    }
-    case 'perplexity': {
-      const url = new URL('search?s=o', chatTools.perplexity.url)
-      url.searchParams.set('q', term)
-      return { kind: 'open', label: chatTools.perplexity.label, url: url.href }
-    }
-    case 'chatgpt':
-    case 'claude':
-      return { kind: 'copy', ...chatTools[tool], text: term }
-  }
-}
-
-export function recommendedTools(intent: Intent): readonly Tool[] {
-  if (intent === 'code')
-    return ['github', 'chatgpt', 'perplexity']
-  if (intent === 'research')
-    return ['perplexity', 'chatgpt']
-  return intent === 'web' ? ['chatgpt', 'claude', 'perplexity'] : []
+export function toolAction(tool: Tool, term: string) {
+  const destination = destinations[tool]
+  const url = new URL(destination.url)
+  url.searchParams.set('q', term)
+  return { label: destination.label, url: url.href }
 }

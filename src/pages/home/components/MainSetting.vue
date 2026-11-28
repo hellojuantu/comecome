@@ -2,7 +2,7 @@
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
-import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
+import { iconStyleList, siteStyleList, themeList } from '@/utils'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
@@ -46,20 +46,10 @@ function choices(items: { name: string; enName: string }[]) {
   }))
 }
 
-const searchOptions = computed(() => [
-  { label: t('按访问地区选择', 'Automatic by region'), value: 'auto' },
-  ...choices(searchList),
-])
-
 function setLocale(value: string) {
   if (value === 'auto' || value === 'zh-CN' || value === 'en')
     draft.locale = value
 }
-
-const searchSwitches = computed(() => [
-  { key: 'autocomplete', label: t('搜索时显示联想词', 'Show search suggestions') },
-  { key: 'openInNewTab', label: t('在新标签页打开链接', 'Open links in a new tab') },
-] as const)
 </script>
 
 <template>
@@ -79,14 +69,13 @@ const searchSwitches = computed(() => [
         </label>
       </section>
 
-      <section aria-labelledby="search-heading">
-        <h2 id="search-heading">
-          {{ t('搜索与链接', 'Search & links') }}
+      <section aria-labelledby="links-heading">
+        <h2 id="links-heading">
+          {{ t('链接', 'Links') }}
         </h2>
-        <SettingSelection v-model="draft.search" :title="t('默认搜索引擎', 'Default search engine')" :options="searchOptions" />
-        <label v-for="item in searchSwitches" :key="item.key" class="switch-row">
-          <span>{{ item.label }}</span>
-          <input v-model="draft[item.key]" type="checkbox" role="switch">
+        <label class="switch-row">
+          <span>{{ t('在新标签页打开链接', 'Open links in a new tab') }}</span>
+          <input v-model="draft.openInNewTab" type="checkbox" role="switch">
         </label>
       </section>
     </div>
