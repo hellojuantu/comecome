@@ -18,4 +18,9 @@ export const iconStyleList: IconStyleSetting[] = [
     enName: 'Gray',
     value: { name: '灰白', enName: 'Gray', style: { opacity: '0.7', filter: 'grayscale(72%)' } },
   },
+  {
+    name: '隐藏',
+    enName: 'None',
+    value: { name: '隐藏', enName: 'None', style: {} },
+  },
 ]

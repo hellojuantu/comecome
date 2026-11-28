@@ -1,29 +1,45 @@
 import type { Category, Group, Site } from '@/types'
+import { filterCatalog, restoreCatalogMetadata } from '@/domain/catalog'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
   addCategory,
   addGroup,
   addSite,
+  copySiteTree,
   deleteCategory,
   deleteGroup,
   deleteSite,
+  readSiteTree,
   updateCategory,
   updateGroup,
   updateSite,
 } from '@/domain/site-tree'
 
 function loadData(): Category[] | undefined {
-  return parseStoredJson<Category[]>(localStorage.getItem('cache'))
+  return readSiteTree(parseStoredJson<unknown>(localStorage.getItem('cache')))
 }
 export const useSiteStore = defineStore('site', () => {
-  const data = ref<Category[]>(loadData() || copyPreset().data)
+  const settingStore = useSettingStore()
+  const factory = copyPreset().data
+  const cached = loadData()
+  const saved = ref(cached ? restoreCatalogMetadata(cached, factory) : factory)
+  const draft = ref<Category[]>()
+  const data = computed(() => draft.value ?? saved.value)
   const cateIndex = ref(0)
+
+  watch(() => settingStore.isEditingBookmarks, (editing) => {
+    draft.value = editing ? copySiteTree(saved.value) : undefined
+    cateIndex.value = Math.min(cateIndex.value, Math.max(0, data.value.length - 1))
+  }, { immediate: true, flush: 'sync' })
 
   const setCateIndex = (i: number) => cateIndex.value = i
 
-  const cateList = computed(() => data.value.map(cate => ({ id: cate.id, name: cate.name })))
-  const currentCateData = computed(() => data.value[cateIndex.value] || { groupList: [] })
+  const visibleData = computed(() => filterCatalog(saved.value, settingStore.catalogSource))
+  const currentCateData = computed(() => {
+    const source = settingStore.isEditingBookmarks ? data.value : visibleData.value
+    return source[cateIndex.value] ?? { groupList: [] }
+  })
 
   function addSiteAt(groupIndex: number, site: Omit<Site, 'id'> & { id?: number }) {
     addSite(data.value, cateIndex.value, groupIndex, site)
@@ -52,21 +68,21 @@ export const useSiteStore = defineStore('site', () => {
   function deleteCate() {
     deleteCategory(data.value, cateIndex.value)
   }
-  function cachingData() {
-    localStorage.setItem('cache', JSON.stringify(data.value))
-  }
-  function setData(value: Category[]) {
-    data.value = value
+  function saveEdits() {
+    if (draft.value)
+      saved.value = draft.value
   }
 
-  watch(data, () => {
-    cachingData()
-  }, { deep: true })
+  function setData(value: Category[]) {
+    saved.value = restoreCatalogMetadata(value, factory)
+  }
+
+  watch(saved, value => localStorage.setItem('cache', JSON.stringify(value)))
 
   return {
     data,
     cateIndex,
-    cateList,
+    visibleData,
     currentCateData,
     setCateIndex,
     addSite: addSiteAt,
@@ -79,5 +95,6 @@ export const useSiteStore = defineStore('site', () => {
     deleteGroup: deleteGroupAt,
     deleteCate,
     setData,
+    saveEdits,
   }
 })

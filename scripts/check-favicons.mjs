@@ -8,19 +8,21 @@ assert.equal(siteHost(''), null)
 
 const jd = faviconCandidates('https://www.jd.com/', '')
 assert.equal(jd[0], '/site/jd.com.svg')
-assert.equal(jd[1], 'https://0x3.com/icon?host=jd.com')
-assert.ok(jd[2].startsWith('https://t3.gstatic.com/faviconV2?'))
+assert.ok(jd.includes('https://0x3.com/icon?host=jd.com'))
+assert.ok(jd.at(-1).startsWith('https://t3.gstatic.com/faviconV2?'))
 assert.ok(jd.every(url => !url.includes('iowen')))
 
 const github = faviconCandidates('https://github.com/')
-assert.equal(github[0], 'https://0x3.com/icon?host=github.com')
+assert.equal(github[0], '/site/github.com.svg')
+assert.equal(github[1], 'https://0x3.com/icon?host=github.com')
 
 const custom = faviconCandidates('https://github.com/', 'https://example.com/a.png')
 assert.equal(custom[0], 'https://example.com/a.png')
 assert.equal(custom[1], github[0])
 
+const sheets = new Map()
 const preset = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
-const hosts = []
+const hosts = new Set()
 for (const category of preset.data) {
   for (const group of category.groupList) {
     for (const site of group.siteList) {
@@ -29,55 +31,18 @@ for (const category of preset.data) {
       const candidates = faviconCandidates(site.url, site.favicon)
       assert.ok(candidates.length >= 2, site.url)
       assert.ok(candidates.every(url => !url.includes('iowen')), site.url)
-      hosts.push(host)
+      const first = candidates[0]
+      assert.ok(first.startsWith('/site/'), `Missing bundled icon for ${site.url}`)
+      const file = new URL(first, 'https://comecome.invalid')
+      const path = file.pathname
+      const fragment = file.hash.slice(1)
+      if (!sheets.has(path))
+        sheets.set(path, readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8'))
+      if (fragment)
+        assert.ok(sheets.get(path).includes(`<view id="${fragment}" `), host)
+      hosts.add(host)
     }
   }
 }
 
-const unique = [...new Set(hosts)]
-let ok = 0
-const failed = []
-
-async function imageOk(url) {
-  if (url.startsWith('/'))
-    return true
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
-  const type = response.headers.get('content-type') || ''
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  return response.ok && type.startsWith('image/') && bytes.length > 32
-}
-
-async function check(host) {
-  const candidates = faviconCandidates(`https://${host}/`)
-  const errors = []
-  for (const url of candidates) {
-    try {
-      if (await imageOk(url))
-        return null
-      errors.push(`${url} not-image`)
-    }
-    catch (error) {
-      errors.push(`${url} ${error.name}`)
-    }
-  }
-  return `${host} ${errors.join(' | ')}`
-}
-
-const queue = unique.slice()
-const workers = Array.from({ length: 6 }, async () => {
-  while (queue.length) {
-    const host = queue.shift()
-    const failure = await check(host)
-    if (failure)
-      failed.push(failure)
-    else
-      ok += 1
-  }
-})
-await Promise.all(workers)
-
-console.log(`preset hosts ${unique.length}, icons ${ok}, failed ${failed.length}`)
-for (const line of failed)
-  console.log(line)
-
-assert.equal(failed.length, 0)
+console.log(`Bundled icons verified for ${hosts.size} preset hosts.`)

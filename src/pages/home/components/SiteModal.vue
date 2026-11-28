@@ -1,8 +1,9 @@
 <script setup lang="ts">
 const modalStore = useModalStore()
+const { t } = useSettingStore()
 const errorInput = ref(false)
 
-function handleAllCommit(e: Event) {
+function handleAllCommit() {
   if (modalStore.inputValues.name.length <= 0 ||
       ('site' === modalStore.target && modalStore.inputValues.url.length <= 0)) {
     errorInput.value = true
@@ -18,27 +19,25 @@ function handleAllCommit(e: Event) {
   <n-modal
     v-model:show="modalStore.modalVisible"
     preset="dialog"
-    title="Dialog"
+    :title="modalStore.title"
+    :aria-label="modalStore.title"
     :show-icon="false"
     :closable="false"
     :auto-focus="true"
     :on-after-leave="modalStore.clearInput"
   >
-    <template #header>
-      <div>{{ modalStore.title }}</div>
-    </template>
     <div>
       <n-input
         :status="errorInput && modalStore.inputValues.name.length <= 0 ? 'error' : 'success'"
         v-model:value="modalStore.inputValues.name"
-        placeholder="名称"
+        :placeholder="t('名称', 'Name')"
         my-8
         @keydown.enter="handleAllCommit"
       />
       <n-input
         v-if="modalStore.target === 'site'"
         v-model:value="modalStore.inputValues.url"
-        placeholder="链接"
+        :placeholder="t('链接', 'URL')"
         my-8
         @keydown.enter="handleAllCommit"
         :status="errorInput && modalStore.inputValues.url.length <= 0 ? 'error' : 'success'"
@@ -46,7 +45,7 @@ function handleAllCommit(e: Event) {
       <n-input
         v-if="modalStore.target === 'site'"
         v-model:value="modalStore.inputValues.favicon"
-        placeholder="图标链接（选填）"
+        :placeholder="t('图标链接（选填）', 'Icon URL (optional)')"
         my-8
         @keydown.enter="handleAllCommit"
       />
@@ -54,13 +53,13 @@ function handleAllCommit(e: Event) {
     <template #action>
       <div flex gap-x-12>
         <n-button @click="modalStore.handleCancel">
-          取消
+          {{ t('取消', 'Cancel') }}
         </n-button>
         <n-button v-if="modalStore.action === 'update'" type="error" @click="modalStore.handleDelete">
-          删除
+          {{ t('删除', 'Delete') }}
         </n-button>
         <n-button type="primary" text-color='#ffffff' @click="handleAllCommit">
-          确认
+          {{ t('确认', 'Save') }}
         </n-button>
       </div>
     </template>

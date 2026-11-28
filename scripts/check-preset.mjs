@@ -3,6 +3,11 @@ import { mergeSettings } from '../src/domain/settings-merge.ts'
 
 const factory = {
   theme: 'MoonWhite',
+  locale: 'auto',
+  catalogSource: 'language',
+  autocomplete: true,
+  openInNewTab: true,
+  showBanner: true,
   search: 'Bing',
   iconStyle: 'Plain',
   siteStyle: 'auto',
@@ -26,5 +31,16 @@ const full = mergeSettings(factory, {
 })
 assert.equal(full.search, 'Baidu')
 assert.equal(full.siteStyle, 'dark')
+
+const updated = mergeSettings(factory, {
+  ...full, locale: 'en', catalogSource: 'global', autocomplete: false, openInNewTab: false, showBanner: false,
+})
+assert.equal(updated.locale, 'en')
+assert.equal(updated.catalogSource, 'global')
+assert.equal(updated.autocomplete, false)
+assert.equal(updated.openInNewTab, false)
+assert.equal(updated.showBanner, false)
+assert.deepEqual(mergeSettings(factory, { locale: 'invalid', openInNewTab: 'false' }), factory)
+assert.deepEqual(mergeSettings(factory, []), factory)
 
 console.log('preset merge check passed')

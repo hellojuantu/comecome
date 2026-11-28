@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node scripts/check-favicons.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky install"
@@ -18,7 +18,6 @@
     "@vueuse/core": "^10.0.2",
     "axios": "^1.4.0",
     "axios-jsonp": "^1.0.4",
-    "dayjs": "^1.11.7",
     "pinia": "^2.0.32",
     "vue": "^3.2.47",
     "vue-router": "^4.1.6",

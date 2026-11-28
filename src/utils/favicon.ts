@@ -1,9 +1,4 @@
-const LOCAL_ICONS: Record<string, string> = {
-  'clougence.com': '/site/clougence.com.svg',
-  'jd.com': '/site/jd.com.svg',
-  'taobao.com': '/site/taobao.com.svg',
-  'pinduoduo.com': '/site/pinduoduo.com.svg',
-}
+import { bundledFaviconFiles } from './bundled-favicons.js'
 
 export function siteHost(url: string): string | null {
   const trimmed = url.trim()
@@ -38,7 +33,7 @@ export function faviconCandidates(url: string, custom?: string): string[] {
   if (!host)
     return list
 
-  const local = LOCAL_ICONS[host]
+  const local = bundledFaviconFiles.get(host)
   if (local && !list.includes(local))
     list.push(local)
 
@@ -53,13 +48,10 @@ export function getFaviconUrl(url: string): string {
   return faviconCandidates(url)[0] ?? ''
 }
 
-export function getRandomDarkColor() {
-  const ranges = [64, 128, 256]
-  const rRange = ranges[Math.floor(Math.random() * ranges.length)]
-  const gRange = ranges[Math.floor(Math.random() * ranges.length)]
-  const bRange = ranges[Math.floor(Math.random() * ranges.length)]
-  const r = Math.floor(Math.random() * rRange).toString(16).padStart(2, '0')
-  const g = Math.floor(Math.random() * (gRange === 256 ? gRange * 0.8 : gRange)).toString(16).padStart(2, '0')
-  const b = Math.floor(Math.random() * bRange).toString(16).padStart(2, '0')
-  return `#${r}${g}${b}`
+export function faviconColor(key: string) {
+  let hash = 0
+  for (const character of key)
+    hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0
+
+  return `hsl(${hash % 360} 38% 38%)`
 }

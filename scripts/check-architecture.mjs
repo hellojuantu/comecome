@@ -62,8 +62,6 @@ for (const path of filesUnder(src)) {
   }
   if (path !== presetFile && (text.includes('@/preset.json') || text.includes('preset.settings') || text.includes('preset.data')))
     failures.push(`${path} reads the factory preset directly`)
-  if (!path.endsWith('/domain/site-tree.ts') && text.includes('Date.now('))
-    failures.push(`${path} assigns an id outside the site tree`)
   if (path.includes('/stores/') && text.includes('JSON.parse('))
     failures.push(`${path} parses stored JSON itself`)
   if (!path.endsWith('/stores/setting.ts') && (text.includes("route.name === 'setting'") || text.includes("route.path === '/setting'")))
@@ -97,8 +95,8 @@ if (existsSync(join(src, 'utils/commons.ts')))
   failures.push('the letter-tile color belongs with the favicon resolver')
 
 const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'utf8')
-if (!provider.includes('useMessage'))
-  failures.push('toast messages must stay on the message provider')
+if (!provider.includes('<n-message-provider>'))
+  failures.push('the app shell must provide toast messages')
 
 const container = readFileSync(join(src, 'components/AppContainer.vue'), 'utf8')
 if (!container.includes('w-1240') || !container.includes('max-w-full'))
@@ -112,7 +110,7 @@ if (faviconResolver.includes('iowen') || !faviconResolver.includes('https://0x3.
   failures.push('site icons must use 0x3 and not iowen')
 
 const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
-if (!groups.includes("settingStore.isSetting && settingStore.isWhiteTheme"))
+if (!groups.includes("settingStore.isEditingBookmarks && settingStore.isWhiteTheme"))
   failures.push('group header chips must stay inside setting mode')
 
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')

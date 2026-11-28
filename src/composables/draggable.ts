@@ -5,7 +5,7 @@ export function useDrag() {
 
   const draggableOptions = computed(() => ({
     animation: 200,
-    disabled: !settingStore.isSetting,
+    disabled: !settingStore.isEditingBookmarks,
     ghostClass: 'ghost',
     forceFallback: true,
     delay: isSmScreen.value ? 0 : 100,

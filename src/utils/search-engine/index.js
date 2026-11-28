@@ -13,7 +13,7 @@ const ENGINES = {
 }
 
 function complete(eng, wd, callback) {
-  return ENGINES[eng].complete(wd, callback)
+  return ENGINES[eng]?.complete(wd, callback)
 }
 
 export default {

@@ -1,4 +1,12 @@
+export type Language = 'zh-CN' | 'en'
+export type CatalogSource = 'all' | 'mainland' | 'global'
+
 export interface Settings {
+  catalogSource: CatalogSource | 'language'
+  locale: Language | 'auto'
+  autocomplete: boolean
+  openInNewTab: boolean
+  showBanner: boolean
   theme: string
   search: string
   iconStyle: string
@@ -35,7 +43,7 @@ export interface Search {
 export interface IconStyle {
   name: string
   enName: string
-  style: Partial<CSSStyleDeclaration>
+  style: { opacity?: string, filter?: string }
 }
 
 export interface DarkMode {

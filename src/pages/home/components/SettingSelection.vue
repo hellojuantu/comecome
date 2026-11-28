@@ -1,41 +1,67 @@
 <script setup lang="ts">
-const props = defineProps({
-  title: {
-    type: String,
-    required: true,
-  },
-  options: {
-    type: Array,
-    required: true,
-  },
-  modelValue: {
-    type: [String, Number],
-    required: true,
-  },
-})
+defineProps<{
+  title: string
+  options: { label: string, value: string }[]
+  modelValue: string
+}>()
 
-const emits = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>()
 
-defineOptions({
-  inheritAttrs: false,
-})
-
-const modelValue = computed({
-  get: () => props.modelValue,
-  set: val => emits('update:modelValue', val),
-})
+function update(event: Event) {
+  if (event.target instanceof HTMLSelectElement)
+    emit('update:modelValue', event.target.value)
+}
 </script>
 
 <template>
-  <div>
-    <div text="14" overflow-hidden w-20p w-90 mb-10>
-      {{ title }}
-    </div>
-    <n-select
-      v-model:value="modelValue"
-      :options="options as any"
-      v-bind="$attrs"
-      :show-checkmark="false"
-    />
-  </div>
+  <label class="choice">
+    <span>{{ title }}</span>
+    <span class="choice-control">
+      <select :aria-label="title" :value="modelValue" @change="update">
+        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+      </select>
+    </span>
+  </label>
 </template>
+
+<style scoped>
+.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 48%);
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.choice-control { position: relative; min-width: 0; }
+.choice-control::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+.choice select {
+  appearance: none;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 26px 5px 11px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-c);
+  background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c));
+  font: inherit;
+  cursor: pointer;
+}
+.choice select:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
+.choice select:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (forced-colors: active) {
+  .choice select { appearance: auto; border: 1px solid; }
+  .choice-control::after { display: none; }
+}
+</style>

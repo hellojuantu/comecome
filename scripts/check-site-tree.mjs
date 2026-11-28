@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addCategory, addGroup, addSite, deleteSite, ensureHttps, updateSite } from '../src/domain/site-tree.ts'
+import { addCategory, addGroup, addSite, deleteSite, ensureHttps, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
 function sample() {
   return [{
@@ -51,3 +51,11 @@ assert.equal(removed[0].groupList[1].siteList.length, 0)
 assert.equal(removed[0].groupList[0].siteList.length, 1)
 
 console.log('site tree check passed')
+
+assert.equal(readSiteTree({ bad: true }), undefined)
+assert.deepEqual(readSiteTree([]), [])
+const relativeIcon = sample()
+relativeIcon[0].groupList[0].siteList[0].favicon = 'icons/bookmark.png'
+assert.deepEqual(readSiteTree(relativeIcon), relativeIcon)
+relativeIcon[0].groupList[0].siteList[0].favicon = 'javascript:alert(1)'
+assert.equal(readSiteTree(relativeIcon), undefined)

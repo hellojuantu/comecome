@@ -1,20 +1,27 @@
 export type ActionType = 'add' | 'update'
 export type ActionTarget = 'cate' | 'group' | 'site'
 
-const ACTION_NAME = {
-  add: '添加',
-  update: '编辑',
-}
-const TARGET_NAME = {
-  cate: '分类',
-  group: '分组',
-  site: '网页',
-}
+const ACTION_LABEL = {
+  add: ['添加', 'Add'],
+  update: ['编辑', 'Edit'],
+} as const
+
+const TARGET_LABEL = {
+  cate: ['分类', 'category'],
+  group: ['分组', 'group'],
+  site: ['站点', 'bookmark'],
+} as const
+
 export const useModalStore = defineStore('modal', () => {
   const modalVisible = ref(false)
   const action = ref<ActionType>('add')
   const target = ref<ActionTarget>('site')
-  const title = computed(() => ACTION_NAME[action.value] + TARGET_NAME[target.value])
+  const settingStore = useSettingStore()
+  const title = computed(() => {
+    const [zhAction, enAction] = ACTION_LABEL[action.value]
+    const [zhTarget, enTarget] = TARGET_LABEL[target.value]
+    return settingStore.t(zhAction + zhTarget, `${enAction} ${enTarget}`)
+  })
 
   const siteStore = useSiteStore()
   const editGroupIndex = ref(-1)
@@ -43,10 +50,8 @@ export const useModalStore = defineStore('modal', () => {
       inputValues.bgColor = site.bgColor ?? ''
       return
     }
-    if (actionTarget === 'group')
-      inputValues.name = category.groupList[groupIndex].name
-    else
-      inputValues.name = category.name
+    const item = actionTarget === 'group' ? category.groupList[groupIndex] : category
+    inputValues.name = settingStore.t(item.name, item.enName ?? item.name)
   }
 
   const commitHandler = {

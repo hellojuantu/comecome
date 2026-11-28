@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import draggable from 'vuedraggable'
+import CatalogList from './CatalogList.vue'
 import type { Category } from '@/types'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
 const settingStore = useSettingStore()
+const { t } = settingStore
+
+function categoryLabel(category: Category) {
+  return settingStore.locale === 'en' ? category.enName ?? category.name : category.name
+}
 
 function handleCateClick(cateIndex: number) {
-  if (settingStore.isSetting && siteStore.cateIndex === cateIndex) {
+  if (settingStore.isEditingBookmarks && siteStore.cateIndex === cateIndex) {
     modalStore.showModal('update', 'cate')
   } else {
     siteStore.setCateIndex(cateIndex)
@@ -16,35 +21,17 @@ function handleCateClick(cateIndex: number) {
 
 const { draggableOptions, handleStart, handleEnd } = useDrag()
 
-function handleDragEnd(e: any) {
+function handleDragEnd(event: { newIndex?: number }) {
   handleEnd()
-  const { oldIndex, newIndex } = e
-  const { cateIndex } = siteStore
-  if (oldIndex === cateIndex && newIndex !== cateIndex) {
-    siteStore.setCateIndex(newIndex)
-  } else {
-    if ((oldIndex < cateIndex && newIndex < cateIndex) ||
-          (oldIndex > cateIndex && newIndex > cateIndex)) {
-      return
-    }
-
-    if (oldIndex < cateIndex) {
-      siteStore.setCateIndex(cateIndex - 1)
-    } else if (oldIndex > cateIndex) {
-      siteStore.setCateIndex(cateIndex + 1)
-    }
-  }
+  if (event.newIndex !== undefined)
+    siteStore.setCateIndex(event.newIndex)
 }
 </script>
 
 <template>
-  <section 
-    :class="{
-      'nav__items': !settingStore.isSetting
-    }"
-    flex-center text-14 pb-16 md="text-15 pb-32" lg="text-15 pb-32">
-    <draggable
-      class="flex gap-x-12"
+  <nav :aria-label="t('站点分类', 'Bookmark categories')">
+    <CatalogList
+      class="category-list"
       :list="siteStore.data"
       item-key="id"
       :component-data="{
@@ -52,41 +39,75 @@ function handleDragEnd(e: any) {
         type: 'transition-group',
       }"
       v-bind="draggableOptions"
+      :delay="150"
+      direction="horizontal"
       @start="handleStart"
       @end="handleDragEnd"
-      style="overflow: scroll; white-space: nowrap;"
     >
       <template #item="{ element: cate, index: i }: { element: Category, index: number }">
-        <div
-          class="dragging cate-tab"
+        <button
+          type="button"
+          class="cate-tab"
+          :aria-pressed="siteStore.cateIndex === i"
           :class="{
-            'text-$primary-light-c hover:text-$text-c': siteStore.cateIndex !== i && settingStore.isWhiteTheme && !settingStore.isSetting,
-            'border-$text-c text-$text-c': siteStore.cateIndex === i && settingStore.isWhiteTheme && !settingStore.isSetting,
-            'border-$primary-c text-$primary-c': siteStore.cateIndex === i && !settingStore.isWhiteTheme && !settingStore.isSetting,
-            'hover:text-$primary-c': !settingStore.isWhiteTheme && !settingStore.isSetting,
-            'cate-underline': !settingStore.isSetting,
-            'cate-chip': settingStore.isSetting,
-            'site--select': siteStore.cateIndex === i && settingStore.isSetting,
+            'text-$primary-light-c hover:text-$text-c': siteStore.cateIndex !== i && settingStore.isWhiteTheme && !settingStore.isEditingBookmarks,
+            'border-$text-c text-$text-c': siteStore.cateIndex === i && settingStore.isWhiteTheme && !settingStore.isEditingBookmarks,
+            'border-$primary-c text-$primary-c': siteStore.cateIndex === i && !settingStore.isWhiteTheme && !settingStore.isEditingBookmarks,
+            'hover:text-$primary-c': !settingStore.isWhiteTheme && !settingStore.isEditingBookmarks,
+            'cate-underline': !settingStore.isEditingBookmarks,
+            'cate-chip': settingStore.isEditingBookmarks,
+            'site--select': siteStore.cateIndex === i && settingStore.isEditingBookmarks,
           }"
           cursor-pointer transition-color duration-300 shrink-0
           @click="handleCateClick(i)"
         >
-          {{ cate.name }}
-        </div>
+          {{ categoryLabel(cate) }}
+        </button>
       </template>
-    </draggable>
-    <button v-if="settingStore.isSetting" class="add-chip" type="button" @click="modalStore.showModal('add', 'cate')">+</button>
-  </section>
+    </CatalogList>
+    <button v-if="settingStore.isEditingBookmarks" class="add-chip" type="button" :aria-label="t('添加分类', 'Add category')" @click="modalStore.showModal('add', 'cate')">+</button>
+  </nav>
 </template>
 
 <style lang="scss" scoped>
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 17px;
+  font-size: 15px;
+}
+
+.category-list {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
 .cate-tab {
-  padding: 4px 8px;
+  flex: 0 0 auto;
+  min-height: 35px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-c-1);
+  font: inherit;
   text-align: center;
 }
 
+.cate-tab[aria-pressed="true"] {
+  color: var(--text-c);
+  background: var(--site-hover-c);
+  font-weight: 600;
+}
+
 .cate-underline {
-  border-bottom: 2px solid transparent;
+  border: 1px solid transparent;
 }
 
 .cate-chip {
@@ -102,7 +123,7 @@ function handleDragEnd(e: any) {
 .add-chip {
   width: 36px;
   height: 36px;
-  margin-left: 12px;
+  flex-shrink: 0;
   border: 1px dashed var(--setting-border-c);
   border-radius: 4px;
   background: transparent;
@@ -112,7 +133,5 @@ function handleDragEnd(e: any) {
   cursor: pointer;
 }
 
-.nav__items {
-  padding-bottom: 8rem;
-}
+
 </style>

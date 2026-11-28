@@ -28,4 +28,24 @@ export const searchList: SearchSetting[] = [
     enName: 'Wikipedia',
     value: { name: '维基百科', enName: 'Wikipedia', url: 'https://zh.wikipedia.org/w/index.php', key: 'search', favicon: '/svg/wikipedia.svg' },
   },
+  {
+    name: '360 搜索',
+    enName: '360 Search',
+    value: { name: '360 搜索', enName: '360 Search', url: 'https://www.so.com/s', key: 'q', favicon: '' },
+  },
+  {
+    name: '雅虎',
+    enName: 'Yahoo',
+    value: { name: '雅虎', enName: 'Yahoo', url: 'https://search.yahoo.com/search', key: 'p', favicon: '' },
+  },
+  {
+    name: 'DuckDuckGo',
+    enName: 'DuckDuckGo',
+    value: { name: 'DuckDuckGo', enName: 'DuckDuckGo', url: 'https://duckduckgo.com/', key: 'q', favicon: '' },
+  },
+  {
+    name: 'Ecosia',
+    enName: 'Ecosia',
+    value: { name: 'Ecosia', enName: 'Ecosia', url: 'https://www.ecosia.org/search', key: 'q', favicon: '' },
+  },
 ]

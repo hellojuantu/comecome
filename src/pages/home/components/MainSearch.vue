@@ -1,200 +1,140 @@
 <script setup lang="ts">
 import { vOnClickOutside } from '@vueuse/components'
-import type { Search } from '@/types'
 import { getFaviconUrl, searchList } from '@/utils'
-import searchEngine from '@/utils/search-engine';
 
-const settingStore = useSettingStore()
+const settings = useSettingStore()
+const input = ref<HTMLInputElement>()
+const query = ref('')
+const selectedIndex = ref(-1)
+const suggestions = ref<string[]>([])
+const engineName = ref(settings.settings.search)
+const engine = computed(() => searchList.find(item => item.enName === engineName.value) ?? searchList[0])
+const placeholder = computed(() => settings.t(`用${engine.value.name}搜索`, `Search with ${engine.value.enName}`))
+const active = ref(false)
+let request = 0
+const displayQuery = computed({
+  get: () => suggestions.value[selectedIndex.value] ?? query.value,
+  set(value: string) {
+    selectedIndex.value = -1
+    query.value = value
+  },
+})
 
-const keyword = ref('')
-
-const currentIndex = ref(0)
-
-const showKeyDownSel = ref(false)
-
-const noticeKeyList = ref<string[]>([])
-
-const selectedIndex = ref(0)
-
-function initCurrentIndex() {
-  const index = searchList.findIndex(search => search.enName === settingStore.settings.search)
-  currentIndex.value = index >= 0 ? index : 0
+function dismissSuggestions() {
+  request++
+  suggestions.value = []
+  selectedIndex.value = -1
 }
 
-watch(() => settingStore.settings.search, () => {
-  initCurrentIndex()
-}, { immediate: true })
-
-function search() {
-  if (!keyword.value.trim()) {
+const suggest = useDebounceFn(async (token: number, name: string, term: string) => {
+  if (token !== request)
     return
-  }
-  const currentSearch = searchList[currentIndex.value]
-  window.open(`${currentSearch.value.url}?${currentSearch.value.key}=${encodeURIComponent(keyword.value)}`)
-  clearNoticeKey()
-  searchInputRef.value?.blur()
-}
 
-function _getFavicon(search: Search) {
-  return search.favicon || getFaviconUrl(search.url)
-}
-
-function changeSearch(i: number) {
-  currentIndex.value = i
-  toggleSelection()
-}
-
-const selectionVisible = ref(false)
-
-// Don't use 'useClickOutside' because it will still trigger the click event when the selection is closed
-function toggleSelection() {
-  selectionVisible.value = !selectionVisible.value
-}
-
-const { iconStyle } = useIconStyle()
-
-const searchInputRef = ref<HTMLInputElement>()
-
-function handleCloseClick() {
-  keyword.value = ''
-  searchInputRef.value?.focus()
-}
-
-function handleInput(e: Event) {
-  if (!keyword.value.trim()) {
-    clearNoticeKey()
-    return
-  }
-  showKeyDownSel.value = true
-  selectedIndex.value = 0
-  requestEngApi()
-}
-
-interface Params {
-  eng: string,
-  list: string[];
-  wd: string,
-}
-
-const requestEngApi = useDebounceFn(() => {
-  const curSearch = searchList[currentIndex.value]
-  searchEngine.complete(curSearch.enName, keyword.value, (params: Params) => {
-    if (keyword.value.trim().length === 0) {
+  try {
+    const { default: searchEngine } = await import('@/utils/search-engine')
+    if (token !== request)
       return
-    }
-    noticeKeyList.value.splice(0, noticeKeyList.value.length || 0)
-    noticeKeyList.value.push(keyword.value, ...params.list)
-  })
-}, 100)
-
-function jumpSearch(i: number) {
-  keyword.value = noticeKeyList.value[i]
-  search()
-}
-
-function clearNoticeKey() {
-  showKeyDownSel.value = false
-  noticeKeyList.value.splice(0, noticeKeyList.value.length || 0)
-  selectedIndex.value = 0
-  noticeKeyList.value.push(keyword.value)
-}
-
-function keyNext(e: Event) {
-  e.preventDefault()
-  selectedIndex.value = (selectedIndex.value + 1) % noticeKeyList.value.length || 0
-  keyword.value = noticeKeyList.value[selectedIndex.value]
-}
-
-function keyPrev(e: Event) {
-  e.preventDefault()
-  selectedIndex.value = (selectedIndex.value - 1 + noticeKeyList.value.length) % noticeKeyList.value.length || 0
-  keyword.value = noticeKeyList.value[selectedIndex.value]
-}
-
-function handleKeyRecommend(e: Event) {
-  let clickedInput = e.target == searchInputRef.value
-  if (clickedInput) {
-    return
+    searchEngine.complete(name, term, (result: { wd: string, list: string[] }) => {
+      if (token !== request || !settings.settings.autocomplete || !active.value || query.value.trim() !== term)
+        return
+      if (typeof result.wd === 'string' && result.wd.trim().toLowerCase() !== term.toLowerCase())
+        return
+      suggestions.value = [...new Set(result.list.filter(value => typeof value === 'string' && value.trim() !== ''))]
+    })
   }
-  clearNoticeKey()
+  catch {
+    // A failed suggestion request leaves ordinary search available.
+  }
+}, 120)
+
+watch(() => settings.settings.search, value => { engineName.value = value })
+watch([query, engineName, active, () => settings.settings.autocomplete], () => {
+  dismissSuggestions()
+  const term = query.value.trim()
+  if (term && active.value && settings.settings.autocomplete)
+    suggest(request, engineName.value, term)
+}, { flush: 'sync' })
+
+function closeSuggestions() {
+  active.value = false
+  dismissSuggestions()
 }
 
-function handleHover(i: number) {
-  selectedIndex.value = i
+function search(value = displayQuery.value) {
+  const term = value.trim()
+  if (!term)
+    return
+  const url = new URL(engine.value.value.url)
+  url.searchParams.set(engine.value.value.key, term)
+  query.value = term
+  closeSuggestions()
+  input.value?.blur()
+  if (settings.settings.openInNewTab)
+    window.open(url.href, '_blank', 'noopener,noreferrer')
+  else
+    window.location.assign(url.href)
 }
 
-function handleLeave() {
-  selectedIndex.value = 0
+function navigateSuggestions(event: KeyboardEvent, step: number) {
+  if (event.isComposing || suggestions.value.length === 0)
+    return
+  event.preventDefault()
+  const count = suggestions.value.length + 1
+  selectedIndex.value = (selectedIndex.value + 1 + step + count) % count - 1
 }
 
-function handleFocus(e: Event) {
-  handleInput(new Event('input'))
-}
-
-function setActive(i: number) {
-  selectedIndex.value = i
-}
-
-function setInactive(i: number) {
-  selectedIndex.value = 0
+function submit(event: KeyboardEvent) {
+  if (!event.isComposing && event.keyCode !== 229)
+    search()
 }
 </script>
 
 <template>
-  <div my-32 flex-center>
-    <div flex bg-gray-200 h-44 class="search" dark="bg-18181a" style="position: relative;">
-      <div @mouseleave="handleLeave()" v-show="showKeyDownSel" v-on-click-outside="handleKeyRecommend" absolute z-9 class="search-sel" style="top: 100%; width: 100%; height: 10rem;">
-        <!-- keys recommend -->
-        <div z-9 bg-fff l-0 t-100p dark="border-grey-8 bg-18181a">
-          <div v-for="(item, i) in noticeKeyList.slice(1)" :key="i + 1" text-14 md="text-15" lg="text-15" p-5
-            @mouseover="handleHover(i + 1)"
-            @click="jumpSearch(i + 1)"
-            @touchstart="setActive(i + 1)"
-            @touchend="setInactive(i + 1)"
-            :class="{ 'bg-$site-hover-c': i + 1 === selectedIndex }">
-            <div flex-left gap-x-8 style="margin: 0.75rem; margin-left: 2rem;">
-              <div>{{ item }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div v-on-click-outside="() => selectionVisible = false" relative flex-center w-44 class="search-sel">
-        <div class="search-img" style="width: inherit; height: inherit;" @click="toggleSelection">
-          <img decoding="async" loading=lazy :src="_getFavicon(searchList[currentIndex].value)" :style="iconStyle" cursor-pointer circle h-26 w-26
-            style="opacity: 0.8;filter: saturate(64%);margin: auto;position: relative;top: 50%;transform: translateY(-50%);">
-        </div>
-        <!-- Search engine selector -->
-        <div v-show="selectionVisible" absolute z-9 border-2 bg-fff l-0 t-100p w-200
-          dark="border-black-20 bg-$dark-main-bg-c">
-          <div v-for="(item, i) in searchList" :key="i" flex cursor-pointer items-center justify-between text-14 md="text-15" lg="text-15" p-5
-            hover="bg-$site-hover-c" @click="changeSearch(i)">
-            <div flex-center gap-x-8 style="margin: 0.75rem; margin-left: 2rem;">
-              <img decoding="async" loading=lazy :src="_getFavicon(item.value)" :style="iconStyle" circle h-20 w-20>
-              <div>{{ item.name }}</div>
-            </div>
-            <div v-if="currentIndex === i" i-carbon:checkmark text-18 />
-          </div>
-        </div>
-      </div>
-      <div flex items-center w-320>
-        <input ref="searchInputRef" v-model="keyword" h-full w-full bg-inherit op-80 text="15 text-$text-c-1"
-          dark="text-$text-dark-c-1"
-          @keydown.enter="search"
-          @input="handleInput"
-          @focus="handleFocus"
-          @keydown.down.exact="keyNext"
-          @keydown.up.exact="keyPrev"
-          @keydown.ctrl.n.exact="keyNext"
-          @keydown.ctrl.p.exact="keyPrev">
-      </div>
-      <div v-if="keyword?.length > 0" flex-center w-44>
-        <div hover="op-80" i-carbon:close mx-0 h-18 w-18 cursor-pointer op-40 transition duration-300 @click="handleCloseClick" />
-      </div>
-      <div v-if="keyword?.length == 0" flex-center w-44 cursor-pointer class="search-img" @click="search">
-        <svg viewBox="0 0 32 32" h-18 w-18 aria-hidden="true" style="color: var(--primary-c); opacity: 0.8;">
-          <path fill="currentColor" d="m29 27.586l-7.552-7.552a11.018 11.018 0 1 0-1.414 1.414L27.586 29ZM4 13a9 9 0 1 1 9 9a9.01 9.01 0 0 1-9-9Z" />
-        </svg>
-      </div>
+  <div class="search-wrap">
+    <div v-on-click-outside="closeSuggestions" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) closeSuggestions() }">
+      <label class="engine-picker" :title="settings.t('切换搜索引擎', 'Choose search engine')">
+        <img v-if="settings.settings.iconStyle !== 'None'" alt="" :src="engine.value.favicon || getFaviconUrl(engine.value.url)" :style="settings.iconStyle">
+        <span v-else class="engine-initial" aria-hidden="true">{{ engine.enName[0] }}</span>
+        <select v-model="engineName" :aria-label="settings.t('搜索引擎', 'Search engine')" @change="input?.focus()">
+          <option v-for="item in searchList" :key="item.enName" :value="item.enName">{{ settings.t(item.name, item.enName) }}</option>
+        </select>
+      </label>
+      <input ref="input" v-model="displayQuery" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
+        role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="suggestions.length > 0"
+        :aria-activedescendant="selectedIndex < 0 ? undefined : 'web-option-' + selectedIndex"
+        @focus="active = true" @input="active = true" @keydown.enter="submit"
+        @keydown.down.exact="navigateSuggestions($event, 1)" @keydown.up.exact="navigateSuggestions($event, -1)"
+        @keydown.ctrl.n.exact="navigateSuggestions($event, 1)" @keydown.ctrl.p.exact="navigateSuggestions($event, -1)"
+        @keydown.esc="dismissSuggestions">
+      <button v-if="query" type="button" class="search-action clear-query" :aria-label="settings.t('清空搜索', 'Clear search')" @click="query = ''; input?.focus()">
+        <span i-carbon:close aria-hidden="true" />
+      </button>
+      <button type="button" class="search-action" :aria-label="settings.t('搜索', 'Search')" @click="search()">
+        <span i-carbon:search aria-hidden="true" />
+      </button>
+      <ul v-show="suggestions.length" id="web-suggestions" class="suggestions" role="listbox" :aria-label="settings.t('搜索建议', 'Search suggestions')">
+        <li v-for="(item, i) in suggestions" :id="'web-option-' + i" :key="item" role="option" :aria-selected="i === selectedIndex"
+          @pointerdown.prevent @click="search(item)">{{ item }}</li>
+      </ul>
     </div>
   </div>
 </template>
+
+<style scoped>
+.search-wrap { display: flex; justify-content: center; margin: 26px auto; }
+.web-search { position: relative; display: flex; align-items: center; width: min(100%, 460px); min-height: 48px; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 19%, transparent); border-radius: 14px; background: var(--main-bg-c); color: var(--text-c); }
+.web-search:focus-within { border-color: var(--primary-c); }
+.engine-picker, .search-action { position: relative; display: grid; place-items: center; flex: 0 0 38px; height: 38px; color: inherit; border-radius: 8px; }
+.engine-picker img { width: 22px; height: 22px; object-fit: contain; }
+.engine-initial { font-size: 17px; font-weight: 700; }
+.engine-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.engine-picker:focus-within, .search-action:focus-visible { outline: 2px solid var(--primary-c); }
+.web-query { flex: 1; min-width: 0; height: 40px; padding: 0 8px; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.web-query::placeholder { color: var(--text-c-1); opacity: .8; }
+.search-action { font-size: 19px; background: transparent; cursor: pointer; }
+.search-action:hover { background: var(--site-hover-c); }
+.clear-query { font-size: 15px; }
+.suggestions { position: absolute; z-index: 10; inset: calc(100% + 6px) 0 auto; max-height: 36vh; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 10px; background: var(--main-bg-c); box-shadow: 0 6px 18px #0002; }
+.suggestions li { cursor: pointer; padding: 9px 12px; border-radius: 6px; font-size: 15px; line-height: 1.4; }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--site-hover-c); }
+</style>

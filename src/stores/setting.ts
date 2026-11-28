@@ -1,53 +1,89 @@
-import { iconStyleList, searchList, themeList, siteStyleList } from '@/utils'
+import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { Settings, SettingItem } from '@/types'
+import type { CatalogSource, Language, Settings } from '@/types'
+import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
 
-export type SettingKey = keyof Settings
-
-export function loadSettings(): Settings | undefined {
-  return parseStoredJson<Settings>(localStorage.getItem('settings'))
-}
-
-const settingData: { [K in SettingKey]: SettingItem<any>[] } = {
+const settingData = {
   theme: themeList,
   search: searchList,
   iconStyle: iconStyleList,
-  siteStyle: siteStyleList
+  siteStyle: siteStyleList,
+}
+type SettingKey = keyof typeof settingData
+
+export function normalizeSettings(raw: unknown): Settings {
+  const next = initialSettings(raw)
+  const defaults = initialSettings()
+  for (const key of Object.keys(settingData) as SettingKey[]) {
+    if (!settingData[key].some(item => item.enName === next[key]))
+      next[key] = defaults[key]
+  }
+  return next
+}
+
+function loadSettings(): Settings {
+  return normalizeSettings(parseStoredJson<unknown>(localStorage.getItem('settings')))
 }
 
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
-  const isSetting = computed(() => route.name === 'setting')
+  const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
+  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value)
+  const settings = reactive(loadSettings())
+  const languages = usePreferredLanguages()
+  function resolveLocale(value: Settings['locale']): Language {
+    if (value !== 'auto')
+      return value
 
-  const settings = reactive<Settings>(initialSettings(loadSettings()))
+    return languages.value[0]?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
+  }
 
-  function getSettingItem(key: SettingKey) {
-    return settingData[key].find(item => item.enName === settings[key])!
+  const locale = computed(() => resolveLocale(settings.locale))
+
+  function resolveCatalogSource(source: Settings['catalogSource'], language = locale.value): CatalogSource {
+    if (source !== 'language')
+      return source
+
+    return language === 'zh-CN' ? 'mainland' : 'global'
+  }
+
+  const catalogSource = computed(() => resolveCatalogSource(settings.catalogSource))
+
+  function t(zh: string, en: string): string {
+    return locale.value === 'zh-CN' ? zh : en
   }
 
   function setSettings(newSettings: Partial<Settings>) {
-    Object.assign(settings, newSettings)
+    Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
   }
 
   watch(settings, () => {
-    localStorage.setItem('settings', JSON.stringify(toRaw(settings)))
+    localStorage.setItem('settings', JSON.stringify(settings))
   }, { deep: true })
 
   const isDragging = ref(false)
   function setIsDragging(status: boolean) {
     isDragging.value = status
   }
-
+  const iconStyle = computed(() => (settingData.iconStyle.find(item => item.enName === settings.iconStyle) ?? settingData.iconStyle[0]).value.style)
+  const theme = computed(() => (settingData.theme.find(item => item.enName === settings.theme) ?? settingData.theme[0]).value)
   const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
 
   return {
     isWhiteTheme,
+    theme,
     isSetting,
+    isEditingBookmarks,
+    catalogSource,
+    resolveCatalogSource,
+    resolveLocale,
     settings,
+    locale,
+    t,
     isDragging,
     setSettings,
     setIsDragging,
-    getSettingItem,
+    iconStyle,
   }
 })

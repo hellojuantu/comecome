@@ -1,39 +1,32 @@
 <script setup lang="ts">
-import dayjs from 'dayjs'
-
 const time = ref('')
+let timer: number
 
-let timeInterval: NodeJS.Timer
-
-function refreshTime() {
-  time.value = dayjs().format('HH:mm')
+function updateTime() {
+  const now = new Date()
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  time.value = `${hours}:${minutes}`
+  timer = window.setTimeout(updateTime, 60_000 - now.getSeconds() * 1_000 - now.getMilliseconds())
 }
 
-function timing() {
-  refreshTime()
-  const nowMinute = time.value
-  timeInterval = setInterval(() => {
-    refreshTime()
-    if (nowMinute !== time.value) {
-      clearInterval(timeInterval)
-      timeInterval = setInterval(refreshTime, 60000)
-    }
-  }, 1000)
-}
-
-onMounted(() => {
-  timing()
-})
-
-onBeforeUnmount(() => {
-  clearInterval(timeInterval)
-})
+onMounted(updateTime)
+onBeforeUnmount(() => window.clearTimeout(timer))
 </script>
 
 <template>
-  <div text-center>
-    <div text-48>
-      {{ time }}
-    </div>
-  </div>
+  <time class="clock" :datetime="time">{{ time }}</time>
 </template>
+
+<style scoped>
+.clock {
+  display: block;
+  color: var(--text-c);
+  font-size: clamp(43px, 6vw, 62px);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.06em;
+  line-height: 1.15;
+  text-align: center;
+}
+</style>
