@@ -9,6 +9,8 @@ for (const width of [1440, 320]) {
     const cancel = footer.getByRole('link', { name: 'Cancel' })
     const save = footer.getByRole('button', { name: 'Save', exact: true })
     await expect(page.getByRole('button', { name: 'Restore defaults' })).toHaveCount(1)
+    await expect(reset.locator('[aria-hidden="true"]')).toBeVisible()
+    await expect(reset).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     for (const control of [reset, cancel, save])
       await expect(control).toBeInViewport({ ratio: 1 })
     const [left, middle, right] = await Promise.all([reset, cancel, save].map(control => control.boundingBox()))

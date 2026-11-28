@@ -92,7 +92,7 @@ async function saveBookmarks() {
     </div>
 
     <div v-if="settingsSubpage" class="settings-subpage">
-      <RouterLink class="settings-context-link" :to="{ name: settingsSubpage.parent }">
+      <RouterLink class="settings-context-action" :to="{ name: settingsSubpage.parent }">
         <span i-carbon:arrow-left aria-hidden="true" />{{ settingsSubpage.backLabel }}
       </RouterLink>
       <component :is="settingsSubpage.component" />
@@ -103,7 +103,7 @@ async function saveBookmarks() {
       <SiteContainer />
       <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="siteStore.savingEdits" @save="saveBookmarks">
         <template #context>
-          <RouterLink class="settings-context-link" to="/setting/bookmarks/import">
+          <RouterLink class="settings-context-action" to="/setting/bookmarks/import">
             <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
           </RouterLink>
         </template>
@@ -156,18 +156,24 @@ async function saveBookmarks() {
   padding-bottom: 1.5rem;
 }
 
-.settings-context-link {
+.home-page :deep(.settings-context-action) {
   display: inline-flex;
   align-items: center;
   gap: .45rem;
   width: fit-content;
   min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
   color: var(--text-c-1);
   font-size: .875rem;
 }
 
-.settings-context-link:hover { color: var(--text-c); }
-.settings-subpage > .settings-context-link { margin-bottom: .75rem; }
+.home-page :deep(.settings-context-action:hover) { color: var(--text-c); }
+.home-page :deep(.settings-context-action:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+.settings-subpage > .settings-context-action { margin-bottom: .75rem; }
 
 @media (max-width: 700px) {
   .settings-nav {

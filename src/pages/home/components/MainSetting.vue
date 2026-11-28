@@ -134,8 +134,8 @@ function setLocale(value: string) {
     <BackupSettings class="preference-backup" />
     <SettingsActions :saving="saving" @save="save">
       <template #context>
-        <button class="restore-defaults" type="button" @click="restoreDefaults">
-          {{ t('恢复默认', 'Restore defaults') }}
+        <button class="settings-context-action" type="button" @click="restoreDefaults">
+          <span i-carbon:reset aria-hidden="true" />{{ t('恢复默认', 'Restore defaults') }}
         </button>
       </template>
     </SettingsActions>
@@ -169,14 +169,6 @@ function setLocale(value: string) {
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
-.restore-defaults {
-  min-height: 2.75rem;
-  color: var(--text-c-1);
-  font: inherit;
-  cursor: pointer;
-}
-.restore-defaults:hover { color: var(--text-c); }
-.restore-defaults:focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
 .switch-row {
   display: flex;
   justify-content: space-between;
