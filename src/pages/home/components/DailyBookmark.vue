@@ -1,14 +1,21 @@
 <script setup lang="ts">
-const settingStore = useSettingStore()
-const siteStore = useSiteStore()
-const { t, bookmarkLabel } = settingStore
-const today = new Date()
-const dayIndex = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000)
+import { dailyBookmark } from '@/domain/preset'
 
-const bookmark = computed(() => {
-  const sites = siteStore.visibleData.flatMap(category => category.groupList.flatMap(group => group.siteList))
-  return sites[dayIndex % sites.length]
-})
+const settingStore = useSettingStore()
+const { t, bookmarkLabel } = settingStore
+const today = ref(new Date())
+const bookmark = computed(() => dailyBookmark(settingStore.locale, today.value))
+let timer: number
+
+function updateDay() {
+  const now = new Date()
+  today.value = now
+  const nextMidnight = new Date(now).setHours(24, 0, 0, 0)
+  timer = window.setTimeout(updateDay, nextMidnight - now.getTime())
+}
+
+onMounted(updateDay)
+onBeforeUnmount(() => window.clearTimeout(timer))
 </script>
 
 <template>

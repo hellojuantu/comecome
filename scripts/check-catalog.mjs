@@ -2,12 +2,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { SITES_PER_GROUP, filterCatalog, restoreCatalogMetadata } from '../src/domain/catalog.ts'
 
-const { data, previewGroups } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
+const { data, previewGroups, dailyBookmarkIds } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
 function sites(tree) {
   return tree.flatMap(category => category.groupList.flatMap(group => group.siteList))
 }
-const urls = sites(data).map(site => site.url)
+const presetSites = sites(data)
+const urls = presetSites.map(site => site.url)
 assert.equal(new Set(urls).size, urls.length)
+for (const locale of ['en', 'zh-CN']) {
+  const picks = dailyBookmarkIds[locale]
+  assert.ok(picks.length > 0, `Add at least one daily bookmark for ${locale}`)
+  assert.equal(new Set(picks).size, picks.length, `Duplicate daily bookmark in ${locale}`)
+  for (const id of picks)
+    assert.equal(presetSites.filter(site => site.id === id).length, 1, `Daily bookmark ${id} must identify a single preset site`)
+}
 for (const source of ['mainland', 'global']) {
   const edition = filterCatalog(data, source)
   const visible = sites(edition)
