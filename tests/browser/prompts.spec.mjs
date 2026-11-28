@@ -10,6 +10,7 @@ test('save, fill, copy and edit a reusable prompt', async ({ context, page }) =>
   await library.getByLabel('Prompt template').fill('Review {{ code }} for {{目标}}.\nPatch: {{code}}')
   await library.getByLabel('Favorite', { exact: true }).check()
   await library.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(library.getByRole('heading', { name: 'Review a patch' })).toBeVisible()
   await page.reload()
   await library.getByLabel('Find prompts').fill('coding review')
   await library.getByLabel('Favorites only').check()
@@ -42,6 +43,7 @@ test('save, fill, copy and edit a reusable prompt', async ({ context, page }) =>
   await library.getByLabel('Favorites only').uncheck()
   page.once('dialog', dialog => dialog.accept())
   await library.getByRole('button', { name: 'Delete' }).click()
+  await expect(library.getByText('Save prompts you use often here.')).toBeVisible()
   await page.reload()
   await expect(library.getByText('Save prompts you use often here.')).toBeVisible()
 })
@@ -61,4 +63,82 @@ test('failed clipboard access leaves a selectable preview', async ({ page }) => 
   const preview = library.getByLabel('Preview')
   await expect(preview).toBeFocused()
   expect(await preview.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('Summarize this text.')
+})
+
+async function createPrompt(library, title) {
+  await library.getByRole('button', { name: 'New prompt' }).click()
+  await library.getByLabel('Title', { exact: true }).fill(title)
+  await library.getByLabel('Prompt template').fill('Compare these changes.')
+  await library.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(library.getByRole('heading', { name: title })).toBeVisible()
+}
+
+test('two tabs retain the saved prompt and the conflicting draft', async ({ page, context }) => {
+  await page.goto('/tools/prompts')
+  const other = await context.newPage()
+  await other.goto('/tools/prompts')
+  const first = page.getByRole('region', { name: 'Prompt library' })
+  const second = other.getByRole('region', { name: 'Prompt library' })
+
+  await createPrompt(first, 'Shared')
+  await first.getByRole('button', { name: 'Edit', exact: true }).click()
+  await second.getByRole('button', { name: 'Edit', exact: true }).click()
+  await first.getByLabel('Title', { exact: true }).fill('Saved title')
+  await first.getByLabel('Favorite', { exact: true }).check()
+  await second.getByLabel('Prompt template').fill('Unsubmitted draft.')
+  await first.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(first.getByRole('heading', { name: 'Saved title' })).toBeVisible()
+  await second.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(second.getByRole('status')).toContainText('another tab')
+  await expect(second.getByLabel('Prompt template')).toHaveValue('Unsubmitted draft.')
+  await second.getByRole('button', { name: 'Cancel' }).click()
+  await second.getByLabel('Favorites only').check()
+  await expect(second.getByRole('heading', { name: 'Saved title' })).toBeVisible()
+  await expect(second.getByLabel('Preview')).toHaveValue('Compare these changes.')
+
+  await second.getByRole('button', { name: 'Edit', exact: true }).click()
+  await second.getByLabel('Prompt template').fill('Independent change.')
+  await createPrompt(first, 'Another prompt')
+  await second.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(second.getByLabel('Preview')).toHaveValue('Independent change.')
+  await first.getByRole('button', { name: 'Saved title' }).click()
+  await expect(first.getByLabel('Preview')).toHaveValue('Independent change.')
+
+  await second.getByRole('button', { name: 'Edit', exact: true }).click()
+  await second.getByLabel('Prompt template').fill('Draft after deletion.')
+  page.once('dialog', dialog => dialog.accept())
+  await first.getByRole('button', { name: 'Delete' }).click()
+  await expect(first.getByRole('heading', { name: 'Another prompt' })).toBeVisible()
+  await second.getByRole('button', { name: 'Save prompt' }).click()
+  await expect(second.getByRole('status')).toContainText('another tab')
+  await expect(second.getByLabel('Prompt template')).toHaveValue('Draft after deletion.')
+  await page.reload()
+  await expect(first.getByRole('button', { name: 'Saved title' })).toHaveCount(0)
+})
+
+test('a pending delete confirmation cannot remove a newer revision', async ({ context, page }) => {
+  await page.goto('/tools/prompts')
+  const first = page.getByRole('region', { name: 'Prompt library' })
+  await createPrompt(first, 'Shared')
+  const other = await context.newPage()
+  await other.goto('/tools/prompts')
+  const second = other.getByRole('region', { name: 'Prompt library' })
+  await second.getByRole('button', { name: 'Edit', exact: true }).click()
+  await second.getByLabel('Title', { exact: true }).fill('Updated elsewhere')
+  await page.bringToFront()
+  const confirmation = page.waitForEvent('dialog')
+  const deleting = first.getByRole('button', { name: 'Delete' }).click()
+  const dialog = await confirmation
+  try {
+    await second.getByRole('button', { name: 'Save prompt' }).click()
+    await expect(second.getByRole('heading', { name: 'Updated elsewhere' })).toBeVisible()
+  }
+  finally {
+    await dialog.accept()
+    await deleting
+  }
+  await expect(first.getByRole('status')).toContainText('another tab')
+  await expect(first.getByRole('heading', { name: 'Updated elsewhere' })).toBeVisible()
+  await page.reload()
+  await expect(first.getByRole('heading', { name: 'Updated elsewhere' })).toBeVisible()
 })

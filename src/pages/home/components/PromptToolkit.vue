@@ -7,6 +7,9 @@ const { t } = useSettingStore()
 const templates = ref<PromptTemplate[]>([])
 const selectedId = ref('')
 const draft = ref<PromptTemplate | null>(null)
+const original = shallowRef<PromptTemplate | null>(null)
+const writing = ref(false)
+const writeError = ref('')
 const query = ref('')
 const favoritesOnly = ref(false)
 const visible = computed(() => findPrompts(templates.value, query.value, favoritesOnly.value))
@@ -49,17 +52,25 @@ watch(preview, () => {
 })
 
 function edit(prompt?: PromptTemplate) {
+  original.value = prompt ?? null
+  writeError.value = ''
   draft.value = prompt ? { ...prompt } : { id: '', title: '', body: '', category: '', favorite: false }
   status.value = ''
   nextTick(() => titleField.value?.focus())
 }
 
-function save() {
-  if (!draft.value || !draft.value.title.trim() || !draft.value.body.trim())
+async function save() {
+  if (writing.value || !draft.value || !draft.value.title.trim() || !draft.value.body.trim())
     return
   try {
+    writing.value = true
+    writeError.value = ''
     const prompt = { ...draft.value, id: draft.value.id || crypto.randomUUID(), title: draft.value.title.trim(), category: draft.value.category.trim() }
-    savePrompt(prompt)
+    if (!await savePrompt(prompt, original.value)) {
+      refresh()
+      writeError.value = t('这条提示词已在另一标签页修改或删除。请复制要保留的草稿，然后取消编辑以查看最新内容。', 'This prompt changed or was deleted in another tab. Copy any draft text you want to keep, then cancel to see the latest version.')
+      return
+    }
     query.value = ''
     if (!prompt.favorite)
       favoritesOnly.value = false
@@ -68,25 +79,35 @@ function save() {
     draft.value = null
   }
   catch {
-    status.value = t('未能保存，草稿仍在这里。', 'Could not save. Your draft is still here.')
+    writeError.value = t('未能保存，草稿仍在这里。', 'Could not save. Your draft is still here.')
+  }
+  finally {
+    writing.value = false
   }
 }
 
-function remove(prompt: PromptTemplate) {
-  if (!window.confirm(t(`删除“${prompt.title}”？`, `Delete “${prompt.title}”?`)))
+async function remove(prompt: PromptTemplate) {
+  if (writing.value || !window.confirm(t(`删除“${prompt.title}”？`, `Delete “${prompt.title}”?`)))
     return
   try {
-    deletePrompt(prompt.id)
+    writing.value = true
+    writeError.value = ''
+    if (!await deletePrompt(prompt))
+      writeError.value = t('这条提示词已在另一标签页修改或删除。请查看最新内容。', 'This prompt changed or was deleted in another tab. Review the latest version.')
     refresh()
   }
   catch {
-    status.value = t('未能删除提示词。', 'Could not delete this prompt.')
+    writeError.value = t('未能删除提示词。', 'Could not delete this prompt.')
+  }
+  finally {
+    writing.value = false
   }
 }
 
 async function copy() {
   if (!ready.value)
     return
+  writeError.value = ''
   try {
     await navigator.clipboard.writeText(preview.value)
     status.value = t('已复制。你可以把提示词粘贴到 AI 对话中。', 'Copied. Paste your prompt into an AI chat.')
@@ -110,7 +131,7 @@ function fill(name: string, event: Event) {
       <h2 id="prompt-library-title">
         {{ t('提示词库', 'Prompt library') }}
       </h2>
-      <button v-if="!draft && !loadError" type="button" @click="edit()">
+      <button v-if="!draft && !loadError" type="button" :disabled="writing" @click="edit()">
         {{ t('新增提示词', 'New prompt') }}
       </button>
     </header>
@@ -121,17 +142,17 @@ function fill(name: string, event: Event) {
       </button>
     </div>
     <form v-else-if="draft" class="fields" @submit.prevent="save">
-      <label>{{ t('标题', 'Title') }}<input ref="titleField" v-model="draft.title" required></label>
-      <label>{{ t('分类', 'Category') }}<input v-model="draft.category" :placeholder="t('可选', 'Optional')"></label>
+      <label>{{ t('标题', 'Title') }}<input ref="titleField" v-model="draft.title" :readonly="writing" required></label>
+      <label>{{ t('分类', 'Category') }}<input v-model="draft.category" :readonly="writing" :placeholder="t('可选', 'Optional')"></label>
       <label>{{ t('提示词模板', 'Prompt template') }}
-        <textarea v-model="draft.body" required rows="6" :placeholder="t('用 {{主题}} 标记需要填写的内容。', 'Use {{topic}} for a value to fill in.')" />
+        <textarea v-model="draft.body" :readonly="writing" required rows="6" :placeholder="t('用 {{主题}} 标记需要填写的内容。', 'Use {{topic}} for a value to fill in.')" />
       </label>
-      <label class="check"><input v-model="draft.favorite" type="checkbox">{{ t('收藏', 'Favorite') }}</label>
+      <label class="check"><input v-model="draft.favorite" :disabled="writing" type="checkbox">{{ t('收藏', 'Favorite') }}</label>
       <div class="actions">
-        <button type="submit" :disabled="!draft.title.trim() || !draft.body.trim()">
+        <button type="submit" :disabled="writing || !draft.title.trim() || !draft.body.trim()">
           {{ t('保存提示词', 'Save prompt') }}
         </button>
-        <button type="button" @click="draft = null; status = ''">
+        <button type="button" :disabled="writing" @click="draft = null; writeError = ''; status = ''">
           {{ t('取消', 'Cancel') }}
         </button>
       </div>
@@ -158,10 +179,10 @@ function fill(name: string, event: Event) {
       <div v-if="current" :key="current.id" class="fields">
         <div class="actions">
           <h3>{{ current.title }}</h3>
-          <button type="button" @click="edit(current)">
+          <button type="button" :disabled="writing" @click="edit(current)">
             {{ t('编辑', 'Edit') }}
           </button>
-          <button type="button" @click="remove(current)">
+          <button type="button" :disabled="writing" @click="remove(current)">
             {{ t('删除', 'Delete') }}
           </button>
         </div>
@@ -181,7 +202,7 @@ function fill(name: string, event: Event) {
       </div>
     </div>
     <p role="status" aria-live="polite">
-      {{ status }}
+      {{ writeError || status }}
     </p>
   </section>
 </template>
