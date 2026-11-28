@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { useMessage } from 'naive-ui'
 import { readBackup, writeBackup } from '@/domain/backup'
-import { copyPreset } from '@/domain/preset'
 import { normalizeSettings, useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 
 const settingStore = useSettingStore()
-const message = useMessage()
 const siteStore = useSiteStore()
-const router = useRouter()
 const { t } = settingStore
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
@@ -74,19 +70,6 @@ async function importFile() {
   }
 }
 
-async function reset() {
-  if (window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?'))) {
-    try {
-      await siteStore.restoreSavedState(undefined, copyPreset().settings)
-      message.success(t('已恢复默认设置。', 'Defaults restored.'))
-      await router.push('/')
-    }
-    catch {
-      status.value = t('无法在此浏览器中恢复默认设置。', 'This browser could not restore the defaults.')
-    }
-  }
-}
-
 const errors: Record<CloudErrorCode, [string, string]> = {
   address: ['请输入完整的 HTTPS WebDAV 文件地址。', 'Enter the full HTTPS URL of a WebDAV file.'],
   crypto: ['请使用 HTTPS 或本机地址打开 C2Tab 以启用加密。', 'Open C2Tab over HTTPS or localhost to enable encryption.'],
@@ -141,9 +124,6 @@ async function transfer(action: 'save' | 'load') {
         {{ t('导入 JSON', 'Import JSON') }}
       </button>
       <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-      <button class="reset" type="button" @click="reset">
-        {{ t('恢复默认', 'Restore defaults') }}
-      </button>
     </div>
     <details>
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
@@ -189,7 +169,6 @@ button, input { font: inherit; font-size: 14px; color: inherit; }
 button { border: 1px solid var(--setting-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
 button:hover:enabled { background: var(--setting-group-bg-c); }
 button:disabled { opacity: .5; cursor: default; }
-button.reset { border-color: transparent; color: var(--text-c-1); }
 details { margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
 details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }

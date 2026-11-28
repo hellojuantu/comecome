@@ -3,6 +3,7 @@ import { useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
+import { initialSettings } from '@/domain/preset'
 import type { Settings } from '@/types'
 import { iconStyleList, siteStyleList, themeList } from '@/utils'
 import { useSettingStore } from '@/stores/setting'
@@ -44,6 +45,27 @@ async function save() {
     saving.value = false
   }
 }
+
+async function restoreDefaults() {
+  if (saving.value || !window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?')))
+    return
+  saving.value = true
+  try {
+    await siteStore.restoreSavedState(undefined, initialSettings())
+    if (active) {
+      message.success(t('已恢复默认设置。', 'Defaults restored.'))
+      await router.push('/')
+    }
+  }
+  catch {
+    if (active)
+      message.error(t('无法在此浏览器中恢复默认设置。', 'This browser could not restore the defaults.'))
+  }
+  finally {
+    saving.value = false
+  }
+}
+
 const languageOptions = computed(() => [
   { label: t('跟随系统', 'System language'), value: 'auto' },
   { label: '简体中文', value: 'zh-CN' },
@@ -110,7 +132,13 @@ function setLocale(value: string) {
     </div>
 
     <BackupSettings class="preference-backup" />
-    <SettingsActions @save="save" />
+    <SettingsActions @save="save">
+      <template #context>
+        <button class="restore-defaults" type="button" @click="restoreDefaults">
+          {{ t('恢复默认', 'Restore defaults') }}
+        </button>
+      </template>
+    </SettingsActions>
   </section>
 </template>
 
@@ -141,6 +169,13 @@ function setLocale(value: string) {
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
+.restore-defaults {
+  min-height: 2.75rem;
+  color: var(--text-c-1);
+  font: inherit;
+  cursor: pointer;
+}
+.restore-defaults:hover { color: var(--text-c); }
 .switch-row {
   display: flex;
   justify-content: space-between;
