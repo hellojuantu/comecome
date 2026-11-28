@@ -1,23 +1,31 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
 import { useMessage } from 'naive-ui'
+import { onBeforeRouteUpdate } from 'vue-router'
 import MainHeader from './components/MainHeader.vue'
 import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
 import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
 import SettingsActions from './components/SettingsActions.vue'
+import './components/toolkit.css'
 
 defineOptions({ name: 'HomePage' })
 
 const AboutPage = defineAsyncComponent(() => import('./components/AboutPage.vue'))
 const MainSetting = defineAsyncComponent(() => import('./components/MainSetting.vue'))
-const ToolsPage = defineAsyncComponent(() => import('./components/ToolsPage.vue'))
+const BookmarkToolkit = defineAsyncComponent(() => import('./components/BookmarkToolkit.vue'))
+const CompanionToolkit = defineAsyncComponent(() => import('./components/CompanionToolkit.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
 const router = useRouter()
 const message = useMessage()
+
+onBeforeRouteUpdate((to, from) => {
+  if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits())
+    return window.confirm(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?'))
+})
 
 function saveBookmarks() {
   try {
@@ -43,27 +51,40 @@ function saveBookmarks() {
       <RouterLink to="/setting" exact-active-class="settings-current">
         {{ t('偏好设置', 'Preferences') }}
       </RouterLink>
-      <RouterLink to="/setting/bookmarks" exact-active-class="settings-current">
+      <RouterLink to="/setting/bookmarks" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isBookmarkImport }">
         {{ t('编辑书签', 'Edit bookmarks') }}
       </RouterLink>
-      <RouterLink to="/setting/about" exact-active-class="settings-current">
+      <RouterLink to="/setting/about" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isConnections }">
         {{ t('关于', 'About') }}
       </RouterLink>
     </nav>
 
-    <div v-else-if="!settingStore.isTools" class="start-tools">
+    <div v-else class="start-tools">
       <MainClock />
       <MainSearch />
     </div>
 
-    <ToolsPage v-if="settingStore.isTools" />
+    <div v-if="settingStore.isBookmarkImport" class="settings-subpage">
+      <RouterLink class="settings-context-link" to="/setting/bookmarks">
+        <span i-carbon:arrow-left aria-hidden="true" />{{ t('返回书签', 'Back to bookmarks') }}
+      </RouterLink>
+      <BookmarkToolkit />
+    </div>
+    <div v-else-if="settingStore.isConnections" class="settings-subpage">
+      <CompanionToolkit />
+    </div>
     <AboutPage v-else-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
+      <div v-if="settingStore.isEditingBookmarks" class="bookmark-edit-actions">
+        <RouterLink class="settings-context-link" to="/setting/bookmarks/import">
+          <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
+        </RouterLink>
+      </div>
       <SiteContainer />
       <SettingsActions v-if="settingStore.isEditingBookmarks" @save="saveBookmarks" />
     </template>
-    <DailyBookmark v-if="!settingStore.isSetting && !settingStore.isTools && settingStore.settings.showBanner" />
+    <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>
 </template>
 
@@ -104,6 +125,26 @@ function saveBookmarks() {
   font-weight: 650;
 }
 
+.settings-subpage, .bookmark-edit-actions {
+  width: min(100%, 65.625rem);
+  margin: 0 auto;
+}
+
+.settings-subpage { padding-bottom: 1.5rem; }
+.bookmark-edit-actions { display: flex; justify-content: flex-end; }
+.settings-context-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  color: var(--text-c-1);
+  font-size: .875rem;
+}
+
+.settings-context-link:hover { color: var(--text-c); }
+.settings-subpage > .settings-context-link { margin-bottom: .75rem; }
+
 @media (max-width: 700px) {
   .settings-nav {
     flex-wrap: wrap;
@@ -140,8 +181,13 @@ function saveBookmarks() {
       "component": "@/components/Blank.vue"
     },
     {
-      "name": "tools",
-      "path": "tools/:tool?",
+      "name": "bookmark-import",
+      "path": "setting/bookmarks/import",
+      "component": "@/components/Blank.vue"
+    },
+    {
+      "name": "settings-connections",
+      "path": "setting/connections",
       "component": "@/components/Blank.vue"
     }
   ]

@@ -1,4 +1,4 @@
-.tools-page {
+.settings-subpage {
   --tool-line: color-mix(in srgb, var(--text-c) 18%, transparent);
   --tool-surface: color-mix(in srgb, var(--text-c) 5%, var(--main-bg-c));
 }

@@ -3,7 +3,6 @@ import { RouterLink } from 'vue-router'
 
 const settingStore = useSettingStore()
 const { t } = settingStore
-const canReturnHome = computed(() => settingStore.isSetting || settingStore.isTools)
 </script>
 
 <template>
@@ -11,25 +10,14 @@ const canReturnHome = computed(() => settingStore.isSetting || settingStore.isTo
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="24" height="24" alt="">
     </RouterLink>
-    <div class="header-actions">
-      <RouterLink
-        v-if="!canReturnHome"
-        class="settings-link"
-        to="/tools/workspaces"
-        :aria-label="t('工具', 'Tools')"
-        :title="t('工具', 'Tools')"
-      >
-        <span i-carbon:grid aria-hidden="true" />
-      </RouterLink>
-      <RouterLink
-        class="settings-link"
-        :to="canReturnHome ? '/' : '/setting'"
-        :aria-label="canReturnHome ? t('返回首页', 'Back to home') : t('设置', 'Settings')"
-      >
-        <span v-if="canReturnHome" i-carbon:home aria-hidden="true" />
-        <span v-else i-carbon:settings-adjust aria-hidden="true" />
-      </RouterLink>
-    </div>
+    <RouterLink
+      class="settings-link"
+      :to="settingStore.isSetting ? '/' : '/setting'"
+      :aria-label="settingStore.isSetting ? t('返回首页', 'Back to home') : t('设置', 'Settings')"
+    >
+      <span v-if="settingStore.isSetting" i-carbon:home aria-hidden="true" />
+      <span v-else i-carbon:settings-adjust aria-hidden="true" />
+    </RouterLink>
   </header>
 </template>
 
@@ -59,11 +47,6 @@ const canReturnHome = computed(() => settingStore.isSetting || settingStore.isTo
   border-radius: 9px;
   color: var(--text-c);
   font-size: 18px;
-}
-
-.header-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .brand-link:hover,

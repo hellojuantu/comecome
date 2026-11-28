@@ -111,6 +111,11 @@ export const useSiteStore = defineStore('site', () => {
     return true
   }
 
+  function hasUnsavedEdits(): boolean {
+    return draft.value !== undefined
+      && JSON.stringify(draft.value) !== JSON.stringify(customCatalog.value ?? visibleData.value)
+  }
+
   return {
     data,
     cateIndex,
@@ -131,5 +136,6 @@ export const useSiteStore = defineStore('site', () => {
     setCustomCatalog,
     setCustomCatalogIfCurrent,
     saveEdits,
+    hasUnsavedEdits,
   }
 })

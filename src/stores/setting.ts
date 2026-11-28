@@ -31,9 +31,10 @@ export function normalizeSettings(raw: unknown): Settings {
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
+  const isBookmarkImport = computed(() => route.name === 'bookmark-import')
   const isAbout = computed(() => route.name === 'settings-about')
-  const isTools = computed(() => route.name === 'tools')
-  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
+  const isConnections = computed(() => route.name === 'settings-connections')
+  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value || isConnections.value)
   const cachedSettings = parseStoredJson<unknown>(localStorage.getItem('settings'))
   const settings = reactive(normalizeSettings(cachedSettings))
   const languages = usePreferredLanguages()
@@ -75,8 +76,9 @@ export const useSettingStore = defineStore('setting', () => {
     theme,
     isSetting,
     isEditingBookmarks,
+    isBookmarkImport,
     isAbout,
-    isTools,
+    isConnections,
     settings,
     locale,
     t,

@@ -9,7 +9,12 @@ const { t } = useSettingStore()
     </h2>
     <p>{{ t('少一点干扰，多一点专注。', 'Less noise. More focus.') }}</p>
     <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
-    <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <div class="about-links">
+      <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <RouterLink to="/setting/connections">
+        {{ t('本机连接（测试版）', 'Local connections (beta)') }}
+      </RouterLink>
+    </div>
   </section>
 </template>
 
@@ -32,6 +37,8 @@ p {
   color: var(--text-c-1);
   line-height: 1.5;
 }
+
+.about-links { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
 
 a {
   text-decoration: underline;
