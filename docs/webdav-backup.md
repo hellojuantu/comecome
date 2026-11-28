@@ -1,25 +1,34 @@
-# 用 WebDAV 在设备之间恢复导航
+# Back up and restore bookmarks with WebDAV
 
-打开设置，在「数据备份」中展开「加密云备份 · WebDAV」。你需要一个自己有读写权限的 WebDAV 服务和一个已存在的目录。
+You need an existing folder on a WebDAV server where you can read and write files. Use HTTPS for both ComeCome and the WebDAV server in production.
 
-1. 填写完整的 HTTPS 文件地址，例如 `https://dav.example.com/backups/comecome.bin`。首次保存会创建文件。
-2. 服务要求 Basic 认证时，填写 WebDAV 账号和应用密码。
-3. 设置一个独立的加密口令，点击「保存到云端」。请自行保管口令。ComeCome 没有找回功能。
-4. 在另一台设备打开同一栏，输入相同的文件地址、账号和加密口令，点击「从云端恢复」。核对个人站点数后确认恢复。ComeCome 会替换该设备上的个人目录，并恢复备份中选择的来源和偏好。
+## Save a backup
 
-ComeCome 在浏览器里使用 PBKDF2-SHA-256 和 AES-256-GCM 加密文件。账号、应用密码和加密口令只在本次设置页面使用。普通 JSON 导出是明文，适合本地备份或迁移旧版数据。
+1. Open **Preferences**. Under **Backups**, expand **Encrypted cloud backup · WebDAV**.
+2. In **WebDAV file URL**, enter the full HTTPS address of the file, such as `https://dav.example.com/backups/comecome.bin`. The first save creates the file.
+3. If the server requires Basic authentication, enter your username in **Account (optional)** and your app password in **WebDAV app password**.
+4. Enter a separate **Encryption passphrase** and keep a copy. You need it to restore or replace the backup. ComeCome cannot recover it.
+5. Select **Save to cloud**. If the file already contains a ComeCome backup, confirm that you want to replace it.
 
-选择内置目录时，备份仍会保留你单独保存的个人目录。没有个人目录时，恢复操作会提示是否清除目标设备的个人目录。导入旧版备份会将其中的全部站点保存为个人目录，并切换到该目录。
+Your browser derives a key with PBKDF2-SHA-256 and encrypts the file with AES-256-GCM. ComeCome keeps the account, app password, and passphrase in memory while the backup form is open. For an unencrypted local copy, select **Export JSON**.
 
-## 配置跨域访问
+## Restore on another device
 
-当 WebDAV 服务与 ComeCome 使用不同的源时，在服务或反向代理上为 ComeCome 的实际源配置 CORS。预检、文件不存在的响应和成功响应都需要带上对应的跨域响应头。
+1. On the other device, open **Preferences** and expand **Encrypted cloud backup · WebDAV** under **Backups**.
+2. Enter the same file URL and encryption passphrase. If the server requires authentication, enter your WebDAV credentials.
+3. Select **Load from cloud**. Review the number of bookmarks that will replace your custom catalog before you confirm. ComeCome also restores the saved catalog source and preferences.
 
-| 响应头 | 值 |
+Backups include your saved custom catalog even when you use a built-in catalog. If the backup has no custom catalog, ComeCome asks before clearing the one on this device. To migrate an older, unversioned JSON backup, select **Import JSON**. ComeCome saves its bookmarks as your custom catalog and switches to it.
+
+## Configure cross-origin access
+
+If ComeCome and WebDAV have different origins, configure CORS on the WebDAV server or its reverse proxy. Include the following headers on preflight responses, successful responses, and file-not-found responses.
+
+| Response header | Value |
 | --- | --- |
-| `Access-Control-Allow-Origin` | ComeCome 的实际源，包含协议和非默认端口 |
+| `Access-Control-Allow-Origin` | The ComeCome origin, including the scheme and any nondefault port |
 | `Access-Control-Allow-Methods` | `GET, PUT, OPTIONS` |
 | `Access-Control-Allow-Headers` | `Authorization, Content-Type, If-Match, If-None-Match` |
 | `Access-Control-Expose-Headers` | `ETag` |
 
-覆盖文件时，服务需要提供强 ETag 并支持条件 PUT。两台设备同时保存时，较晚提交的设备会收到冲突提示，可以先读取云端内容。文件地址应直接指向可读写的资源。正式使用时，ComeCome 和 WebDAV 都应使用 HTTPS。
+Point the file URL directly at the readable, writable resource. To replace a file, the server must expose a strong ETag and support conditional PUT requests. If another device changes the file during a save, ComeCome reports a conflict. Load the remote backup before saving again.

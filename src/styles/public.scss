@@ -30,7 +30,7 @@ body::-webkit-scrollbar {
 }
 
 /* draggable */
-// 托拖拽时 原元素样式
+// Hide the original item while dragging.
 .ghost {
   visibility: hidden;
 }
