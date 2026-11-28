@@ -26,6 +26,22 @@ const modalStore = useModalStore()
 const router = useRouter()
 const message = useMessage()
 const savingBookmarks = ref(false)
+const settingsSubpage = computed(() => {
+  if (settingStore.isBookmarkImport) {
+    return {
+      component: BookmarkToolkit,
+      parent: 'edit-bookmarks',
+      backLabel: t('返回书签', 'Back to bookmarks'),
+    }
+  }
+  if (settingStore.isConnections) {
+    return {
+      component: CompanionToolkit,
+      parent: 'settings-about',
+      backLabel: t('返回关于', 'Back to About'),
+    }
+  }
+})
 
 onBeforeRouteUpdate((to, from) => {
   if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits())
@@ -78,14 +94,11 @@ async function saveBookmarks() {
       <MainSearch @add-bookmark="modalStore.showQuickAdd" @open-settings="router.push('/setting')" />
     </div>
 
-    <div v-if="settingStore.isBookmarkImport" class="settings-subpage">
-      <RouterLink class="settings-context-link" to="/setting/bookmarks">
-        <span i-carbon:arrow-left aria-hidden="true" />{{ t('返回书签', 'Back to bookmarks') }}
+    <div v-if="settingsSubpage" class="settings-subpage">
+      <RouterLink class="settings-context-link" :to="{ name: settingsSubpage.parent }">
+        <span i-carbon:arrow-left aria-hidden="true" />{{ settingsSubpage.backLabel }}
       </RouterLink>
-      <BookmarkToolkit />
-    </div>
-    <div v-else-if="settingStore.isConnections" class="settings-subpage">
-      <CompanionToolkit />
+      <component :is="settingsSubpage.component" />
     </div>
     <AboutPage v-else-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />

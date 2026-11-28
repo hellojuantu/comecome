@@ -12,6 +12,24 @@ function catalog(name) {
   }]
 }
 
+test('local connections returns to About from the link and from a direct visit', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/setting/about')
+  const connections = page.getByRole('link', { name: 'Local connections (beta)', exact: true })
+  const back = page.getByRole('link', { name: 'Back to About', exact: true })
+  await connections.click()
+  await expect(page).toHaveURL('/setting/connections')
+  await expect(back).toBeInViewport()
+  await back.click()
+  await expect(page).toHaveURL('/setting/about')
+  await expect(connections).toBeVisible()
+
+  await page.goto('/setting/connections')
+  await back.click()
+  await expect(page).toHaveURL('/setting/about')
+  await expect(connections).toBeVisible()
+})
+
 test('sharing and applying an agent catalog each require an action', async ({ page }) => {
   const browserCatalog = catalog('My source')
   const agentCatalog = catalog('Agent source')
