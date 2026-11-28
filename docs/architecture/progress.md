@@ -110,3 +110,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Updated to Vite 6 and compatible Vue and UnoCSS plugins. The browser bundle shares one Vue runtime with the drag and drop adapter. Development and preview keep the same local port.
 - Declared Naive UI as a runtime dependency. Verified the npm registry files against their existing integrity hashes and installed from an empty cache. The full npm audit found no advisories after the change.
 - Added Vue and TypeScript checking to CI. It verifies the asynchronous catalog actions and the buffer type passed to Web Crypto. In a separate test copy, the check caught an unknown template variable.
+
+## MCP interoperability
+
+- Verified the standard input and output server with [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md) 2.17.0 using a temporary SQLite catalog. The read-only client could list and search. The client started with `--write` could add and move a bookmark and rejected a stale revision. A new read-only process and a direct database read returned the same revision and order.
