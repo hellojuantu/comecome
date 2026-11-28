@@ -20,3 +20,7 @@ ComeCome 保留自己的配色和时钟。书签使用共享网格和单行渐�
 日常的 AI 组各选六个。英文版覆盖通用助手、事实查找、资料笔记和模型社区。中文版包含常用中文助手及图片和视频创作入口。 [ChatGPT](https://chatgpt.com/) · [Gemini Notebook](https://notebook.google/) · [Hugging Face](https://huggingface.co/) · [DeepSeek](https://www.deepseek.com/) · [即梦 AI](https://jimeng.jianying.com/)
 
 0x3 以单行裁切和右缘内阴影淡化链接末端。ComeCome 使用 CSS 遮罩渐淡文字。 [0x3 公开样式](https://0x3.com/css/app.6da5d30c.css)
+
+## 目录补齐与分组
+
+0x3 用来源选择切换语言目录、全球目录、中国大陆目录或自定义目录。编辑时把第七条书签从另一组拖入已经满六条的组，保存后仍在原分组里。ComeCome 的「补齐目录」用于给已保存的书签加缺少的内置链接，继续使用原有分组名称。 [0x3 设置](https://0x3.com/setting)

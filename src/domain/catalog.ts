@@ -1,6 +1,5 @@
-import type { Category, Group, Site } from '../types/site'
-
 import type { CatalogSource } from '../types/setting'
+import type { Category, Group, Site } from '../types/site'
 
 export const SITES_PER_GROUP = 6
 
@@ -25,6 +24,38 @@ function presetSiteKey(site: Site) {
   return JSON.stringify([site.id, site.url, site.name])
 }
 
+function restoreGeneratedGroups(current: Group[], catalog: Group[]): Group[] {
+  const destinationByOverflow = new Map<Group, Group>()
+  for (const row of current) {
+    if (!row.siteList.length)
+      continue
+
+    const template = catalog.find((item) => {
+      const suffix = row.name.slice(item.name.length)
+      return row.name.startsWith(item.name) && /^ (?:[2-9]|[1-9]\d+)$/.test(suffix)
+        && row.enName === (item.enName && item.enName + suffix)
+        && row.id === availableId(current.filter(group => group !== row), item.id)
+        && row.siteList.some(site => item.siteList.some(known => known.url === site.url))
+    })
+    const destination = template && current.find(group => group.id === template.id && sameLabel(group, template))
+    if (destination)
+      destinationByOverflow.set(row, destination)
+  }
+
+  const sitesByGroup = new Map<Group, Site[]>()
+  for (const [overflow, destination] of destinationByOverflow) {
+    const siteList = sitesByGroup.get(destination) ?? [...destination.siteList]
+    for (const site of overflow.siteList)
+      siteList.push({ ...site, id: availableId(siteList, site.id) })
+    sitesByGroup.set(destination, siteList)
+  }
+
+  return current.filter(group => !destinationByOverflow.has(group)).map((group) => {
+    const siteList = sitesByGroup.get(group)
+    return siteList ? { ...group, siteList } : group
+  })
+}
+
 export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): Category[] {
   const groups = catalog.flatMap(category => category.groupList)
   const sites = new Map(groups.flatMap(group => group.siteList)
@@ -35,7 +66,7 @@ export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): 
     return {
       ...category,
       enName: category.enName ?? original?.enName,
-      groupList: category.groupList.map((group) => {
+      groupList: restoreGeneratedGroups(category.groupList, groups).map((group) => {
         const originalGroup = groups.find(item => item.id === group.id && item.name === group.name)
         return {
           ...group,
@@ -74,25 +105,14 @@ function availableId(records: { id: number }[], proposed: number) {
   return id
 }
 
-function findCatalogRow(groups: Group[], group: Group, ordinal: number): Group {
-  const label = ordinal === 1 ? group : {
-    ...group,
-    name: `${group.name} ${ordinal}`,
-    enName: group.enName && `${group.enName} ${ordinal}`,
-  }
-  const existing = groups.find(item => sameLabel(item, label))
+function findCatalogRow(groups: Group[], group: Group): Group {
+  const existing = groups.find(item => sameLabel(item, group))
   if (existing)
     return existing
 
-  const row = { ...label, id: availableId(groups, group.id), siteList: [] }
+  const row = { ...group, id: availableId(groups, group.id), siteList: [] }
   groups.push(row)
   return row
-}
-
-function hasSpace(group: Group, site: Site) {
-  const sources: CatalogSource[] = site.region ? [site.region] : ['global', 'mainland']
-  return sources.every(source =>
-    group.siteList.filter(existing => isSiteInCatalogSource(existing, source)).length < SITES_PER_GROUP)
 }
 
 export function mergeCatalog(current: Category[], catalog: Category[], source: CatalogSource) {
@@ -125,12 +145,8 @@ export function mergeCatalog(current: Category[], catalog: Category[], source: C
         data.push(destination)
       }
 
-      let ordinal = 1
-      let row = findCatalogRow(destination.groupList, group, ordinal)
+      const row = findCatalogRow(destination.groupList, group)
       for (const site of additions) {
-        while (!hasSpace(row, site))
-          row = findCatalogRow(destination.groupList, group, ++ordinal)
-
         row.siteList.push({ ...site, id: availableId(row.siteList, site.id) })
         added += 1
       }
