@@ -1,12 +1,12 @@
 import { iconStyleList, searchList, themeList, siteStyleList } from '@/utils'
 import { initialSettings } from '@/domain/preset'
+import { parseStoredJson } from '@/domain/stored-json'
 import type { Settings, SettingItem } from '@/types'
 
 export type SettingKey = keyof Settings
 
 export function loadSettings(): Settings | undefined {
-  const settings = localStorage.getItem('settings')
-  return settings ? JSON.parse(settings) : undefined
+  return parseStoredJson<Settings>(localStorage.getItem('settings'))
 }
 
 export const settingData: { [K in SettingKey]: SettingItem<any>[] } = {

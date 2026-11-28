@@ -1,5 +1,6 @@
 import type { Category, Group, Site } from '@/types'
 import { copyPreset } from '@/domain/preset'
+import { parseStoredJson } from '@/domain/stored-json'
 import {
   addCategory,
   addGroup,
@@ -13,8 +14,7 @@ import {
 } from '@/domain/site-tree'
 
 function loadData(): Category[] | undefined {
-  const data = localStorage.getItem('cache')
-  return data ? JSON.parse(data) : undefined
+  return parseStoredJson<Category[]>(localStorage.getItem('cache'))
 }
 export const useSiteStore = defineStore('site', () => {
   const data = ref<Category[]>(loadData() || copyPreset().data)

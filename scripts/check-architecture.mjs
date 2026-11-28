@@ -43,6 +43,8 @@ for (const path of filesUnder(src)) {
     failures.push(`${path} reads the factory preset directly`)
   if (!path.endsWith('/domain/site-tree.ts') && text.includes('Date.now('))
     failures.push(`${path} assigns an id outside the site tree`)
+  if (path.includes('/stores/') && text.includes('JSON.parse('))
+    failures.push(`${path} parses stored JSON itself`)
 }
 
 const engineDir = join(src, 'utils/search-engine')

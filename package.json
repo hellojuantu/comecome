@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-preset.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky install"
