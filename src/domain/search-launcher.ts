@@ -79,5 +79,5 @@ export function recommendedTools(intent: Intent): readonly Tool[] {
     return ['github', 'chatgpt', 'perplexity']
   if (intent === 'research')
     return ['perplexity', 'chatgpt']
-  return []
+  return intent === 'web' ? ['chatgpt', 'claude', 'perplexity'] : []
 }

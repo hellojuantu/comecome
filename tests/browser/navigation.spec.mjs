@@ -47,7 +47,8 @@ test('search engines display their packaged icon or initial', async ({ page }) =
   await engine.selectOption('DuckDuckGo')
   await expect(picker.locator('img')).toHaveCount(0)
   await expect(picker.locator('.engine-initial')).toHaveText('D')
-  await expect(page.getByRole('combobox', { name: 'Search with DuckDuckGo', exact: true })).toBeFocused()
+  await expect(engine).toHaveValue('DuckDuckGo')
+  await expect(page.getByRole('combobox', { name: 'Search or ask AI', exact: true })).toBeFocused()
 })
 
 for (const { mainland, locale, expected } of [

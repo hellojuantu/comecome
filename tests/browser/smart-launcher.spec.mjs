@@ -24,7 +24,7 @@ async function launch({ page, context }, preferences = {}) {
     await route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
   })
   await page.goto('/')
-  return { input: page.getByRole('combobox', { name: /Search with/ }), outbound }
+  return { input: page.getByRole('combobox', { name: preferences.locale === 'zh-CN' ? '搜索或提问' : 'Search or ask AI', exact: true }), outbound }
 }
 
 test('the empty search box opens AI tools only after a choice', async ({ page, context }) => {
@@ -44,6 +44,18 @@ test('the empty search box opens AI tools only after a choice', async ({ page, c
   await input.press('Enter')
   await expect(await popup).toHaveURL('https://chatgpt.com/')
   await expect(page).toHaveURL(/\/$/)
+})
+
+test('ordinary questions offer AI actions and Enter searches the regional engine', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, { locale: 'zh-CN', search: 'auto', autocomplete: false })
+  await expect(input).toHaveAttribute('placeholder', '搜索或提问')
+  const term = '今晚做什么菜'
+  await input.fill(term)
+  const choices = page.getByRole('listbox').getByRole('option')
+  await expect(choices).toHaveText(['ChatGPT复制提示词', 'Claude复制提示词', 'Perplexity搜索', 'Google搜索'])
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'www.google.com' && url.searchParams.get('q') === term)
 })
 
 test('intent ranks tools while unmodified Enter uses the selected engine', async ({ page, context }) => {
@@ -85,7 +97,8 @@ test('bookmark commands and natural queries search the saved catalog privately',
   await expect(choices.first()).toContainText('Vercel')
   await page.waitForTimeout(250)
   await input.fill('Private Atlas')
-  await expect(choices.filter({ hasText: 'Private Atlas' })).toContainText('Work · Projects')
+  await expect(choices.first()).toContainText('Private Atlas')
+  await expect(choices.first()).toContainText('Work · Projects')
   await page.waitForTimeout(250)
   await input.fill('@bookmarks missing-secret')
   await expect(page.getByRole('status')).toContainText('No matching bookmarks')

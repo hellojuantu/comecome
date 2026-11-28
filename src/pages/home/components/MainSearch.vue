@@ -19,7 +19,7 @@ const engine = computed(() => {
     throw new Error(`Unknown search engine: ${engineName.value}`)
   return selected
 })
-const placeholder = computed(() => t(`用${engine.value.name}搜索`, `Search with ${engine.value.enName}`))
+const placeholder = computed(() => t('搜索或提问', 'Search or ask AI'))
 const parsed = computed(() => parseLauncherQuery(query.value))
 const bookmarks = computed(() => {
   const search = parsed.value
@@ -72,7 +72,7 @@ const options = computed<Option[]>(() => {
   const tools = recommendedTools(search.intent).map(tool => actionOption(toolAction(tool, search.term, searchList)))
   const web = actionOption(engineAction(engine.value.value, search.term))
   const remote = suggestions.value.map((term): Option => ({ kind: 'suggestion', term, label: term, detail: '' }))
-  return [...tools, web, ...local, ...remote]
+  return [...local, ...tools, web, ...remote]
 })
 const selected = computed(() => options.value[selectedIndex.value])
 const displayQuery = computed({
