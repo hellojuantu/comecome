@@ -1,106 +1,106 @@
-# 架构决策
+# Architecture decisions
 
-## 出厂数据
+## Factory defaults
 
-`src/preset.json` 是出厂的站点和设置。读取它的只有 `src/domain/preset.ts`。站点存储、设置存储、主题和重置都拿它的副本。缺了的设置键用出厂值补上。不再把用户数据写回这份 JSON 模块。
+`src/preset.json` contains the built-in sites and default settings. Only `src/domain/preset.ts` reads the file. The site store, settings store, theme code, and reset action use copies. Missing settings take their factory values. Saving user data leaves the imported JSON unchanged.
 
-## 页面宽度
+## Page width
 
-宽屏内容最多 1240 像素，同时不超过窗口。`lg` 断点一到就写死 1240 像素时，1024 到 1239 像素的窗口会把第六列裁掉。容器必须同时保留 `w-1240` 和 `max-w-full`。
+The outer container has a maximum width of 1240 pixels and must fit the viewport. A fixed width at the `lg` breakpoint clipped the sixth column in viewports 1024 to 1239 pixels wide. Keep both `w-1240` and `max-w-full` on the container.
 
-## 列表刷新
+## Group list refresh
 
-分组列表需要换一个 key 才会重新挂载。这个序号只属于渲染存储，从 0 开始递增。不放进公共工具。
+The original group list needed a new Vue key to remount. Its render store owned a counter that started at zero and incremented on refresh. Later changes removed forced catalog redraws.
 
-## 编辑位置
+## Edit targets
 
-当前选中的分类仍放在站点存储里，因为导航一直读它。正在编辑的分组和站点不放在那里。弹窗自己记住这次打开时的下标，图标补背景色时也把下标直接传进去。这样一次图标失败不会改掉下一次要编辑的目标。
+The site store owns the selected category because navigation reads it. The edit dialog records the group and site indexes when it opens. An earlier change also passed indexes directly to the code that set the icon background color. This kept an icon load failure from changing the next edit target.
 
-分组标题平时是纯文字。灰色或主题色底只在设置页出现，用来标出可以编辑的分组。
+Group headings appear as plain text on the homepage. A gray or theme-colored background marks an editable heading in settings.
 
-## 搜索引擎
+## Search engines
 
-界面可选的引擎以 `searchList` 为准。磁盘上的引擎文件必须被 `search-engine/index.js` 引用。求闻百科不在选项里，也没有调用方，已删除。
+`searchList` defines the engines available in the search picker. Each suggestion adapter must have a caller in `search-engine/index.js`. The project removed the unused Qiuwen Baike adapter because the picker had no entry for it.
 
-五个仍在选项里的引擎，返回结构各不相同：百度读 `g[].q`，必应读 `AS.Results`，谷歌和维基读数组下标，搜狗走自己的 `window.sug`。抽一层公共请求函数只会把一行调用搬来搬去，解析仍要分开。因此保持五个文件，不新增转发层。
+The five suggestion providers return different data. Baidu reads `g[].q`, Bing reads `AS.Results`, Google and Wikipedia read array elements, and Sogou uses its own `window.sug` callback. Each adapter keeps its own parser. A shared request function would only wrap a single call and leave the parsing unchanged.
 
-打开搜索用 `searchList` 里的地址和参数名。引擎文件只负责联想词。各自的 `target()` 没有调用方，必应那份还多了界面没用的 `mkt`，已删除。短码 `s` 只被一段注释掉的快捷输入读过，维基和搜狗还写成了同一个值，也已删除。
+Searches use the address and query parameter name in `searchList`. The adapters only supply suggestions. The project removed their unused `target()` methods, including the unused Bing `mkt` parameter. It also removed the `s` shortcut field. Only a commented-out shortcut handler had read it, and Wikipedia and Sogou shared the same value.
 
-## 首页外壳
+## Homepage shell
 
-`TheDoc` 只有首页一个调用方，模板里是三层没有逻辑的 div。这些 class 现在直接写在首页上，窄屏的 `mobile-doc` 宽度规则不变。
+Only the homepage used `TheDoc`, which wrapped its content in three divs. The homepage now carries those classes directly, including `mobile-doc` for narrow screens.
 
-## 设置存储
+## Settings store
 
-这个存储的 Pinia 名字是 `setting`。它保存主题、搜索、图标、色彩、设置页状态和拖拽状态。选项表只在存储内部查找，不对外导出。
+The Pinia store ID is `setting`. The store owns theme, search, icon, and color preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
 
-## 拖拽延迟
+## Drag delay
 
-640 像素以上的拖拽没有延迟，更窄的屏幕延迟 100 毫秒。这条判断只在拖拽里使用，不再单独放一个文件。
+Dragging starts immediately on screens at least 640 pixels wide. Narrower screens use a 100-millisecond delay. Only the drag handler needs this breakpoint, so the media query lives there.
 
-## 色彩模式
+## Color mode
 
-深色开关只由 `toggleSiteStyle` 按当前色彩模式写入 `isDark`。没有调用方的 `toggleDark` 和 `useSiteStyle` 已删除。旧拼写 `toggleSiteSytle` 不能再出现。
+The first cleanup made `toggleSiteStyle` the only function that wrote to `isDark`. It removed the unused `toggleDark` and `useSiteStyle` functions and corrected the spelling `toggleSiteSytle`. The app shell now derives `isDark` from the saved color mode and, in automatic mode, the system preference.
 
-## 界面反馈
+## User feedback
 
-确认用重置弹窗，结果用 `window.$message`。加载条、对话框和通知没有调用方，提供者和全局变量已删除。
+The reset dialog asks for confirmation. Actions report results through `window.$message`. The project removed the unused global providers and variables for the loading bar, dialogs, and notifications.
 
-## 设置模式
+## Settings navigation
 
-是不是设置页，只看设置存储里的 `isSetting`。它由首页子路由的名字 `setting` 算出来。分组、分类和顶栏不再各自比较路由。顶栏齿轮在设置页时回到首页，平时进入 `/setting`。
+The settings store derives `isSetting` from the active settings route. Groups, categories, and the header read this flag. The header button opens `/setting` from the homepage and returns home from settings.
 
-## 设置页
+## Settings route
 
-设置模式是首页在 `/setting` 上的一种状态。路由写在首页的子路由里，名字是 `setting`。`src/pages/setting` 会再挂一份首页，和子路由抢同一条地址，已删除。
+The homepage owns the `/setting` child route, named `setting`. A separate page in `src/pages/setting` mounted a second homepage at the same URL. Removing that page gave the route one owner.
 
-## 本地缓存
+## Browser storage
 
-站点和设置各自的存储键不变。读出来的 JSON 只在 `src/domain/stored-json.ts` 解析。内容坏了就当作没有缓存，改用出厂数据。导入文件仍在设置页自己解析，失败时继续提示文件不合法。
+The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Settings handles file imports separately and reports an invalid file to the user.
 
-## 新记录编号
+## New record IDs
 
-分类、分组和网页的编号由站点树在加入时生成。调用方可以带上已有编号，导入和测试因此保持原值。弹窗只提交名称和链接。只改名称时，站点树不会把链接写成空字符串。
+The site tree assigns IDs when it adds categories, groups, and sites. Imports and tests can supply an existing ID to preserve it. For new sites, the dialog supplies the name and link without generating an ID. Updating a name alone preserves the link.
 
-## 站点图标
+## Site icons
 
-自定义图标和本地 svg 优先，然后是 `0x3.com`，最后是 gstatic。图片不发送 Referer。不再请求证书过期的 `api.iowen.cn`。
+The icon resolver tries the user-supplied icon, a bundled icon if available, `0x3.com`, and finally gstatic. Image requests omit the `Referer` header. The project removed `api.iowen.cn` after its certificate expired.
 
-## 图标底色
+## Icon background color
 
-图标全部失败后的字母底色由 `src/utils/favicon.ts` 生成。它只服务这一处，不再单独放一个公共文件。
+When all icon sources fail, the site displays an initial. Its background color comes from `src/utils/favicon.ts`, the only module that needs the color calculation.
 
-## 提交前检查
+## Pre-commit checks
 
-提交前的钩子只跑架构检查。`lint-staged` 会对所有文件执行 `eslint --fix`。现有代码里有一批格式和 `==` 的报错，整库自动改写会碰到比较行为，所以不启用。需要时仍可手动跑 `npm run lint`。
+The pre-commit hook runs the architecture checks. The proposed `lint-staged` configuration ran `eslint --fix` across the repository. Existing lint errors covered formatting and `==` comparisons, so enabling that configuration risked changing comparison behavior. Developers can run `npm run lint` separately.
 
-## 样式工具
+## Style tools
 
-Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没有 jsx 文件，所以不挂 jsx 属性转换。样式里也没有 `@apply`，所以不挂指令转换。多行省略规则和 `btn` 快捷类没有调用方。`@iconify/utils` 没有被 import，图标数据直接读 carbon 的 JSON。
+The UnoCSS configuration keeps the two shortcuts used by the pages, `flex-center` and `icon-btn`. The project removed the JSX attribute transformer because it had no JSX files. It also removed the directives transformer because no stylesheet used `@apply`. The multiline truncation rule and the `btn` shortcut had no callers. Icon data comes directly from the Carbon JSON, so the project dropped the unused `@iconify/utils` dependency.
 
-## 构建工具
+## Build tools
 
-页面用 Vue 单文件和 scss。没有 jsx、tsx 或 less 文件，对应的插件和 `less` 依赖已删除。
+Pages use Vue single-file components and SCSS. With no JSX, TSX, or Less files, the project removed the corresponding plugins and the `less` dependency.
 
-## 首页时钟
+## Homepage clock
 
-时钟只显示时分。农历、公历和星期算过，但页面上没有位置，已删除。`solarlunar-es`、`default-passive-events` 和 `uuid` 都没有 import，已从依赖和 npm 锁里去掉。
+The clock displays hours and minutes. The project removed unused lunar and Gregorian calendar calculations and the day of the week. It also removed `solarlunar-es`, `default-passive-events`, and `uuid` from the dependencies and the npm lockfile because no module imported them.
 
-## 持续检查
+## Continuous integration
 
-推送和合并请求跑 `.github/workflows/check.yml`。它用 `npm ci` 安装，再跑架构检查和生产构建。开发和 CI 共用 npm 与 `package-lock.json`。
+Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and runs the Chromium browser checks. Development and CI use npm and the same `package-lock.json`.
 
-## 依赖方向
+## Dependency direction
 
-类型只依赖类型。领域层只依赖类型和领域层，不读存储、页面或组合函数。工具只依赖类型和工具。存储可以读领域层和工具，不读页面。组合函数可以读存储，页面可以读上面全部。自动导入的存储和组合函数也算依赖。出现循环就停下。
+Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. Auto-imported stores and composables count as dependencies. The architecture check rejects cycles.
 
-## 编辑表单
+## Edit forms
 
-打开编辑时，网页写入名称、链接、图标和背景色。分组和分类只写入名称。字段就在弹窗存储里赋一次，不再用按同名键拷贝的泛型函数。
+The dialog store fills in a site's name, link, icon, and background color when editing starts. For a group or category, it fills in only the name. Assigning those fields directly removed a generic helper that copied fields by matching keys.
 
-## 目录、编辑与外观
+## Catalogs, editing, and appearance
 
-- 内置中英文目录是两套只读视图。设置只选择显示来源。浏览器键 `cache` 只记录自定义目录，切换来源不改动它。编辑已有自定义目录时打开原目录。首次编辑以内置目录为起点，保存后显示自定义目录。
-- 浏览与编辑共享行和站点模板。只有编辑路由加载拖拽组件。编辑会话在独立草稿中排序。点击保存才提交自定义目录。书签名字固定单行，末端使用渐淡效果，完整站名保留给悬停提示和辅助技术。
-- 设置页持有未提交的表单草稿。设置存储负责持久化。应用外壳从已保存的主题和颜色模式生成 CSS 变量和明暗状态。
-- 加密云备份通过用户自己的 WebDAV。跨设备覆盖用条件写入，备份与本地旧格式复用同一目录解码。ComeCome 保持静态部署。 [配置 WebDAV](../webdav-backup.md)
+- The built-in catalogs for mainland China and international users are read-only views. Settings selects which catalog to display. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
+- The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
+- The preferences page holds the unsaved form. The settings store saves the preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
+- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. Backups and older local data use the same catalog decoder. ComeCome can run as a static site. [WebDAV setup](../webdav-backup.md)

@@ -1,64 +1,63 @@
-# 进度
+# Architecture progress
 
-分支 `arch/entropy`。工作区是 `/Users/juantu/comecome-entropy`，不在主检出上改。
+The initial refactor used branch `arch/entropy` in the isolated worktree `/Users/juantu/comecome-entropy`. This record follows the changes in the order they landed. The [architecture map](map.md) describes the current implementation.
 
-## 已落地
+## Initial refactor
 
-- 站点图标不再请求证书过期的 favicon 主机。页面宽度不超过窗口。
-- 删掉没有调用方的屏幕断点、求闻百科搜索引擎，以及只为刷新列表而存在的随机数函数。
-- 分类点击改为普通 `click`。刷新列表用递增序号。
-- 核对过五个搜索解析器。返回结构不同，不合并。
-- 编辑分组和站点的下标从站点存储挪到弹窗。树的增删改只在 `src/domain/site-tree.ts`。
-- 站点区按 0x3 实测收成 1050 像素、六列各 158 像素。图标 20 像素，字号 16 像素，行高 36 像素，行距 16 像素，行与行起点相隔 52 像素。
-- 编辑表单按目标直接赋值。同名键拷贝函数已删除。
-- `/setting` 只保留首页子路由。独立的设置页面已删除。
-- 出厂数据只从 `src/domain/preset.ts` 复制出来。设置合并不再改原始 JSON。
-- 新分类、分组和网页的编号由站点树生成。只改名称不再清掉链接。
-- 站点和设置的本地缓存共用同一个 JSON 解析。坏数据回退出厂内容。
-- 设置模式只从设置存储读取。页面不再自己比较 `/setting`。
-- 搜索地址只留在 `searchList`。引擎里没有调用方的 `target()` 和短码已删除。
-- 界面反馈只保留消息。加载条、对话框和通知的提供者已删除。
-- 首页外壳不再经过 `TheDoc`。窄屏 class 留在首页上。
-- 色彩模式只通过 `toggleSiteStyle` 写入 `isDark`。旧拼写已替换。
-- 640 像素的拖拽延迟判断留在拖拽里。单独的 `composables/app.ts` 已删除。
-- 设置存储的 Pinia 名字改为 `setting`。选项表不再对外导出。
-- 注释掉的启动代码、搜索日志和旧分组样式已删除。
-- 依赖方向写入 `scripts/check-imports.mjs`。类型、领域、工具、存储、组合函数和页面不能反向依赖。
-- 架构检查和生产构建写进 GitHub Actions。本地 `npm run build` 已通过。
-- 搜索回调里的 `resposnse` 和联想关闭函数的错误拼写已改掉。
-- 首页时钟只保留时分。没有 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已从依赖删除。
-- 分组标题的色底只在设置页出现。这条规则和代码已经一致。
-- 没有文件使用的 Vue JSX 插件和 `less` 已从构建里删除。
-- 字母图标底色收进图标解析。`utils/commons.ts` 已删除。
-- Uno 配置去掉没有调用方的 jsx 转换、指令转换、`btn` 和多行省略。`@iconify/utils` 已从直接依赖删除。
-- 提交钩子只跑架构检查。会整库 `eslint --fix` 的 `lint-staged` 已删除。
-- 页面宽度和站点图标来源写进架构检查。容器必须同时有 `w-1240` 和 `max-w-full`。
+- Removed the favicon host with the expired certificate and limited the page width to the viewport.
+- Removed unused screen breakpoints, the unused Qiuwen Baike search adapter, and a random number function that only refreshed the group list.
+- Switched category selection to a standard `click` event and gave list refreshes an incrementing key.
+- Reviewed five search suggestion parsers and kept them separate because each provider returns different data.
+- Moved the group and site edit indexes out of the site store and into the dialog. Centralized tree additions, updates, and deletions in `src/domain/site-tree.ts`.
+- Matched the desktop bookmark grid to measurements from 0x3. The grid was 1050 pixels wide with six 158-pixel columns. Icons were 20 pixels wide, and text used a 16-pixel font. Each 36-pixel row had a 16-pixel gap below it, placing row starts 52 pixels apart.
+- Assigned edit form fields directly for each target and removed the helper that copied fields by matching keys.
+- Kept the homepage child route for `/setting` and removed the separate settings page.
+- Made `src/domain/preset.ts` the only source of factory data copies. Merging settings left the original JSON intact.
+- Moved ID generation for categories, groups, and sites into the site tree. Updating a name alone preserved the link.
+- Shared a JSON parser between the site and settings caches. Invalid cache data reverted to factory defaults.
+- Read settings navigation state from the settings store and removed route comparisons against `/setting` from individual pages.
+- Kept search destination URLs in `searchList` and removed unused `target()` methods and shortcut fields from the adapters.
+- Kept action result messages and removed unused providers for the loading bar, dialogs, and notifications.
+- Removed the `TheDoc` wrapper and retained the narrow-screen class on the homepage.
+- Made `toggleSiteStyle` the only writer of `isDark` and corrected the old misspelling.
+- Moved the 640-pixel drag delay breakpoint into the drag handler and removed `composables/app.ts`.
+- Renamed the Pinia settings store to `setting` and made its lookup tables private.
+- Removed commented-out startup code, search logs, and obsolete group styles.
+- Added dependency checks to `scripts/check-imports.mjs` for the types, domain modules, utilities, stores, composables, and pages.
+- Added architecture checks and a production build to GitHub Actions. The local `npm run build` passed.
+- Corrected the misspelled `resposnse` parameter in search callbacks and the name of the function that closed suggestions.
+- Kept only hours and minutes in the homepage clock. Removed the unused `solarlunar-es`, `default-passive-events`, and `uuid` dependencies.
+- Limited colored group headings to the settings page, where they marked editable groups.
+- Removed the unused Vue JSX plugin and `less` from the build.
+- Moved the background color calculation for letter icons into the icon resolver and removed `utils/commons.ts`.
+- Removed unused JSX and directive transformers, the `btn` shortcut, and the multiline truncation rule from UnoCSS. Dropped the unused direct dependency on `@iconify/utils`.
+- Limited the pre-commit hook to the architecture checks. Removed the `lint-staged` configuration that would have run `eslint --fix` across the repository.
+- Added architecture checks for page width and icon sources. The container must have both `w-1240` and `max-w-full`.
 
-## 导航体验与数据边界
+## Navigation and catalog data
 
-- 对照 0x3 的首页、目录编辑、设置和移动布局。另核对 Bonjourr、nightTab、Tabliss 和 Raindrop 的查找与定制方式。具体行为见[产品对照](navigation-study.md)。
-- 出厂目录筛选为 210 个站点，保留原有 90 个地址与 ID。中文与国际目录各有 24 组、144 个站点。首页有日常、开发和设计三类，每类先显示六组，每组六个。日常第一组为 AI。
-- 浏览与编辑共享目录模板。编辑路由按需加载拖拽和弹窗。偏好与编辑分开，偏好和书签都使用草稿，点击各自的保存按钮后才提交。书签编辑使用与首页相同的来源过滤。
-- 浏览器缓存和 JSON 备份复用站点树解码。错误结构回退出厂目录，合法空目录和旧相对图标路径可以读回。导入和云端恢复先确认再替换数据。
-- 主题、颜色模式和语言由保存的偏好派生。删除各路由手动刷新主题与强制重绘目录的代码。
-- 架构检查覆盖目录去重、地区视图、合并满组、旧值和缓存格式。GitHub Actions 使用能执行 TypeScript 行为检查的 Node 22。
+- Compared the 0x3 homepage, catalog editor, settings, and mobile layout with ComeCome. Also reviewed search and customization in Bonjourr, nightTab, Tabliss, and Raindrop. See the [product comparison](navigation-study.md).
+- Selected 210 sites for the factory catalog and retained the original 90 addresses and IDs. The mainland China and international views each had 24 groups and 144 sites. The homepage had three categories, Everyday, Development, and Design. Each initially showed six groups of six sites. AI was the first Everyday group.
+- Shared the catalog template between the homepage and editor. The editor loaded its drag components and dialogs on demand. Preferences and bookmarks had separate drafts and Save actions. At this stage the editor filtered bookmarks using the same source as the homepage.
+- Used one site tree decoder for the browser cache and JSON backups. Invalid data reverted to the factory catalog. Valid empty catalogs and older relative icon paths remained readable. Imports and cloud restores asked for confirmation before replacing data.
+- Derived the theme, color mode, and language from saved preferences. Removed per-route theme refreshes and forced catalog redraws.
+- Added architecture checks for duplicate catalog entries, regional views, merges of full groups, legacy values, and cache formats. GitHub Actions used Node 22 to run the TypeScript behavior checks.
+- Verified dragging in Chrome for categories, groups, bookmarks within a group, and bookmarks between groups. Reloading before saving discarded the draft. Reloading after saving preserved the order. At this stage, editing one regional catalog preserved the other in the same user profile.
+- Verified that the first screen in each language showed 36 built-in icons from a 48,618-byte local icon atlas. Offline checks found a local icon for each of the 208 domains in the factory catalog.
 
-- Chrome 验证分类、分组、组内书签拖动以及跨组移动。保存前刷新会丢弃草稿，保存后刷新保持顺序。编辑一套地区目录时，另一套目录保留在同一个用户档案中。
-- 中英文首屏各显示 36 个内置图标，使用 48,618 字节的本地图标集。出厂目录的 208 个域名都有经离线检查的本地图标。
+## Independent catalog sources
 
-## 独立目录来源
+- Made the display language the default catalog source. The International, Mainland China, and Custom choices each switch the entire catalog. Choosing Custom for the first time starts from the visible catalog. Editing or restoring a backup can update an existing custom catalog.
+- Preserved the `cache` storage key and migrated the previous **All sites** option to **Custom**. Backups can restore the custom catalog and the preferred source independently.
+- Moved the GitHub link to the **About** tab at the top of settings.
 
-- 默认跟随界面语言。国际、中国大陆、自定义三种显式来源切换整套目录。首次选择自定义时，以当前目录为起点。编辑和备份恢复可更新已有自定义目录。
-- 保留旧的 `cache` 键。旧「全部站点」选项迁移成「自定义」。备份可以独立恢复自定义目录和来源偏好。
-- GitHub 链接移到设置顶部「关于」标签。
+## Dependency installation
 
-## 依赖安装
+- Standardized development and CI on npm and `package-lock.json`. After removing the old pnpm lockfile and pnpm-specific configuration, a clean install, architecture checks, and a production build all passed.
 
-- 开发和 CI 共用 npm 与 `package-lock.json`。移除旧 pnpm 锁和 pnpm 专用配置后，干净安装、架构检查和生产构建均通过。
+## Page spacing
 
-## 页面间距
-
-- 移除了 `4px` 根字号覆盖。书签编辑弹窗改用 `0.5rem` 输入框间距和 `0.75rem` 按钮间距。在浏览器默认字号下分别为 8 和 12 像素。
+- Removed the `4px` root font-size override. The bookmark dialog uses `0.5rem` spacing for inputs and `0.75rem` for buttons. With the default browser font size, these measure 8 and 12 pixels respectively.
 
 ## Settings and saved data
 
