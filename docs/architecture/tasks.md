@@ -35,6 +35,8 @@
 - Verified the local companion's MCP protocol with the official Inspector CLI. The temporary catalog checks covered read-only tools, authorized writes, stale revisions, and persistent ordering.
 - Added the companion to the dependency graph. Shared first-party imports go through domain and type modules. The bookmark HTML parser lives next to its browser caller.
 - Consolidated preference choices, labels, defaults, and storage and backup validation in the domain settings module.
+- Shared the contextual settings control, including wrapping and icon size at enlarged text sizes.
+- Consolidated browser storage and lock ownership. The concurrent reset and theme save regression covers the custom catalog staying deleted.
 
 ## Reviewed and closed
 
@@ -50,6 +52,7 @@
 
 ## Open work
 
+- Decide how browser bookmark imports should identify folders whose names contain the path separator. Reordering a flat folder named `A › B` and a nested `A/B` folder in an export currently adds duplicate bookmarks when imported again. A durable identity needs a decision about the catalog and backup contracts.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify connection setup and tool use in a desktop AI app before promoting local connections from beta.

@@ -74,7 +74,9 @@ The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router help
 
 ## Browser storage
 
-The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Preferences merge edited fields into the latest stored settings while holding the settings lock. Catalog writes take the catalog lock first and obtain the settings lock before writing either key. A failed preference write restores the previous catalog. Both backup formats read the saved state through the site store.
+`src/stores/saved-state.ts` owns the `cache` and `settings` keys, the saved catalog and settings, and the write locks. It parses stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty so the app can use its factory defaults.
+
+Writers take the catalog lock before the settings lock. The settings lock also coordinates with open tabs that loaded the previous release. Preference saves merge the changed fields into the latest settings before deciding whether to create a custom catalog. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. Restore replaces the saved state and rolls back the catalog if the preference write fails. Backups and Local connections read the latest snapshot under a shared catalog lock. ESLint checks direct access to browser storage outside its owner.
 
 ## New record IDs
 

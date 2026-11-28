@@ -1,4 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { holdWrite } from './support/hold-write.mjs'
+
+function pendingCatalogWrites(page) {
+  return page.evaluate(async () => {
+    const { pending } = await navigator.locks.query()
+    return pending.filter(lock => lock.name === 'c2tab.catalog').length
+  })
+}
 
 test('saving an older preferences form keeps newer changes to other fields', async ({ page, context }) => {
   const other = await context.newPage()
@@ -39,26 +47,40 @@ test('two queued saves of different fields both survive reload', async ({ page, 
   await Promise.all([page.goto('/setting'), other.goto('/setting'), lockHolder.goto('/')])
   await page.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
   await other.getByRole('switch', { name: 'Show the home banner' }).uncheck()
-  await lockHolder.evaluate(async () => {
-    const acquired = Promise.withResolvers()
-    const held = Promise.withResolvers()
-    window.releaseSettingsWrites = held.resolve
-    navigator.locks.request('c2tab.settings', () => {
-      acquired.resolve()
-      return held.promise
-    })
-    await acquired.promise
-  })
+  const release = await holdWrite(lockHolder, 'c2tab.catalog')
   await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Save', exact: true }).click()))
-  await expect.poll(() => lockHolder.evaluate(async () => {
-    const { pending } = await navigator.locks.query()
-    return pending.filter(lock => lock.name === 'c2tab.settings').length
-  })).toBe(2)
-  await lockHolder.evaluate(() => window.releaseSettingsWrites())
+  await expect.poll(() => pendingCatalogWrites(lockHolder)).toBe(2)
+  await release()
   await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
   await page.goto('/setting')
   await expect(page.getByLabel('Theme palette')).toHaveValue('VastOcean')
   await expect(page.getByRole('switch', { name: 'Show the home banner' })).not.toBeChecked()
+})
+
+test('saving a theme after a queued reset leaves the custom catalog deleted', async ({ page, context }) => {
+  await page.goto('/setting')
+  await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  expect(await page.evaluate(() => localStorage.getItem('cache'))).not.toBeNull()
+
+  const other = await context.newPage()
+  const lockHolder = await context.newPage()
+  await Promise.all([page.goto('/setting'), other.goto('/setting'), lockHolder.goto('/')])
+  await other.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
+  const release = await holdWrite(lockHolder, 'c2tab.catalog')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Restore defaults' }).click()
+  await expect.poll(() => pendingCatalogWrites(lockHolder)).toBe(1)
+  await other.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(() => pendingCatalogWrites(lockHolder)).toBe(2)
+  await release()
+
+  await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
+  await other.goto('/setting')
+  await expect(other.getByLabel('Catalog source')).toHaveValue('global')
+  await expect(other.getByLabel('Theme palette')).toHaveValue('VastOcean')
+  expect(await other.evaluate(() => localStorage.getItem('cache') === null)).toBe(true)
 })
 
 test('unavailable storage leaves the preference draft available to retry', async ({ page }) => {
