@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+import { failNextStorageWrite } from './support/fail-storage-write.mjs'
 import { holdWrite } from './support/hold-write.mjs'
 
 const archive = [{
@@ -267,16 +268,7 @@ test('two queued import previews cannot overwrite one another', async ({ page, c
 test('a failed preference write rolls back the catalog and leaves the import ready to retry', async ({ page }) => {
   await openImport(page)
   await upload(page)
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'settings') {
-        Storage.prototype.setItem = original
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      original.call(this, key, value)
-    }
-  })
+  await failNextStorageWrite(page, 'settings')
   await page.getByRole('button', { name: 'Apply changes' }).click()
   await expect(page.getByText('Your browser could not save the changes. Check the available storage.', { exact: true })).toBeVisible()
   expect(await saved(page)).toEqual(archive)

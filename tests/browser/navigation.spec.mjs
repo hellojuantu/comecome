@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { failNextStorageWrite } from './support/fail-storage-write.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
@@ -262,19 +263,6 @@ async function importBackup(page, backup) {
   })
 }
 
-function failNextSettingsWrite(page) {
-  return page.evaluate(() => {
-    const write = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'settings') {
-        Storage.prototype.setItem = write
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      return write.call(this, key, value)
-    }
-  })
-}
-
 test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
   await page.goto('/setting')
   const original = await exportBackup(page)
@@ -283,7 +271,7 @@ test('a valid JSON backup can be retried after the browser fails to save it', as
   await importBackup(page, backup)
   expect(await exportBackup(page)).toEqual(original)
 
-  await failNextSettingsWrite(page)
+  await failNextStorageWrite(page, 'settings')
   page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
   await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
@@ -371,7 +359,7 @@ test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => 
     await importBackup(page, newState)
     await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
-    await failNextSettingsWrite(page)
+    await failNextStorageWrite(page, 'settings')
     page.once('dialog', dialog => dialog.accept())
     await page.getByRole('button', { name: 'Load from cloud' }).click()
     await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')

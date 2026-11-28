@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { failNextStorageWrite } from './support/fail-storage-write.mjs'
 import { holdWrite } from './support/hold-write.mjs'
 
 const editorPath = '/setting/bookmarks'
@@ -102,16 +103,7 @@ test('finishing a save after history navigation leaves the reopened editor in pl
 test('a failed editor save keeps the draft editable for retry', async ({ page }) => {
   await page.goto(editorPath)
   await rename(page, 'X', 'First edit')
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'cache') {
-        Storage.prototype.setItem = write
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      return write.call(this, key, value)
-    }
-  })
+  await failNextStorageWrite(page, 'cache')
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await save.click()
   await expect(page.getByText('This browser could not save your bookmarks.')).toBeVisible()
