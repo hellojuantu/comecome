@@ -43,12 +43,58 @@ test('search engines display their packaged icon or initial', async ({ page }) =
   await page.goto('/')
   const engine = page.getByRole('combobox', { name: 'Search engine', exact: true })
   const picker = page.locator('.engine-picker')
-  await expect(picker.locator('img')).toHaveAttribute('src', '/svg/bing.svg')
+  await expect(picker.locator('img')).toHaveAttribute('src', '/svg/google.svg')
   await engine.selectOption('DuckDuckGo')
   await expect(picker.locator('img')).toHaveCount(0)
   await expect(picker.locator('.engine-initial')).toHaveText('D')
   await expect(page.getByRole('combobox', { name: 'Search with DuckDuckGo', exact: true })).toBeFocused()
 })
+
+for (const { mainland, locale, expected } of [
+  { mainland: true, locale: 'en-US', expected: 'Bing' },
+  { mainland: false, locale: 'zh-CN', expected: 'Google' },
+]) {
+  test.describe(`regional search with ${locale} in the ${mainland ? 'mainland' : 'global'} region`, () => {
+    test.use({ locale })
+    test('prefers a saved engine and restores the regional default', async ({ page }) => {
+      if (mainland) {
+        // Vite preview serves static HTML. Supply the attribute that Pages adds for mainland visitors.
+        await page.route('/', async (route) => {
+          const asset = await route.fetch()
+          const body = (await asset.text()).replace('<html ', '<html data-mainland-search ')
+          await route.fulfill({ response: asset, body })
+        })
+      }
+      await page.goto('/')
+      const picker = page.locator('.engine-picker select')
+      await expect(picker).toHaveValue(expected)
+      await picker.selectOption('DuckDuckGo')
+      await page.reload()
+      await expect(picker).toHaveValue(expected)
+
+      // A stored Bing value can come from a legacy installation or an explicit choice.
+      await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ search: 'Bing' })))
+      await page.reload()
+      await expect(picker).toHaveValue('Bing')
+      const settingsLink = page.getByRole('link', { name: locale === 'en-US' ? 'Settings' : '设置', exact: true })
+      await settingsLink.click()
+      const preference = page.getByLabel(locale === 'en-US' ? 'Default search engine' : '默认搜索引擎', { exact: true })
+      await expect(preference).toHaveValue('Bing')
+      const save = page.getByRole('button', { name: locale === 'en-US' ? 'Save' : '保存', exact: true })
+      await preference.selectOption('DuckDuckGo')
+      await save.click()
+      await page.reload()
+      await expect(picker).toHaveValue('DuckDuckGo')
+
+      await settingsLink.click()
+      await preference.selectOption('auto')
+      await save.click()
+      await page.reload()
+      await expect(picker).toHaveValue(expected)
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('settings')).search)).toBe('auto')
+    })
+  })
+}
 
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

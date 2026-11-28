@@ -8,7 +8,7 @@ const factory = {
   autocomplete: true,
   openInNewTab: true,
   showBanner: true,
-  search: 'Bing',
+  search: 'auto',
   iconStyle: 'Plain',
   siteStyle: 'auto',
 }
@@ -20,8 +20,8 @@ assert.equal(factory.theme, 'MoonWhite')
 
 const partial = mergeSettings(factory, { theme: 'EarlySpring' })
 assert.equal(partial.theme, 'EarlySpring')
-assert.equal(partial.search, 'Bing')
-assert.equal(factory.search, 'Bing')
+assert.equal(partial.search, 'auto')
+assert.equal(factory.search, 'auto')
 
 const legacy = {
   theme: 'EndlessDesert',

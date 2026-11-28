@@ -46,6 +46,11 @@ function choices(items: { name: string; enName: string }[]) {
   }))
 }
 
+const searchOptions = computed(() => [
+  { label: t('按访问地区选择', 'Automatic by region'), value: 'auto' },
+  ...choices(searchList),
+])
+
 function setLocale(value: string) {
   if (value === 'auto' || value === 'zh-CN' || value === 'en')
     draft.locale = value
@@ -78,7 +83,7 @@ const searchSwitches = computed(() => [
         <h2 id="search-heading">
           {{ t('搜索与链接', 'Search & links') }}
         </h2>
-        <SettingSelection v-model="draft.search" :title="t('默认搜索引擎', 'Default search engine')" :options="choices(searchList)" />
+        <SettingSelection v-model="draft.search" :title="t('默认搜索引擎', 'Default search engine')" :options="searchOptions" />
         <label v-for="item in searchSwitches" :key="item.key" class="switch-row">
           <span>{{ item.label }}</span>
           <input v-model="draft[item.key]" type="checkbox" role="switch">
