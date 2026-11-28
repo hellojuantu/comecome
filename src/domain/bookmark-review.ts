@@ -171,8 +171,9 @@ export function previewOrganization(base: Category[], suggestions: Map<number, S
   const changes: ReviewRow[] = []
   const rows = entries(catalog)
   const duplicates = new Set<Site>()
+  const intentionallyRepeatedUrls = new Set<string>()
   if (removeExactDuplicates) {
-    // Copies filed in different folders can be intentional. Keep both.
+    const seenUrls = new Set<string>()
     for (const category of catalog) {
       for (const group of category.groupList) {
         const seen = new Set<string>()
@@ -181,8 +182,14 @@ export function previewOrganization(base: Category[], suggestions: Map<number, S
           if (seen.has(key)) {
             duplicates.add(site)
             changes.push({ kind: 'duplicate', title: label(site), detail: label(group), url: site.url })
+            continue
           }
           seen.add(key)
+          // A URL kept in two folders or with different metadata is a deliberate copy.
+          // Preserve both entries as filed so a later pass cannot collapse them.
+          if (seenUrls.has(site.url))
+            intentionallyRepeatedUrls.add(site.url)
+          seenUrls.add(site.url)
         }
         group.siteList = group.siteList.filter(site => !duplicates.has(site))
       }
@@ -192,7 +199,7 @@ export function previewOrganization(base: Category[], suggestions: Map<number, S
   const arrivals: { target: Group; site: Site }[] = []
   rows.forEach(({ category, group, site }, id) => {
     const suggestion = suggestions.get(id)
-    if (!suggestion || duplicates.has(site))
+    if (!suggestion || duplicates.has(site) || intentionallyRepeatedUrls.has(site.url))
       return
     const title = label(site)
     if (suggestion.title && suggestion.title !== title) {
