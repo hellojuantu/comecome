@@ -47,7 +47,7 @@ function handleFaviconError(site: Site) {
 </script>
 
 <template>
-  <div :style="iconStyle" h-18 w-18 md="h-22 w-22" lg="h-22 w-22">
+  <div :style="iconStyle" class="site-icon">
     <img
       v-if="src"
       :src="src"
@@ -61,3 +61,10 @@ function handleFaviconError(site: Site) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.site-icon {
+  width: 20px;
+  height: 20px;
+}
+</style>

@@ -26,7 +26,7 @@ const renderStore = useRenderStore()
 </script>
 
 <template>
-  <section :key="renderStore.siteGroupListKey" pb-14 text-14 md="text-15" lg="text-15">
+  <section :key="renderStore.siteGroupListKey" class="site-board">
     <draggable
       :list="siteStore.data[siteStore.cateIndex].groupList"
       item-key="id"
@@ -49,10 +49,10 @@ const renderStore = useRenderStore()
           <div class="group__header--all" grid justify-start>
             <span class="group__handle" @click="handleGroupClick(i)" :class="{
                 'cursor-pointer': settingStore.isSetting,
-                'group__header--setting': settingStore.isWhiteTheme,
-                'group__header--setting--colorful': !settingStore.isWhiteTheme,
-                'site--setting': settingStore.isSetting,                
-              }" shrink-0 px-0 py-4 whitespace-nowrap ellipsis text-13 md="text-15" lg="text-15" op-80 overflow-hidden>
+                'group__header--setting': settingStore.isSetting && settingStore.isWhiteTheme,
+                'group__header--setting--colorful': settingStore.isSetting && !settingStore.isWhiteTheme,
+                'site--setting': settingStore.isSetting,
+              }" shrink-0 whitespace-nowrap text-16 op-80 overflow-hidden>
               {{ group.name }}
             </span>
           </div>
@@ -77,14 +77,14 @@ const renderStore = useRenderStore()
               <template #item="{ element: site, index }: { element: Site, index: number }">
                 <div min-w-0>
                   <a
-                    class="site__handle"
+                    class="site__handle site-link"
                     :class="{ 'site--setting': settingStore.isSetting, 'hover:bg-$site-hover-c': !settingStore.isDragging }"
                     :href="site.url" target="_blank"
-                    inline-flex cursor-pointer items-center gap-x-8 py-4 max-w-full
+                    inline-flex cursor-pointer items-center max-w-full
                     @click="e => handleSiteClick(site.url, i, index, e)"
                   >
                     <Favicon class="shrink-0" :site="site" :site-index="index" :group-index="i" />
-                    <span whitespace-nowrap text-14 md="text-15" lg="text-15">{{ site.name }}</span>
+                    <span whitespace-nowrap>{{ site.name }}</span>
                   </a>
                 </div>
               </template>
@@ -174,6 +174,19 @@ const renderStore = useRenderStore()
   max-width: 16.6667%;
   min-width: 0;
   box-sizing: border-box;
+}
+
+.site-board {
+  width: 1050px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.site-link {
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 .group__header--line {
