@@ -130,7 +130,7 @@ function isWebUrl(value: unknown, base?: string): boolean {
 }
 
 function isBookmarkIcon(value: unknown): boolean {
-  return value === undefined || isWebUrl(value, 'https://comecome.invalid/')
+  return value === undefined || isWebUrl(value, 'https://c2tab.invalid/')
 }
 
 function isSite(value: unknown): value is Site {

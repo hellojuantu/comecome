@@ -1,19 +1,23 @@
 
-# ComeCome
+# C2Tab
 
-[ComeCome](https://c2tab.com/) is a browser start page for web search and bookmarks.
+Less noise. More focus.
 
-![ComeCome home page](public/img/index.png)
+A minimal start page for the AI era.
 
-![ComeCome settings](public/img/settings.png)
+[Open C2Tab](https://c2tab.com/)
+
+![C2Tab home page](public/img/index.png)
+
+![C2Tab settings](public/img/settings.png)
 
 ## Features
 
 - Edit bookmarks or drag them into a new order.
 - Choose a search engine and get suggestions from supported engines.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
-- Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. ComeCome keeps your custom catalog when you switch sources.
-- Import and export JSON backups. Use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
+- Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. C2Tab keeps your custom catalog when you switch sources.
+- C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
 
 ## Development
 
@@ -44,9 +48,9 @@ See the [architecture map](docs/architecture/map.md) for module boundaries and d
 
 ## Credits
 
-- ComeCome is based on [Moon-Web-Start](https://github.com/jic999/moon-web-start).
+- C2Tab is based on [Moon-Web-Start](https://github.com/jic999/moon-web-start).
 - The navigation takes inspiration from [0x3](https://0x3.com/).
 
 ## About
 
-Juantu maintains ComeCome under the [MIT License](LICENSE). Report problems or share feedback in [GitHub Issues](https://github.com/hellojuantu/comecome/issues).
+Juantu maintains C2Tab under the [MIT License](LICENSE). Report problems or share feedback in [GitHub Issues](https://github.com/hellojuantu/c2tab/issues).

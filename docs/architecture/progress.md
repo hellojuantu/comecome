@@ -36,7 +36,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 ## Navigation and catalog data
 
-- Compared the 0x3 homepage, catalog editor, settings, and mobile layout with ComeCome. Also reviewed search and customization in Bonjourr, nightTab, Tabliss, and Raindrop. See the [product comparison](navigation-study.md).
+- Compared the 0x3 homepage, catalog editor, settings, and mobile layout with C2Tab. Also reviewed search and customization in Bonjourr, nightTab, Tabliss, and Raindrop. See the [product comparison](navigation-study.md).
 - Selected 210 sites for the factory catalog and retained the original 90 addresses and IDs. The mainland China and international views each had 24 groups and 144 sites. The homepage had three categories, Everyday, Development, and Design. Each initially showed six groups of six sites. AI was the first Everyday group.
 - Shared the catalog template between the homepage and editor. The editor loaded its drag components and dialogs on demand. Preferences and bookmarks had separate drafts and Save actions. At this stage the editor filtered bookmarks using the same source as the homepage.
 - Used one site tree decoder for the browser cache and JSON backups. Invalid data reverted to the factory catalog. Valid empty catalogs and older relative icon paths remained readable. Imports and cloud restores asked for confirmation before replacing data.

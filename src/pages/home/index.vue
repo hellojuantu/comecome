@@ -9,7 +9,7 @@ import SettingsActions from './components/SettingsActions.vue'
 
 defineOptions({ name: 'HomePage' })
 
-const AboutComeCome = defineAsyncComponent(() => import('./components/AboutComeCome.vue'))
+const AboutPage = defineAsyncComponent(() => import('./components/AboutPage.vue'))
 const MainSetting = defineAsyncComponent(() => import('./components/MainSetting.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
@@ -46,7 +46,7 @@ function saveBookmarks() {
       <MainSearch />
     </div>
 
-    <AboutComeCome v-if="settingStore.isAbout" />
+    <AboutPage v-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
     <template v-else>
       <SiteContainer />

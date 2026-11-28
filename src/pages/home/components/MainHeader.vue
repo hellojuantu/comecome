@@ -7,7 +7,7 @@ const { t } = settingStore
 
 <template>
   <header class="home-header">
-    <RouterLink class="brand-link" to="/" aria-label="ComeCome">
+    <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="24" height="24" alt="">
     </RouterLink>
     <RouterLink

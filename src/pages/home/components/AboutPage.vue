@@ -5,10 +5,11 @@ const { t } = useSettingStore()
 <template>
   <section class="about" aria-labelledby="about-title">
     <h2 id="about-title">
-      ComeCome
+      C2Tab
     </h2>
-    <p>{{ t('书签和偏好设置保存在当前浏览器中。', 'ComeCome saves your bookmarks and preferences in this browser.') }}</p>
-    <a href="https://github.com/hellojuantu/comecome" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <p>{{ t('少一点干扰，多一点专注。', 'Less noise. More focus.') }}</p>
+    <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
+    <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
   </section>
 </template>
 

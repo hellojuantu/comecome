@@ -1,6 +1,6 @@
-# ComeCome architecture map
+# C2Tab architecture map
 
-ComeCome is a statically hosted Vue start page. The browser stores bookmarks and preferences, handles edits, and sends search requests. Users can back up their data to their own WebDAV service. ComeCome has no application server, accounts, or database.
+C2Tab is a statically hosted Vue start page. The browser stores bookmarks and preferences, handles edits, and sends search requests. Users can back up their data to their own WebDAV service. C2Tab has no application server, accounts, or database.
 
 ## Entry points and dependencies
 
@@ -62,7 +62,7 @@ flowchart TD
 - Submitting a search opens the selected engine. When suggestions are enabled, typing requests suggestions from engines that support them. The page discards stale responses. Engines without a suggestion adapter still support search.
 - Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. If all sources fail, the bookmark shows an initial and the link still works.
 - WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and asks for confirmation. A strong ETag prevents a write if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
-- Browser storage and imported files are local data inputs. Suggestion responses and WebDAV requests are external contracts. ComeCome has no server-side permissions, background jobs, remote logging, or runtime environment variables.
+- Browser storage and imported files are local data inputs. Suggestion responses and WebDAV requests are external contracts. C2Tab has no server-side permissions, background jobs, remote logging, or runtime environment variables.
 
 ## Build and automated checks
 
@@ -80,6 +80,6 @@ flowchart TD
 | Architecture checks | A text match in `check-architecture.mjs` treated unrelated uses of `Date.now()` as ID generation. | Behavior checks cover ID generation and compatibility. Import checks enforce module boundaries. The broad `Date.now()` match was removed. |
 | Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
 | Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
-| Monitoring and authentication | The user's WebDAV service authenticates backup requests. ComeCome has no accounts or backend services. | ComeCome has no separate authentication or server logging module. |
+| Monitoring and authentication | The user's WebDAV service authenticates backup requests. C2Tab has no accounts or backend services. | C2Tab has no separate authentication or server logging module. |
 
 See [architecture decisions](decisions.md) for design rationale, [progress](progress.md) for changes and verification, and the [task list](tasks.md) for open work and pending decisions.

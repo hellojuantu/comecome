@@ -47,7 +47,7 @@ def load_icon(site_url, cache):
     if host in SITE_ICONS:
         sources.insert(0, SITE_ICONS[host])
     for source_url in sources:
-        request = Request(source_url, headers={"User-Agent": "ComeCome favicon catalog", "Referer": site_url})
+        request = Request(source_url, headers={"User-Agent": "C2Tab favicon catalog", "Referer": site_url})
         try:
             with urlopen(request, timeout=7) as response:
                 data = response.read(256 * 1024)
