@@ -30,6 +30,8 @@ const forbidden = [
   'default-passive-events',
   'naive-ui-style',
   'group__setting--all',
+  'resposnse',
+  'handleKeyRecomend',
 ]
 
 function filesUnder(dir) {

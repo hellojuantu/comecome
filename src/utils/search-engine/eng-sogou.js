@@ -3,12 +3,12 @@ import jsonpAdapter from 'axios-jsonp';
 
 function complete(wd, callback) {
   let url = 'https://wap.sogou.com/web/sugg/' + encodeURIComponent(wd)
-  window.sug = function(resposnse) {
+  window.sug = function(response) {
     callback({
       eng: 'sogou',
-      wd: resposnse.q,
-      list: resposnse.s ?
-        resposnse.s.map(s => s.q) : [],
+      wd: response.q,
+      list: response.s ?
+        response.s.map(s => s.q) : [],
     })
   }
   axios.get(url, {
