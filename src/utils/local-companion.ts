@@ -47,7 +47,7 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
   return null
 }
 
-export function requestLocalModel(task: 'workspace' | 'organize', payload: unknown, provider: LocalModelProvider): Promise<unknown> {
+export function requestLocalModel(task: 'organize', payload: unknown, provider: LocalModelProvider): Promise<unknown> {
   return request(`model/${task}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-C2Tab-Model-Provider': provider },

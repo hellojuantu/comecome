@@ -95,7 +95,7 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
         return send(res, 200, store.read())
 
       const catalogWrite = req.method === 'PUT' && path === '/api/c2tab/catalog'
-      const modelAction = req.method === 'POST' && /^\/api\/c2tab\/model\/(workspace|organize)$/.test(path)
+      const modelAction = req.method === 'POST' && path === '/api/c2tab/model/organize'
       if (!catalogWrite && !modelAction)
         throw new InputError('Unknown endpoint.', 404)
       if (req.headers.origin !== origin)
@@ -121,7 +121,7 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
         throw new InputError('A model request is already running.', 429)
       busy = true
       try {
-        send(res, 200, await model.suggest(path.split('/').at(-1), body))
+        send(res, 200, await model.organizeBookmarks(body))
       }
       finally {
         busy = false

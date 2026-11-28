@@ -49,7 +49,8 @@ test('HTTP serves the app and rejects foreign origins, hosts, invalid JSON and p
   const { route, api, file, root, origin } = await fixture(t)
   assert.equal(await (await route('/settings', { headers: { accept: 'text/html' } })).text(), '<title>C2Tab</title>')
   assert.deepEqual(await (await route('/api/c2tab/status')).json(), { provider: null })
-  assert.equal((await api('model/workspace', 'POST', { prompt: 'test' })).status, 503)
+  assert.equal((await api('model/organize', 'POST', { bookmarks: [] })).status, 503)
+  assert.equal((await api('model/workspace', 'POST', { prompt: 'test' })).status, 404)
   assert.equal((await api('catalog', 'PUT', { catalog: sample }, { origin: 'http://evil.invalid' })).status, 403)
   assert.equal((await route('/api/c2tab/catalog', { headers: { origin: 'null' } })).status, 403)
   assert.equal((await route('/api/c2tab/catalog', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
@@ -176,7 +177,9 @@ test('OpenAI sends only the requested selection and returns validated edits', as
   assert.equal(calls, 2)
 })
 
-test('Ollama accepts only installed local models and safe workspace output', async (t) => {
+test('Ollama organizes the selected bookmarks with an installed local model', async (t) => {
+  const input = { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example' }] }
+  const group = { name: 'Reading', bookmarkIds: [3] }
   let remote = false
   let bad = false
   const requests = []
@@ -190,12 +193,13 @@ test('Ollama accepts only installed local models and safe workspace output', asy
       return Response.json(remote ? { remote_host: 'https://ollama.com' } : { model_info: { 'general.architecture': 'llama' } })
     }
     assert.equal(url, 'http://127.0.0.1:11434/api/chat')
-    assert.deepEqual(JSON.parse(body.messages[1].content), { prompt: 'Read' })
-    return Response.json({ message: { content: JSON.stringify({ name: 'Reading', links: [{ title: 'Book', url: bad ? 'javascript:alert(1)' : 'https://books.example' }] }) } })
+    assert.deepEqual(JSON.parse(body.messages[1].content), input)
+    const groups = bad ? [{ ...group, bookmarkIds: [99] }] : [group]
+    return Response.json({ message: { content: JSON.stringify({ groups, edits: [] }) } })
   })
   const { api } = await fixture(t, model)
-  const act = () => api('model/workspace', 'POST', { prompt: 'Read' }, { 'X-C2Tab-Model-Provider': 'ollama' })
-  assert.deepEqual(await (await act()).json(), { name: 'Reading', links: [{ title: 'Book', url: 'https://books.example' }] })
+  const act = () => api('model/organize', 'POST', input, { 'X-C2Tab-Model-Provider': 'ollama' })
+  assert.deepEqual(await (await act()).json(), { groups: [group], titles: {}, tags: {} })
   remote = true
   assert.equal((await act()).status, 502)
   assert.equal(requests.length, 3)
