@@ -26,4 +26,13 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>(
   min-height: 44px;
   font-size: 14px;
 }
+@media (max-width: 26rem) {
+  .choice {
+    grid-template-columns: minmax(0, 1fr) min(66%, 12rem);
+    gap: .5rem;
+  }
+}
+@media (pointer: coarse) {
+  .choice + .choice { margin-block-start: .25rem; }
+}
 </style>
