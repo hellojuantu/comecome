@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 
-const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
+const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.npmjs\.com|arxiv\.org|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
 
 async function launch({ page, context }, preferences = {}) {
   await page.addInitScript((settings) => {
@@ -142,12 +142,12 @@ test('a technical question offers GitHub and a keyboard choice opens the matchin
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
 })
 
-test('the @ menu puts bookmarks first and offers GitHub as its only other shortcut', async ({ page, context }) => {
+test('the @ menu puts personal bookmarks first, followed by source shortcuts', async ({ page, context }) => {
   const { input, picker, outbound } = await launch({ page, context })
   await picker.selectOption('gemini')
   await input.fill('@')
   const choices = page.getByRole('listbox').getByRole('option')
-  await expect(choices).toHaveText(['@bookmarks', '@github'])
+  await expect(choices).toHaveText(['@bookmarks', '@github', '@npm', '@arxiv'])
   await input.press('ArrowDown')
   await input.press('Enter')
   await expect(input).toHaveValue('@bookmarks ')
@@ -161,6 +161,31 @@ test('the @ menu puts bookmarks first and offers GitHub as its only other shortc
   await input.press('Enter')
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term && url.searchParams.get('type') === 'Repositories')
 })
+
+for (const [command, label, expectedURL] of [
+  ['npm', 'npm', 'https://www.npmjs.com/search?q=C%2B%2B+%26+100%25+%E4%B8%AD%E6%96%87'],
+  ['arxiv', 'arXiv', 'https://arxiv.org/search/?query=C%2B%2B+%26+100%25+%E4%B8%AD%E6%96%87&searchtype=all'],
+]) {
+  test(`@${command} opens the encoded query and keeps the selected AI destination`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const { input, picker, outbound } = await launch({ page, context }, { openInNewTab: true })
+    await picker.selectOption('gemini')
+    await input.fill(`@${command[0]}`)
+    const option = page.getByRole('option', { name: `@${command}`, exact: true })
+    await option.click()
+    await expect(input).toHaveValue(`@${command} `)
+    await input.press('Enter')
+    await expect(page.getByRole('status')).toContainText(`Type your query after @${command}`)
+    await input.fill(`@${command} C++ & 100% 中文`)
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(label)
+    expect(outbound).toEqual([])
+    const popup = page.waitForEvent('popup')
+    await input.press('Enter')
+    await expect(await popup).toHaveURL(expectedURL)
+    await expect(picker).toHaveValue('gemini')
+    expect(outbound).toEqual([expectedURL])
+  })
+}
 
 for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
   test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
@@ -258,7 +283,7 @@ test.describe('mobile actions', () => {
     await expect(page.getByRole('status')).toHaveText('Type @ for shortcuts or / for actions.')
     await input.fill('@')
     const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
-    await expect(choices).toHaveText(['@bookmarks', '@github'])
+    await expect(choices).toHaveText(['@bookmarks', '@github', '@npm', '@arxiv'])
     await choices.first().tap()
     await expect(input).toHaveValue('@bookmarks ')
     await input.fill('/s')

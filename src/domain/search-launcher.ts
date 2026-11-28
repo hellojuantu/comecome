@@ -1,8 +1,8 @@
 export const providers = ['chatgpt', 'claude', 'gemini', 'perplexity', 'google'] as const
 export type Provider = typeof providers[number]
-const commands = ['bookmarks', 'github'] as const
+const commands = ['bookmarks', 'github', 'npm', 'arxiv'] as const
 type Command = typeof commands[number]
-type Tool = Provider | 'github'
+type Tool = Provider | Exclude<Command, 'bookmarks'>
 
 const actions = ['add', 'settings'] as const
 type Action = typeof actions[number]
@@ -60,17 +60,19 @@ export function parseLauncherQuery(value: string): Query {
 }
 
 export const destinations = {
-  chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '?hints=search' },
-  claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new' },
-  gemini: { label: 'Gemini', home: 'https://gemini.google.com/', query: 'app' },
-  perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o' },
-  google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
-  github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories' },
-} satisfies Record<Tool, { label: string; home: string; query: string }>
+  chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '?hints=search', termParam: 'q' },
+  claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new', termParam: 'q' },
+  gemini: { label: 'Gemini', home: 'https://gemini.google.com/', query: 'app', termParam: 'q' },
+  perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o', termParam: 'q' },
+  google: { label: 'Google', home: 'https://www.google.com/', query: 'search', termParam: 'q' },
+  github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories', termParam: 'q' },
+  npm: { label: 'npm', home: 'https://www.npmjs.com/', query: 'search', termParam: 'q' },
+  arxiv: { label: 'arXiv', home: 'https://arxiv.org/', query: 'search/?query=&searchtype=all', termParam: 'query' },
+} satisfies Record<Tool, { label: string; home: string; query: string; termParam: string }>
 
 export function toolAction(tool: Tool, term: string) {
   const destination = destinations[tool]
   const url = new URL(destination.query, destination.home)
-  url.searchParams.set('q', term)
+  url.searchParams.set(destination.termParam, term)
   return { label: destination.label, url: url.href }
 }
