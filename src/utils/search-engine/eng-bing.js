@@ -1,10 +1,6 @@
 import axios from 'axios';
 import jsonpAdapter from 'axios-jsonp';
 
-function target(wd) {
-  return 'https://www.bing.com/search?mkt=zh-cn&q=' + encodeURIComponent(wd)
-}
-
 function complete(wd, callback) {
   axios.get('https://api.bing.com/qsonhs.aspx', {
     params: {
@@ -40,6 +36,5 @@ function complete(wd, callback) {
 }
 
 export default {
-  target,
   complete,
 }

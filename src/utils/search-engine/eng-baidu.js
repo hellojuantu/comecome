@@ -1,10 +1,6 @@
 import axios from 'axios';
 import jsonpAdapter from 'axios-jsonp';
 
-function target(wd) {
-  return 'https://www.baidu.com/s?wd=' + encodeURIComponent(wd)
-}
-
 function complete(wd, callback) {
   axios.get('https://www.baidu.com/sugrec', {
     params: {
@@ -23,6 +19,5 @@ function complete(wd, callback) {
 }
 
 export default {
-  target,
   complete,
 }

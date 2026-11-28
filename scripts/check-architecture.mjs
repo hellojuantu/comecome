@@ -16,6 +16,7 @@ const forbidden = [
   'setGroupIndex',
   'setSiteIndex',
   'getCommonProps',
+  'item.value.s',
 ]
 
 function filesUnder(dir) {
@@ -51,11 +52,16 @@ for (const path of filesUnder(src)) {
 
 const engineDir = join(src, 'utils/search-engine')
 const index = readFileSync(join(engineDir, 'index.js'), 'utf8')
+if (index.includes('function target'))
+  failures.push('search-engine/index.js still builds a search url')
 for (const name of readdirSync(engineDir)) {
   if (name === 'index.js')
     continue
   if (!index.includes(`./${name.replace(/\.js$/, '')}`))
     failures.push(`${name} is not imported by search-engine/index.js`)
+  const engineText = readFileSync(join(engineDir, name), 'utf8')
+  if (engineText.includes('function target'))
+    failures.push(`${name} still builds a search url`)
 }
 
 if (existsSync(join(src, 'pages/setting')))

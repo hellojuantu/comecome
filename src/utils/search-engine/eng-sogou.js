@@ -1,10 +1,6 @@
 import axios from 'axios';
 import jsonpAdapter from 'axios-jsonp';
 
-function target(wd) {
-  return 'https://www.sogou.com/web?query=' + encodeURIComponent(wd)
-}
-
 function complete(wd, callback) {
   let url = 'https://wap.sogou.com/web/sugg/' + encodeURIComponent(wd)
   window.sug = function(resposnse) {
@@ -28,6 +24,5 @@ function complete(wd, callback) {
 }
 
 export default {
-  target,
   complete,
 }

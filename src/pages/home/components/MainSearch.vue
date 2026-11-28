@@ -60,20 +60,6 @@ function handleCloseClick() {
   searchInputRef.value?.focus()
 }
 
-function handleKeyDown(e: KeyboardEvent) {
-  // const target = keyword.value.match(/^#[a-z]+/)
-  // if (target && e.key === 'Tab') {
-  //   e.preventDefault()
-  //   const s = target[0].replace('#', '')
-  //   const index = searchList.findIndex(item => item.value.s === s)
-  //   if (index === -1) {
-  //     return
-  //   }
-  //   currentIndex.value = index
-  //   keyword.value = ''
-  // }
-}
-
 function handleInput(e: Event) {
   if (!keyword.value.trim()) {
     clearNoticeKey()
@@ -197,7 +183,6 @@ function setInactive(i: number) {
         <input ref="searchInputRef" v-model="keyword" h-full w-full bg-inherit op-80 text="15 text-$text-c-1"
           dark="text-$text-dark-c-1"
           @keydown.enter="search"
-          @keydown="handleKeyDown"
           @input="handleInput"
           @focus="handleFocus"
           @keydown.down.exact="keyNext"

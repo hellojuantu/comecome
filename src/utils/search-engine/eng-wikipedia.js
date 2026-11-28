@@ -1,10 +1,6 @@
 import axios from 'axios';
 import jsonpAdapter from 'axios-jsonp';
 
-function target(wd) {
-  return 'https://zh.wikipedia.org/w/index.php?search=' + encodeURIComponent(wd)
-}
-
 function complete(wd, callback) {
   axios.get('https://zh.wikipedia.org/w/api.php', {
     params: {
@@ -25,6 +21,5 @@ function complete(wd, callback) {
 }
 
 export default {
-  target,
   complete,
 }

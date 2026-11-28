@@ -12,15 +12,10 @@ const ENGINES = {
   Sogou: engSogou,
 }
 
-function target(eng, wd) {
-  return ENGINES[eng].target(wd)
-}
-
 function complete(eng, wd, callback) {
   return ENGINES[eng].complete(wd, callback)
 }
 
 export default {
-  target,
   complete,
 }
