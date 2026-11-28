@@ -232,7 +232,7 @@ test('a current backup with invalid preferences is rejected', async ({ page }) =
   await page.goto('/setting')
   const backup = await exportBackup(page)
   await importBackup(page, { ...backup, settings: { ...backup.settings, theme: 'unknown-theme' } })
-  await expect(page.getByRole('status')).toHaveText('Choose a valid ComeCome JSON backup.')
+  await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
   page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
   await expect(page.getByRole('status')).toHaveText('Backup restored.')

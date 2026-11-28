@@ -34,7 +34,7 @@ for (const category of preset.data) {
       assert.ok(candidates.every(url => !url.includes('iowen')), site.url)
       const first = candidates[0]
       assert.ok(first.startsWith('/site/'), `Missing bundled icon for ${site.url}`)
-      const file = new URL(first, 'https://comecome.invalid')
+      const file = new URL(first, 'https://c2tab.invalid')
       const path = file.pathname
       const fragment = file.hash.slice(1)
       if (!sheets.has(path))

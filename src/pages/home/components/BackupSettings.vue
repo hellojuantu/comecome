@@ -49,7 +49,7 @@ function restore(json: string) {
 function exportFile() {
   const url = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' }))
   const link = document.createElement('a')
-  link.download = `COMECOME_Data_${new Date().toISOString().slice(0, 10)}.json`
+  link.download = `C2Tab_${new Date().toISOString().slice(0, 10)}.json`
   link.href = url
   document.body.appendChild(link)
   link.click()
@@ -67,7 +67,7 @@ async function importFile() {
     restore(await file.text())
   }
   catch {
-    status.value = t('无法读取备份，请选择有效的 ComeCome JSON 文件。', 'Choose a valid ComeCome JSON backup.')
+    status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
   }
 }
 
@@ -81,7 +81,7 @@ function reset() {
 
 const errors: Record<CloudErrorCode, [string, string]> = {
   address: ['请输入完整的 HTTPS WebDAV 文件地址。', 'Enter the full HTTPS URL of a WebDAV file.'],
-  crypto: ['请使用 HTTPS 或本机地址打开 ComeCome 以启用加密。', 'Open ComeCome over HTTPS or localhost to enable encryption.'],
+  crypto: ['请使用 HTTPS 或本机地址打开 C2Tab 以启用加密。', 'Open C2Tab over HTTPS or localhost to enable encryption.'],
   network: ['连接失败，请检查文件目录、网络和 WebDAV 跨域设置。', 'Check the folder, connection and WebDAV cross-origin settings.'],
   auth: ['WebDAV 拒绝访问，请检查账号和应用密码。', 'WebDAV denied access. Check the account and app password.'],
   missing: ['未找到云端文件或其父目录。', 'The backup file or its parent folder was not found.'],
@@ -112,7 +112,7 @@ async function transfer(action: 'save' | 'load') {
   catch (error) {
     status.value = error instanceof CloudBackupError
       ? t(...errors[error.code])
-      : t('无法读取此 ComeCome 备份。', 'Unable to read this ComeCome backup.')
+      : t('无法读取此 C2Tab 备份。', 'Unable to read this C2Tab backup.')
   }
   finally {
     pending.value = false
@@ -143,7 +143,7 @@ async function transfer(action: 'save' | 'load') {
       <fieldset :disabled="pending" class="cloud-fields">
         <label class="wide">
           {{ t('WebDAV 文件地址', 'WebDAV file URL') }}
-          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/backups/comecome.bin">
+          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/backups/c2tab.bin">
         </label>
         <label>
           {{ t('账号（可选）', 'Account (optional)') }}
