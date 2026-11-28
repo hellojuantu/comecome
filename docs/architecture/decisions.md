@@ -68,7 +68,7 @@
 
 ## 样式工具
 
-Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没有 jsx 文件，所以不挂 jsx 属性转换。多行省略规则和 `btn` 快捷类没有调用方。`@iconify/utils` 没有被 import，图标数据直接读 carbon 的 JSON。
+Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没有 jsx 文件，所以不挂 jsx 属性转换。样式里也没有 `@apply`，所以不挂指令转换。多行省略规则和 `btn` 快捷类没有调用方。`@iconify/utils` 没有被 import，图标数据直接读 carbon 的 JSON。
 
 ## 构建工具
 

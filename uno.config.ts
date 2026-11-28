@@ -4,7 +4,6 @@ import {
   presetAttributify,
   presetIcons,
   presetUno,
-  transformerDirectives,
 } from 'unocss'
 import { presetScalpel } from 'unocss-preset-scalpel'
 
@@ -26,8 +25,5 @@ export default defineConfig({
       },
     }),
     presetScalpel(),
-  ],
-  transformers: [
-    transformerDirectives(),
   ],
 })

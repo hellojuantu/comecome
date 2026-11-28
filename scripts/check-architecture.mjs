@@ -122,8 +122,8 @@ if (settingStore.includes('export const settingData'))
 
 if (pkg.includes('"less"') || viteConfig.includes('plugin-vue-jsx') || viteConfig.includes("'tsx'"))
   failures.push('less and vue jsx are unused')
-if (pkg.includes('"@iconify/utils"') || unoConfig.includes('transformerAttributifyJsx') || unoConfig.includes("'btn':") || unoConfig.includes('ellipsis-'))
-  failures.push('uno config still has an unused icon helper, jsx transformer, btn shortcut, or ellipsis rule')
+if (pkg.includes('"@iconify/utils"') || unoConfig.includes('transformerAttributifyJsx') || unoConfig.includes('transformerDirectives') || unoConfig.includes("'btn':") || unoConfig.includes('ellipsis-'))
+  failures.push('uno config still has an unused icon helper, jsx transformer, directive transformer, btn shortcut, or ellipsis rule')
 
 if (failures.length) {
   for (const line of failures)
