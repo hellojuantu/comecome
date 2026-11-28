@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
+import { useMessage } from 'naive-ui'
 import MainHeader from './components/MainHeader.vue'
 import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
@@ -16,10 +17,18 @@ const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
 const router = useRouter()
+const message = useMessage()
 
 function saveBookmarks() {
-  siteStore.saveEdits()
-  router.push('/')
+  try {
+    if (siteStore.saveEdits())
+      router.push('/')
+    else
+      message.warning(t('书签已在另一个标签页更新。请刷新后再编辑。', 'Another tab updated your bookmarks. Reload before editing again.'))
+  }
+  catch {
+    message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
+  }
 }
 </script>
 

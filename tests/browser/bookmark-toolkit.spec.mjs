@@ -130,6 +130,23 @@ test('a catalog saved in another tab invalidates a pending import preview', asyn
   expect(await saved(page)).toEqual([])
 })
 
+test('a bookmark editor opened before an import cannot overwrite the imported catalog', async ({ page, context }) => {
+  await openTools(page, archive)
+  const editor = await context.newPage()
+  await editor.goto('/setting/bookmarks')
+  await expect(editor.getByRole('button', { name: 'My link', exact: true })).toBeVisible()
+
+  await upload(page)
+  await apply(page)
+  const committed = await saved(page)
+  expect(committed).not.toEqual(archive)
+
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByText('Another tab updated your bookmarks. Reload before editing again.')).toBeVisible()
+  await expect(editor).toHaveURL('/setting/bookmarks')
+  expect(await saved(page)).toEqual(committed)
+})
+
 test('an oversized export fails without importing a partial collection', async ({ page }) => {
   await openTools(page)
   const links = '<DT><A HREF="https://example.org/">Page</A>'.repeat(20001)
