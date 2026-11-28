@@ -43,7 +43,7 @@ flowchart TD
 | `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
 | `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
 | `stores/saved-state.ts` | Owns browser storage, write locks, catalog revisions, and rollback. |
-| `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Calls the site store to change the tree. |
+| `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Each open dialog owns its visibility, validation errors, and pending save. Calls the site store to change the tree. |
 | `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
 | `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
 | `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the current bookmark tree. |

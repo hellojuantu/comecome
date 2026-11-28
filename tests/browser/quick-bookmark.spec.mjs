@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { holdWrite } from './support/hold-write.mjs'
 
 test('the home /add dialog validates and saves one bookmark without leaving the page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -56,4 +57,36 @@ test('leaving home through browser history dismisses an unsaved quick add', asyn
   await page.goForward()
   await expect(launcher).toBeVisible()
   await expect(editor).toBeHidden()
+})
+
+test('a queued quick save leaves the next bookmark dialog editable after history navigation', async ({ page }) => {
+  await page.goto('/setting')
+  await page.getByRole('link', { name: 'Back to home' }).click()
+  const launcher = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
+  const editor = page.getByRole('dialog', { name: 'Add bookmark' })
+  const name = editor.getByPlaceholder('Name', { exact: true })
+  const save = editor.getByRole('button', { name: 'Save', exact: true })
+
+  await launcher.fill('/add https://example.org/first')
+  await launcher.press('Enter')
+  await name.fill('First')
+  const release = await holdWrite(page, 'c2tab.catalog')
+  await save.click()
+  await expect(name).toBeDisabled()
+  await page.goBack()
+  await expect(page).toHaveURL('/setting')
+  await page.goForward()
+  await launcher.fill('/add https://example.org/second')
+  await launcher.press('Enter')
+  await expect(name).toBeEditable()
+  await name.fill('Second')
+
+  await release()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('https://example.org/first')
+  await expect(name).toHaveValue('Second')
+  await save.click()
+  await expect(editor).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'First', exact: true })).toHaveAttribute('href', 'https://example.org/first')
+  await expect(page.getByRole('link', { name: 'Second', exact: true })).toHaveAttribute('href', 'https://example.org/second')
 })

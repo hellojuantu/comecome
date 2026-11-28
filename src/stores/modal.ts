@@ -7,6 +7,12 @@ import { useSiteStore } from '@/stores/site'
 export type ActionType = 'add' | 'update'
 export type ActionTarget = 'cate' | 'group' | 'site'
 
+interface ModalSession {
+  visible: boolean
+  saving: boolean
+  error?: 'name' | 'url' | 'favicon' | 'save'
+}
+
 const ACTION_LABEL = {
   add: ['添加', 'Add'],
   update: ['编辑', 'Edit'],
@@ -20,11 +26,13 @@ const TARGET_LABEL = {
 
 export const useModalStore = defineStore('modal', () => {
   const route = useRoute()
-  const modalVisible = ref(false)
+  const session = ref<ModalSession>({ visible: false, saving: false })
+  const modalVisible = computed({
+    get: () => session.value.visible,
+    set: (visible: boolean) => { session.value.visible = visible },
+  })
   watch(() => route.path, handleCancel)
   const action = ref<ActionType | 'quick-add'>('add')
-  const saving = ref(false)
-  const error = ref<'name' | 'url' | 'favicon' | 'save'>()
   const target = ref<ActionTarget>('site')
   const settingStore = useSettingStore()
   const title = computed(() => {
@@ -45,12 +53,11 @@ export const useModalStore = defineStore('modal', () => {
 
   function showModal(actionType: ActionType, actionTarget: ActionTarget, groupIndex = -1, siteIndex = -1) {
     clearInput()
-    error.value = undefined
     action.value = actionType
     target.value = actionTarget
     editGroupIndex.value = groupIndex
     editSiteIndex.value = siteIndex
-    modalVisible.value = true
+    session.value = { visible: true, saving: false }
     if (actionType !== 'update')
       return
     const category = siteStore.data[siteStore.cateIndex]
@@ -93,29 +100,30 @@ export const useModalStore = defineStore('modal', () => {
     modalVisible.value = false
   }
   async function handleCommit() {
-    if (!modalVisible.value || saving.value)
+    const submitting = session.value
+    if (!submitting.visible || submitting.saving)
       return
     if (!inputValues.name.trim()) {
-      error.value = 'name'
+      submitting.error = 'name'
       return
     }
 
-    saving.value = true
+    submitting.saving = true
     try {
       const invalidField = action.value === 'quick-add'
         ? await siteStore.addQuickBookmark({ name: inputValues.name.trim(), url: inputValues.url })
         : commitHandler[action.value][target.value]()
       if (invalidField) {
-        error.value = invalidField
+        submitting.error = invalidField
         return
       }
-      modalVisible.value = false
+      submitting.visible = false
     }
     catch {
-      error.value = 'save'
+      submitting.error = 'save'
     }
     finally {
-      saving.value = false
+      submitting.saving = false
     }
   }
   function handleDelete() {
@@ -134,8 +142,8 @@ export const useModalStore = defineStore('modal', () => {
     target,
     title,
     inputValues,
-    saving,
-    error,
+    saving: computed(() => session.value.saving),
+    error: computed(() => session.value.error),
     showModal,
     showQuickAdd,
     handleCancel,

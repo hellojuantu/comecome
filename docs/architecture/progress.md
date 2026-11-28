@@ -157,3 +157,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Use the same restoration action for a decoded JSON file or WebDAV backup. The action reports local write failures separately from file and transfer errors. Before upload or download, the backup panel reports failures to read the saved browser state.
 - Exercise WebDAV through a local HTTP server in the browser suite. The test verifies ciphertext, failed restore rollback, a successful retry, and decryption failure after corrupting the payload.
+
+## Quick Add dialog lifetime
+
+- Moved the visibility, error, and saving state to the dialog session that owns each submission. A write can finish after navigating away. A new dialog remains editable even if the earlier write is still queued, and stays open when that write completes.
