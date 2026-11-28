@@ -121,3 +121,31 @@ test('a failed editor save keeps the draft editable for retry', async ({ page })
   await page.reload()
   await expect(page.getByRole('link', { name: 'Retry edit' })).toBeVisible()
 })
+
+test('deleting a category selects its previous neighbor or the first remaining category', async ({ page }) => {
+  await page.addInitScript(() => {
+    const categories = ['Everyday', 'Development', 'Design', 'Projects'].map((name, id) => ({ id, name, groupList: [] }))
+    localStorage.setItem('cache', JSON.stringify(categories))
+  })
+  await page.goto(editorPath)
+  const categories = page.getByRole('navigation', { name: 'Bookmark categories' })
+  const selected = categories.getByRole('button', { pressed: true })
+
+  async function deleteSelected() {
+    await selected.click()
+    await page.getByRole('dialog', { name: 'Edit category' }).getByRole('button', { name: 'Delete' }).click()
+  }
+
+  await categories.getByRole('button', { name: 'Projects' }).click()
+  await deleteSelected()
+  await expect(selected).toHaveText('Design')
+
+  await categories.getByRole('button', { name: 'Development' }).click()
+  await deleteSelected()
+  await expect(selected).toHaveText('Everyday')
+  await deleteSelected()
+  await expect(selected).toHaveText('Design')
+  await deleteSelected()
+  await expect(categories.getByRole('button')).toHaveCount(1)
+  await expect(categories.getByRole('button', { name: 'Add category' })).toBeVisible()
+})

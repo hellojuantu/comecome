@@ -148,3 +148,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Import folder matching
 
 - Reproduced duplicate additions after reordering same-name browser folders, including a literal `A › B` folder and a nested `A/B` folder. The import review reserves exact content matches before matching by occurrence. The browser regression reimports the reordered folders, then checks that a new bookmark goes into the intended existing group and preserves the other groups and their order.
+
+## Bookmark editor selection
+
+- Moved the selection after category deletion into the site store. The dialog requests the deletion and the site store selects the previous category or the first remaining category. The editor test covers deleting the last, middle, first, and only category.

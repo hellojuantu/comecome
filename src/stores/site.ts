@@ -82,7 +82,9 @@ export const useSiteStore = defineStore('site', () => {
     deleteGroup(data.value, cateIndex.value, groupIndex)
   }
   function deleteCate() {
-    deleteCategory(data.value, cateIndex.value)
+    const deletedIndex = cateIndex.value
+    deleteCategory(data.value, deletedIndex)
+    cateIndex.value = Math.max(0, deletedIndex - 1)
   }
   async function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
     const result = await saved.addQuickBookmark(site)

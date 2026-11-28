@@ -121,9 +121,6 @@ export const useModalStore = defineStore('modal', () => {
   function handleDelete() {
     deleteHandler[target.value]()
     modalVisible.value = false
-    // If delete a cate, cateIndex--
-    if (target.value === 'cate' && siteStore.cateIndex > 0)
-      siteStore.setCateIndex(siteStore.cateIndex - 1)
   }
   function clearInput() {
     let key: keyof typeof inputValues
