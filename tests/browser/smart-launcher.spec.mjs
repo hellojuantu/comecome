@@ -18,6 +18,11 @@ async function launch({ page, context }, preferences = {}) {
       }],
     }]))
   }, { locale: 'en', catalogSource: 'global', openInNewTab: false, ...preferences })
+  const clipboard = []
+  await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: text => window.recordClipboard(text) })
+  })
   const outbound = []
   await context.route('**/*', async (route) => {
     const request = route.request()
@@ -31,45 +36,88 @@ async function launch({ page, context }, preferences = {}) {
     }
   })
   await page.goto('/')
-  return { input: page.getByRole('combobox', { name: preferences.locale === 'zh-CN' ? '问 ChatGPT' : 'Ask ChatGPT', exact: true }), outbound }
+  const search = page.getByRole('search')
+  return { input: search.locator('input[role="combobox"]'), picker: search.locator('select'), outbound, clipboard }
 }
 
-test('the empty search box opens AI tools only after a choice', async ({ page, context }) => {
+test('the left selector starts on ChatGPT and empty Enter opens the selected home page', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const { input, outbound } = await launch({ page, context }, { openInNewTab: true })
-  await expect(page.getByRole('listbox')).toBeHidden()
+  const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+  await expect(picker).toHaveAccessibleName('Destination')
+  await expect(picker).toHaveValue('chatgpt')
+  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
+  await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
   await page.keyboard.press('/')
   await expect(input).toBeFocused()
-  const choices = page.getByRole('listbox').getByRole('option')
-  await expect(choices).toHaveText(['ChatGPT', 'Claude', 'Perplexity'])
-  await input.press('Enter')
-  expect(outbound).toEqual([])
-  await input.press('Escape')
   await expect(page.getByRole('listbox')).toBeHidden()
-  await input.press('ArrowDown')
+  await picker.selectOption('claude')
+  await expect(input).toHaveAccessibleName('Ask Claude')
+  expect(outbound).toEqual([])
   const popup = page.waitForEvent('popup')
   await input.press('Enter')
-  await expect(await popup).toHaveURL('https://chatgpt.com/')
+  await expect(await popup).toHaveURL('https://claude.ai/')
   await expect(page).toHaveURL(/\/$/)
+  expect(clipboard).toEqual([])
+  await page.reload()
+  await expect(picker).toHaveValue('chatgpt')
+})
+
+for (const [id, label, action, host, path] of [
+  ['claude', 'Claude', 'Ask Claude', 'claude.ai', '/new'],
+  ['perplexity', 'Perplexity', 'Ask Perplexity', 'www.perplexity.ai', '/search'],
+  ['google', 'Google', 'Search Google', 'www.google.com', '/search'],
+]) {
+  test(`changing to ${label} keeps the question and opens its URL on Enter`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const { input, picker, outbound, clipboard } = await launch({ page, context })
+    const term = 'C++ & coffee #1 下午'
+    await input.fill(term)
+    await picker.selectOption(id)
+    await expect(input).toHaveValue(term)
+    await expect(input).toHaveAccessibleName(action)
+    await expect(input).toHaveAttribute('placeholder', action)
+    await expect(page.getByRole('button', { name: action, exact: true })).toBeVisible()
+    const field = await input.boundingBox()
+    const control = await picker.boundingBox()
+    expect(control.x + control.width).toBeLessThanOrEqual(field.x + 1)
+    expect(field.width).toBeGreaterThan(70)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    expect(outbound).toEqual([])
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.hostname === host && url.pathname === path && url.searchParams.get('q') === term)
+    expect(outbound).toHaveLength(1)
+    expect(clipboard).toEqual([])
+  })
+}
+
+test('keyboard users can switch the destination and send the existing question', async ({ page, context }) => {
+  const { input, picker } = await launch({ page, context })
+  await page.keyboard.press('/')
+  await input.fill('nearest library')
+  await page.keyboard.press('Shift+Tab')
+  await expect(picker).toBeFocused()
+  await page.keyboard.press('g')
+  await expect(picker).toHaveValue('google')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'www.google.com' && url.searchParams.get('q') === 'nearest library')
 })
 
 for (const locale of ['en', 'zh-CN']) {
   test(`Enter sends the complete question directly to ChatGPT (${locale})`, async ({ page, context }) => {
-    const { input, outbound } = await launch({ page, context }, { locale, catalogSource: 'custom' })
-    await expect(page.getByRole('search').getByRole('combobox')).toHaveCount(1)
-    await expect(page.getByRole('search').locator('select')).toHaveCount(0)
+    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale, catalogSource: 'custom' })
+    await expect(picker).toHaveAccessibleName(locale === 'en' ? 'Destination' : '目标平台')
+    await expect(input).toHaveAccessibleName(locale === 'en' ? 'Ask ChatGPT' : '问 ChatGPT')
     const term = 'Plan dinner & compare C++ #1 中文'
-    await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'writeText', {
-      value: () => { throw new Error('Clipboard unavailable') },
-    }))
     await input.fill(term)
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['ChatGPT', 'Perplexity', 'Google'])
+    await expect(page.getByRole('listbox')).toBeHidden()
     // Give any debounced completion request time to reach the network.
     await page.waitForTimeout(350)
     expect(outbound).toEqual([])
     await input.press('Enter')
     await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === term && url.searchParams.get('hints') === 'search')
     expect(outbound).toHaveLength(1)
+    expect(clipboard).toEqual([])
   })
 }
 
@@ -78,17 +126,17 @@ test('a technical question offers GitHub and a keyboard choice opens the matchin
   const choices = page.getByRole('listbox').getByRole('option')
   const term = 'Java 25 virtual thread 最佳实践'
   await input.fill(term)
-  await expect(choices).toHaveText(['ChatGPT', 'GitHub', 'Perplexity', 'Google'])
+  await expect(choices).toHaveText(['GitHub'])
   await input.press('ArrowDown')
-  await input.press('ArrowDown')
-  await expect(choices.nth(1)).toHaveAttribute('aria-selected', 'true')
+  await expect(choices.first()).toHaveAttribute('aria-selected', 'true')
   await input.press('Enter')
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
 })
 
-for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['github', 'github.com'], ['google', 'www.google.com'], ['perplexity', 'www.perplexity.ai']]) {
+for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai'], ['github', 'github.com'], ['google', 'www.google.com'], ['perplexity', 'www.perplexity.ai']]) {
   test(`@${command} launches an encoded query without sending the command prefix`, async ({ page, context }) => {
-    const { input, outbound } = await launch({ page, context })
+    const { input, picker, outbound } = await launch({ page, context })
+    await picker.selectOption(command === 'google' ? 'claude' : 'google')
     const term = 'example C++ & 中文'
     await input.fill(`@${command} ${term}`)
     await page.waitForTimeout(250)
@@ -124,7 +172,7 @@ test('bookmark commands and natural queries search the saved catalog privately',
 
 test('unsupported commands keep the prompt local', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
-  for (const command of ['claude', 'bing']) {
+  for (const command of ['baidu', 'bing']) {
     await input.fill(`@${command} private text`)
     await input.press('Enter')
     await expect(page.getByRole('status')).toContainText('Unknown command')
@@ -137,7 +185,7 @@ test('the submit button opens a new tab with the question when new tabs are enab
   const { input } = await launch({ page, context }, { openInNewTab: true })
   await input.fill('lunch ideas')
   const popup = page.waitForEvent('popup')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: 'Ask ChatGPT', exact: true }).click()
   await expect(await popup).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
   await expect(page).toHaveURL(/\/$/)
 })

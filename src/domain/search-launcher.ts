@@ -1,4 +1,6 @@
-const commands = ['github', 'perplexity', 'chatgpt', 'google', 'bookmarks'] as const
+export const providers = ['chatgpt', 'claude', 'perplexity', 'google'] as const
+export type Provider = typeof providers[number]
+const commands = [...providers, 'github', 'bookmarks'] as const
 type Command = typeof commands[number]
 type Tool = Exclude<Command, 'bookmarks'>
 
@@ -30,22 +32,17 @@ export function parseLauncherQuery(value: string): Query {
   return { kind: 'text', term, intent }
 }
 
-export const chatTools = {
-  chatgpt: { label: 'ChatGPT', url: 'https://chatgpt.com/' },
-  claude: { label: 'Claude', url: 'https://claude.ai/' },
-  perplexity: { label: 'Perplexity', url: 'https://www.perplexity.ai/' },
-}
-
-const destinations = {
-  chatgpt: { label: chatTools.chatgpt.label, url: new URL('?hints=search', chatTools.chatgpt.url).href },
-  perplexity: { label: chatTools.perplexity.label, url: new URL('search?s=o', chatTools.perplexity.url).href },
-  github: { label: 'GitHub', url: 'https://github.com/search?type=Repositories' },
-  google: { label: 'Google', url: 'https://www.google.com/search' },
-} satisfies Record<Tool, { label: string; url: string }>
+export const destinations = {
+  chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '?hints=search' },
+  claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new' },
+  perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o' },
+  google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
+  github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories' },
+} satisfies Record<Tool, { label: string; home: string; query: string }>
 
 export function toolAction(tool: Tool, term: string) {
   const destination = destinations[tool]
-  const url = new URL(destination.url)
+  const url = new URL(destination.query, destination.home)
   url.searchParams.set('q', term)
   return { label: destination.label, url: url.href }
 }

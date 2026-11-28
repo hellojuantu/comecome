@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { vOnClickOutside } from '@vueuse/components'
 import { searchBookmarks } from '@/domain/bookmark-search'
-import { chatTools, parseLauncherQuery, toolAction } from '@/domain/search-launcher'
+import type { Provider } from '@/domain/search-launcher'
+import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
 
 const settings = useSettingStore()
 const sites = useSiteStore()
@@ -10,7 +11,11 @@ const input = ref<HTMLInputElement>()
 const query = ref('')
 const active = ref(false)
 const selectedIndex = ref(-1)
-const placeholder = computed(() => t('问 ChatGPT', 'Ask ChatGPT'))
+const provider = ref<Provider>('chatgpt')
+const platform = computed(() => destinations[provider.value])
+const placeholder = computed(() => provider.value === 'google'
+  ? t('用 Google 搜索', 'Search Google')
+  : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
 const parsed = computed(() => parseLauncherQuery(query.value))
 const bookmarks = computed(() => {
   const search = parsed.value
@@ -28,10 +33,8 @@ function toolOption(tool: Parameters<typeof toolAction>[0], term: string): Optio
 }
 
 const options = computed<Option[]>(() => {
-  if (!active.value)
+  if (!active.value || !query.value.trim())
     return []
-  if (!query.value.trim())
-    return Object.values(chatTools).map(tool => ({ kind: 'link', ...tool }))
 
   const search = parsed.value
   if (search.kind === 'choices')
@@ -51,16 +54,23 @@ const options = computed<Option[]>(() => {
   if (search.intent === 'bookmarks')
     return local
 
-  const research = toolOption('perplexity', search.term)
-  const related = search.intent === 'research' ? [research, ...local] : [...local, research]
-  return [
-    toolOption('chatgpt', search.term),
-    ...(search.intent === 'code' ? [toolOption('github', search.term)] : []),
-    ...related,
-    toolOption('google', search.term),
-  ]
+  if (search.intent === 'code')
+    return [toolOption('github', search.term), ...local]
+  if (search.intent === 'research' && provider.value !== 'perplexity')
+    return [toolOption('perplexity', search.term), ...local]
+  return local
 })
 const selected = computed(() => options.value[selectedIndex.value])
+const submitLabel = computed(() => {
+  const search = parsed.value
+  if (selected.value)
+    return selected.value.label
+  if (search.kind === 'command' && search.command !== 'bookmarks')
+    return destinations[search.command].label
+  if (search.kind !== 'text' || search.intent === 'bookmarks')
+    return t('搜索', 'Search')
+  return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
+})
 const hint = computed(() => {
   if (!active.value || !query.value.trim() || options.value.length)
     return ''
@@ -69,10 +79,14 @@ const hint = computed(() => {
     return t('没有这个指令。输入 @ 查看指令。', 'Unknown command. Type @ to see commands.')
   if (search.kind === 'command' && !search.term)
     return t(`在 @${search.command} 后输入关键词。`, `Type your query after @${search.command}.`)
-  return t('没有找到匹配的书签。', 'No matching bookmarks.')
+  if ((search.kind === 'command' && search.command === 'bookmarks') || (search.kind === 'text' && search.intent === 'bookmarks'))
+    return t('没有找到匹配的书签。', 'No matching bookmarks.')
+  return ''
 })
 
-watch(query, () => { selectedIndex.value = -1 }, { flush: 'sync' })
+watch([query, provider], () => {
+  selectedIndex.value = -1
+}, { flush: 'sync' })
 
 function dismiss() {
   active.value = false
@@ -100,10 +114,19 @@ function choose(option: Option) {
 
 function submit() {
   active.value = true
-  if (selected.value)
+  if (selected.value) {
     choose(selected.value)
-  else if (query.value.trim() && parsed.value.kind !== 'choices' && options.value[0])
-    choose(options.value[0])
+    return
+  }
+  const search = parsed.value
+  if (search.kind === 'choices')
+    return
+  if (search.kind === 'command' || search.intent === 'bookmarks') {
+    if (options.value[0])
+      choose(options.value[0])
+    return
+  }
+  open(search.term ? toolAction(provider.value, search.term).url : platform.value.home)
 }
 
 function navigate(event: KeyboardEvent, step: number) {
@@ -133,6 +156,11 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 <template>
   <div class="search-wrap">
     <div v-on-click-outside="dismiss" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
+      <select v-model="provider" class="platform-select" :aria-label="t('目标平台', 'Destination')" @focus="dismiss" @change="input?.focus()">
+        <option v-for="id in providers" :key="id" :value="id">
+          {{ destinations[id].label }}
+        </option>
+      </select>
       <input
         ref="input" v-model="query" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
         role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="!!options.length"
@@ -145,7 +173,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <button v-if="query" type="button" class="search-action clear-query" :aria-label="t('清空搜索', 'Clear search')" @click="query = ''; input?.focus()">
         <span i-carbon:close aria-hidden="true" />
       </button>
-      <button type="button" class="search-action" :aria-label="t('搜索', 'Search')" @click="submit">
+      <button type="button" class="search-action" :aria-label="submitLabel" @click="submit">
         <span i-carbon:search aria-hidden="true" />
       </button>
       <ul v-show="options.length" id="web-suggestions" class="suggestions" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
@@ -168,7 +196,8 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 .web-search { position: relative; display: flex; align-items: center; width: min(100%, 460px); min-height: 48px; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 19%, transparent); border-radius: 14px; background: var(--main-bg-c); color: var(--text-c); }
 .web-search:focus-within { border-color: var(--primary-c); }
 .search-action { position: relative; display: grid; place-items: center; flex: 0 0 38px; height: 38px; color: inherit; border-radius: 8px; }
-.search-action:focus-visible { outline: 2px solid var(--primary-c); }
+.platform-select { flex: 0 0 auto; height: 2.5rem; max-width: 40%; margin-inline-start: .125rem; padding-inline: .375rem; border: 0; border-radius: .375rem; background-color: var(--main-bg-c); color: inherit; font: inherit; font-size: 1rem; cursor: pointer; }
+.platform-select:focus-visible, .search-action:focus-visible { outline: 2px solid var(--primary-c); }
 .web-query { flex: 1; min-width: 0; height: 40px; padding: 0 .625rem; background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .web-query::placeholder { color: var(--text-c-1); opacity: .8; }
 .search-action { font-size: 19px; background: transparent; cursor: pointer; }
