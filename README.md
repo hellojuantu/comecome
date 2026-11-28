@@ -24,6 +24,8 @@ npm ci
 npm run dev
 ```
 
+Open [http://127.0.0.1:1890/](http://127.0.0.1:1890/) to use the local site. Development and production preview use the same address.
+
 Run the architecture checks and build before committing.
 
 ```sh
