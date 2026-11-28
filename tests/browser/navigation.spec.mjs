@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
 
 const viewports = [
@@ -261,6 +262,39 @@ async function importBackup(page, backup) {
   })
 }
 
+function failNextSettingsWrite(page) {
+  return page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'settings') {
+        Storage.prototype.setItem = write
+        throw new DOMException('Storage full', 'QuotaExceededError')
+      }
+      return write.call(this, key, value)
+    }
+  })
+}
+
+test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
+  await page.goto('/setting')
+  const original = await exportBackup(page)
+  const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+  page.once('dialog', dialog => dialog.dismiss())
+  await importBackup(page, backup)
+  expect(await exportBackup(page)).toEqual(original)
+
+  await failNextSettingsWrite(page)
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, backup)
+  await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+  expect(await exportBackup(page)).toEqual(original)
+
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, backup)
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+  expect(await exportBackup(page)).toEqual(backup)
+})
+
 test('a current backup with invalid preferences is rejected', async ({ page }) => {
   await page.goto('/setting')
   const backup = await exportBackup(page)
@@ -278,34 +312,83 @@ test('import requires a version 2 JSON backup', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
 })
 
+test('cloud backup reports a failure to read the saved browser data', async ({ page }) => {
+  await page.goto('/setting')
+  await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+  await page.getByLabel('WebDAV file URL').fill(new URL('/backup.bin', page.url()).href)
+  await page.getByLabel('Encryption passphrase').fill('test passphrase')
+  await page.evaluate(() => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (key === 'cache') {
+        Storage.prototype.getItem = read
+        throw new DOMException('Storage unavailable', 'SecurityError')
+      }
+      return read.call(this, key)
+    }
+  })
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Your saved bookmarks and preferences could not be read.')
+})
+
 test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => {
   await page.goto('/setting')
-  const fileUrl = new URL('/backup.bin', page.url()).href
+  const origin = new URL(page.url()).origin
+  const original = await exportBackup(page)
   let file
-  await page.route(fileUrl, (route) => {
-    if (route.request().method() === 'PUT') {
-      file = route.request().postDataBuffer()
-      return route.fulfill({ status: 201 })
+  const dav = createServer(async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match')
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end()
     }
-    return file ? route.fulfill({ body: file }) : route.fulfill({ status: 404 })
+    else if (req.method === 'PUT') {
+      const chunks = []
+      for await (const chunk of req)
+        chunks.push(chunk)
+      file = Buffer.concat(chunks)
+      res.writeHead(201).end()
+    }
+    else {
+      res.writeHead(file ? 200 : 404).end(file)
+    }
   })
+  await new Promise(resolve => dav.listen(0, '127.0.0.1', resolve))
+  try {
+    const fileUrl = `http://127.0.0.1:${dav.address().port}/backup.bin`
+    await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+    await page.getByLabel('WebDAV file URL').fill(fileUrl)
+    await page.getByLabel('Encryption passphrase').fill('test passphrase')
+    await page.getByRole('button', { name: 'Save to cloud' }).click()
+    await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
+    const prefix = Buffer.from('C2Tab-v1\n')
+    expect(file.subarray(0, prefix.length)).toEqual(prefix)
+    expect(file.includes('"settings"')).toBe(false)
 
-  await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
-  await page.getByLabel('WebDAV file URL').fill(fileUrl)
-  await page.getByLabel('Encryption passphrase').fill('test passphrase')
-  await page.getByRole('button', { name: 'Save to cloud' }).click()
-  await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
-  const prefix = Buffer.from('C2Tab-v1\n')
-  expect(file.subarray(0, prefix.length)).toEqual(prefix)
-  expect(file.includes('"settings"')).toBe(false)
+    const newState = { ...original, data: [{ id: 1, name: 'Local edits', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+    page.once('dialog', dialog => dialog.accept())
+    await importBackup(page, newState)
+    await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
-  page.once('dialog', dialog => dialog.accept())
-  await page.getByRole('button', { name: 'Load from cloud' }).click()
-  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+    await failNextSettingsWrite(page)
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Load from cloud' }).click()
+    await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+    expect(await exportBackup(page)).toEqual(newState)
 
-  file[0] = 0
-  await page.getByRole('button', { name: 'Load from cloud' }).click()
-  await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Load from cloud' }).click()
+    await expect(page.getByRole('status')).toHaveText('Backup restored.')
+    expect(await exportBackup(page)).toEqual(original)
+
+    file[0] = 0
+    await page.getByRole('button', { name: 'Load from cloud' }).click()
+    await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
+  }
+  finally {
+    await new Promise(resolve => dav.close(resolve))
+  }
 })
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {

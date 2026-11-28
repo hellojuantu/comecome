@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { readBackup, writeBackup } from '@/domain/backup'
+import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
@@ -19,12 +20,16 @@ onBeforeUnmount(() => {
 })
 
 async function snapshot() {
-  const { catalog, settings } = await siteStore.readSavedState()
-  return writeBackup(catalog, settings)
+  try {
+    const { catalog, settings } = await siteStore.readSavedState()
+    return writeBackup(catalog, settings)
+  }
+  catch {
+    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
+  }
 }
 
-async function restore(json: string) {
-  const backup = readBackup(json)
+async function restore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
@@ -32,21 +37,21 @@ async function restore(json: string) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  if (active && window.confirm(prompt)) {
+  if (!active || !window.confirm(prompt))
+    return
+  try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
+  }
+  catch {
+    status.value = t('浏览器未能保存恢复的书签和偏好设置。', 'Your browser could not save the restored bookmarks and preferences.')
   }
 }
 
 async function exportFile() {
-  let json: string
-  try {
-    json = await snapshot()
-  }
-  catch {
-    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
+  const json = await snapshot()
+  if (json === undefined)
     return
-  }
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
   const link = document.createElement('a')
   link.download = `C2Tab_${new Date().toISOString().slice(0, 10)}.json`
@@ -64,7 +69,7 @@ async function importFile() {
   fileInput.value.value = ''
   status.value = ''
   try {
-    await restore(await file.text())
+    await restore(readBackup(await file.text()))
   }
   catch {
     status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
@@ -91,14 +96,17 @@ async function transfer(action: 'save' | 'load') {
   try {
     const credentials = { ...connection, url: connection.url.trim() }
     if (action === 'save') {
-      const saved = await saveCloudBackup(credentials, await snapshot(), () =>
+      const json = await snapshot()
+      if (json === undefined)
+        return
+      const saved = await saveCloudBackup(credentials, json, () =>
         active && window.confirm(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
       status.value = saved ? t('已保存加密备份。', 'Encrypted backup saved.') : ''
     }
     else {
       const json = await loadCloudBackup(credentials)
       status.value = ''
-      await restore(json)
+      await restore(readBackup(json))
     }
   }
   catch (error) {

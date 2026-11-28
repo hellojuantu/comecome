@@ -152,3 +152,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Bookmark editor selection
 
 - Moved the selection after category deletion into the site store. The dialog requests the deletion and the site store selects the previous category or the first remaining category. The editor test covers deleting the last, middle, first, and only category.
+
+## Backup errors and browser coverage
+
+- Use the same restoration action for a decoded JSON file or WebDAV backup. The action reports local write failures separately from file and transfer errors. Before upload or download, the backup panel reports failures to read the saved browser state.
+- Exercise WebDAV through a local HTTP server in the browser suite. The test verifies ciphertext, failed restore rollback, a successful retry, and decryption failure after corrupting the payload.
