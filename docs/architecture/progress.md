@@ -49,7 +49,7 @@
 ## 独立目录来源
 
 - 默认跟随界面语言。国际、中国大陆、自定义三种显式来源切换整套目录。首次选择自定义时，以当前目录为起点。编辑和备份恢复可更新已有自定义目录。
-- 保留旧的 `cache` 键。旧「全部站点」选项迁移成「自定义」，旧的自动编号组在读取时合并。备份可以独立恢复自定义目录和来源偏好。
+- 保留旧的 `cache` 键。旧「全部站点」选项迁移成「自定义」。备份可以独立恢复自定义目录和来源偏好。
 - GitHub 链接移到设置顶部「关于」标签。
 
 ## 依赖安装
@@ -59,3 +59,11 @@
 ## 页面间距
 
 - 移除了 `4px` 根字号覆盖。书签编辑弹窗改用 `0.5rem` 输入框间距和 `0.75rem` 按钮间距。在浏览器默认字号下分别为 8 和 12 像素。
+
+## Settings and saved data
+
+- Preferences and bookmarks keep separate drafts under one Settings entry. A shared action bar stays at the same screen edge on both tabs. The bookmark dialog applies edits to the draft. The action bar saves or cancels the draft.
+- Touch dragging remains available on editor handles without selecting their labels. Bookmark dialog inputs use at least 16px on touch devices. The page still allows user zoom.
+- An existing valid catalog without a source setting keeps its historical behavior on upgrade. Explicitly configured sources take precedence. Catalogs no longer merge groups based on names, IDs, or URL overlap.
+- Bookmark URL and icon validation is shared by edits and reads. The current backup format rejects invalid preferences. The verified unversioned format still imports through its historical path.
+- The search picker shows packaged icons or an initial. Validated settings no longer silently pick the first registry entry. The [product comparison](navigation-study.md) records the browser checks and public homepage samples.
