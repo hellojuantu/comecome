@@ -194,3 +194,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Reproduced a silent exit when either command ran through a symbolic link. Node compares the executable module with its resolved path through `import.meta.main`. Both commands now use that check.
 - The companion suite passed on Node.js 22.18.0 and 22.23.3. MCP Inspector also started the companion through a symbolic link and listed its read-only tools.
+
+## Restored bookmark destinations
+
+- Reproduced a version 2 backup address that opened on the C2Tab origin from the grid and reached the intended host in an `@` reference. The grid and local search now open the same absolute address as the reference. The browser test restores the backup, exercises all three paths, renames the bookmark, and checks that the exported address still matches the original.

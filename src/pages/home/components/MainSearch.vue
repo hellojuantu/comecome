@@ -54,11 +54,11 @@ type Option =
 
 function bookmarkOptions(term: string, kind: 'mention' | 'link'): Option[] {
   const catalog = kind === 'mention' ? sites.visibleData : (sites.customCatalog ?? sites.visibleData)
-  return searchBookmarks(catalog, term, settings.locale, kind === 'mention').map(({ site, category, group }) => ({
+  return searchBookmarks(catalog, term, settings.locale, kind === 'mention').map(({ site, category, group, href }) => ({
     kind,
     label: settings.bookmarkLabel(site),
-    url: site.url,
-    detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), kind === 'mention' ? siteHost(site.url) : undefined].filter(Boolean).join(' · '),
+    url: href,
+    detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), kind === 'mention' ? siteHost(href) : undefined].filter(Boolean).join(' · '),
   }))
 }
 

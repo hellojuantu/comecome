@@ -16,6 +16,10 @@ const settingStore = useSettingStore()
 
 const { t, bookmarkLabel } = settingStore
 
+function bookmarkHref(url: string) {
+  return new URL(url).href
+}
+
 function handleSiteClick(groupIndex: number, siteIndex: number) {
   if (settingStore.isEditingBookmarks)
     modalStore.showModal('update', 'site', groupIndex, siteIndex)
@@ -89,7 +93,7 @@ watch(() => siteStore.cateIndex, () => {
                     class="site__handle site-link"
                     :class="{ 'site--setting': settingStore.isEditingBookmarks }"
                     :type="settingStore.isEditingBookmarks ? 'button' : undefined"
-                    :href="settingStore.isEditingBookmarks ? undefined : site.url"
+                    :href="settingStore.isEditingBookmarks ? undefined : bookmarkHref(site.url)"
                     :target="settingStore.isEditingBookmarks ? undefined : settingStore.settings.openInNewTab ? '_blank' : '_self'"
                     :rel="settingStore.isEditingBookmarks ? undefined : 'noopener noreferrer'"
                     :title="bookmarkLabel(site)"

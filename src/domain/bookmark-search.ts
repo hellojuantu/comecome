@@ -5,6 +5,7 @@ export interface BookmarkSearchResult {
   site: Site
   category: Category
   group: Group
+  href: string
 }
 
 const hostingKeywords = '部署 静态 网站 网页 托管 发布 前端 deploy deploying deployment publish hosting host static website frontend'
@@ -85,8 +86,8 @@ export function searchBookmarks(catalog: readonly Category[], query: string, loc
   for (const category of catalog) {
     for (const group of category.groupList) {
       for (const site of group.siteList) {
-        const result = { site, category, group }
         const url = new URL(site.url)
+        const result = { site, category, group, href: url.href }
         const score = phrase ? scoreBookmark(result, url, phrase, terms, locale) : 1
         if (score > (ranked.get(url.href)?.score ?? 0))
           ranked.set(url.href, { result, score })

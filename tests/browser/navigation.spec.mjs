@@ -490,3 +490,49 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
   await page.reload()
   await expectSavedOrder()
 })
+
+test('restored bookmark URLs open consistently and survive renaming', async ({ page, context }) => {
+  const storedUrl = 'http:docs.example.org/notes'
+  const destination = 'http://docs.example.org/notes'
+  const bookmark = { ...savedBookmark(3, 'Notes'), url: storedUrl }
+  const catalog = [{ id: 1, name: 'Personal', groupList: [{ id: 2, name: 'Reading', siteList: [bookmark] }] }]
+  const serveDestination = route => route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
+  await context.route(destination, serveDestination)
+  await context.route('https://chatgpt.com/**', serveDestination)
+
+  await page.goto('/setting')
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, { version: 2, data: catalog, settings: { catalogSource: 'custom', openInNewTab: false } })
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  await page.goto('/')
+  const link = page.getByRole('link', { name: 'Notes', exact: true })
+  await expect(link).toHaveJSProperty('href', destination)
+  await link.click()
+  await expect(page).toHaveURL(destination)
+
+  const search = page.getByRole('combobox', { name: 'Ask ChatGPT' })
+  const result = page.getByRole('listbox').getByRole('option').filter({ hasText: 'Notes' })
+  await page.goto('/')
+  await search.fill('Notes')
+  await result.click()
+  await expect(page).toHaveURL(destination)
+
+  await page.goto('/')
+  await search.fill('Explain @Not')
+  await result.click()
+  await search.press('Enter')
+  await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === `Explain [Notes](${destination})`)
+
+  await page.goto('/setting/bookmarks')
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await expect(editor.getByPlaceholder('URL', { exact: true })).toHaveValue(storedUrl)
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Release notes')
+  await editor.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Release notes', exact: true })).toHaveJSProperty('href', destination)
+  await page.goto('/setting')
+  expect((await exportBackup(page)).data[0].groupList[0].siteList[0]).toMatchObject({ name: 'Release notes', url: storedUrl })
+})
