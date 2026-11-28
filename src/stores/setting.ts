@@ -9,14 +9,14 @@ export function loadSettings(): Settings | undefined {
   return parseStoredJson<Settings>(localStorage.getItem('settings'))
 }
 
-export const settingData: { [K in SettingKey]: SettingItem<any>[] } = {
+const settingData: { [K in SettingKey]: SettingItem<any>[] } = {
   theme: themeList,
   search: searchList,
   iconStyle: iconStyleList,
   siteStyle: siteStyleList
 }
 
-export const useSettingStore = defineStore('theme', () => {
+export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isSetting = computed(() => route.name === 'setting')
 

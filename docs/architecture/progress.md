@@ -21,6 +21,7 @@
 - 首页外壳不再经过 `TheDoc`。窄屏 class 留在首页上。
 - 色彩模式只通过 `toggleSiteStyle` 写入 `isDark`。旧拼写已替换。
 - 640 像素的拖拽延迟判断留在拖拽里。单独的 `composables/app.ts` 已删除。
+- 设置存储的 Pinia 名字改为 `setting`。选项表不再对外导出。
 
 ## 待确认
 

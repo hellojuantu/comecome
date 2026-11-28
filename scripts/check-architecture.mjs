@@ -26,6 +26,7 @@ const forbidden = [
   'toggleDark',
   'useSiteStyle',
   'toggleSiteSytle',
+  "defineStore('theme')",
 ]
 
 function filesUnder(dir) {
@@ -95,6 +96,12 @@ if (!home.includes('mobile-doc'))
 const drag = readFileSync(join(src, 'composables/draggable.ts'), 'utf8')
 if (!drag.includes('(min-width: 640px)'))
   failures.push('drag must keep the 640px delay breakpoint')
+
+const settingStore = readFileSync(join(src, 'stores/setting.ts'), 'utf8')
+if (!settingStore.includes("defineStore('setting'"))
+  failures.push('the settings store id must be setting')
+if (settingStore.includes('export const settingData'))
+  failures.push('setting option lists stay inside the settings store')
 
 if (failures.length) {
   for (const line of failures)

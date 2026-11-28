@@ -14,6 +14,7 @@
 - `TheDoc` 已收进首页。窄屏 `mobile-doc` 仍在。
 - 无调用方的 `toggleDark` 和 `useSiteStyle` 已删除。色彩模式函数改为 `toggleSiteStyle`。
 - 640 像素断点收进拖拽。`composables/app.ts` 已删除。
+- 设置存储的 Pinia 名字改为 `setting`。选项表留在存储内部。
 
 ## 已核对、不再做
 
