@@ -57,10 +57,12 @@ export const useSettingStore = defineStore('setting', () => {
     return t(item.name, item.enName ?? item.name)
   }
 
-  function setSettings(newSettings: Partial<Settings>) {
-    const next = normalizeSettings({ ...readSavedSettings(), ...newSettings })
-    localStorage.setItem('settings', JSON.stringify(next))
-    settings.value = next
+  function setSettings(changes: Partial<Settings>): Promise<void> {
+    return navigator.locks.request('c2tab.settings', () => {
+      const next = normalizeSettings({ ...readSavedSettings(), ...changes })
+      localStorage.setItem('settings', JSON.stringify(next))
+      settings.value = next
+    })
   }
 
   const isDragging = ref(false)

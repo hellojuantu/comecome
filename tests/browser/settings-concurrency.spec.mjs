@@ -33,6 +33,34 @@ test('a bookmark editor opened before a preference change preserves it when savi
   await expect(editor.getByLabel('Catalog source')).toHaveValue('custom')
 })
 
+test('two queued saves of different fields both survive reload', async ({ page, context }) => {
+  const other = await context.newPage()
+  const lockHolder = await context.newPage()
+  await Promise.all([page.goto('/setting'), other.goto('/setting'), lockHolder.goto('/')])
+  await page.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
+  await other.getByRole('switch', { name: 'Show the home banner' }).uncheck()
+  await lockHolder.evaluate(async () => {
+    const acquired = Promise.withResolvers()
+    const held = Promise.withResolvers()
+    window.releaseSettingsWrites = held.resolve
+    navigator.locks.request('c2tab.settings', () => {
+      acquired.resolve()
+      return held.promise
+    })
+    await acquired.promise
+  })
+  await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Save', exact: true }).click()))
+  await expect.poll(() => lockHolder.evaluate(async () => {
+    const { pending } = await navigator.locks.query()
+    return pending.filter(lock => lock.name === 'c2tab.settings').length
+  })).toBe(2)
+  await lockHolder.evaluate(() => window.releaseSettingsWrites())
+  await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
+  await page.goto('/setting')
+  await expect(page.getByLabel('Theme palette')).toHaveValue('VastOcean')
+  await expect(page.getByRole('switch', { name: 'Show the home banner' })).not.toBeChecked()
+})
+
 test('unavailable storage leaves the preference draft available to retry', async ({ page }) => {
   await page.goto('/setting')
   const theme = page.getByLabel('Theme palette')

@@ -11,6 +11,11 @@ const siteStore = useSiteStore()
 const { t } = settingStore
 const router = useRouter()
 const message = useMessage()
+const saving = ref(false)
+let active = true
+onBeforeUnmount(() => {
+  active = false
+})
 let baseline = settingStore.readSavedSettings()
 const draft = reactive({ ...baseline })
 watch(() => settingStore.settings, (saved) => {
@@ -18,18 +23,26 @@ watch(() => settingStore.settings, (saved) => {
   Object.assign(draft, saved)
 })
 
-function save() {
-  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== baseline[key as keyof Settings]))
+async function save() {
+  if (saving.value)
+    return
+  const changedFields = Object.entries(draft).filter(([key, value]) => value !== baseline[key as keyof Settings])
+  const changes = Object.fromEntries(changedFields)
+  saving.value = true
   try {
     if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) === 'custom')
-      siteStore.startCustomCatalog()
-    settingStore.setSettings(changes)
+      await siteStore.startCustomCatalog()
+    await settingStore.setSettings(changes)
+    if (active)
+      await router.push('/')
   }
   catch {
-    message.error(t('无法在此浏览器中保存偏好设置。', 'Your browser could not save these preferences.'))
-    return
+    if (active)
+      message.error(t('无法在此浏览器中保存偏好设置。', 'Your browser could not save these preferences.'))
   }
-  router.push('/')
+  finally {
+    saving.value = false
+  }
 }
 const languageOptions = computed(() => [
   { label: t('跟随系统', 'System language'), value: 'auto' },
@@ -65,7 +78,7 @@ function setLocale(value: string) {
 </script>
 
 <template>
-  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')">
+  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')" :aria-busy="saving" :inert="saving">
     <div class="preference-groups">
       <section aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">
