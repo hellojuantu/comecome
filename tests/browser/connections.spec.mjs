@@ -118,3 +118,87 @@ test('the public site does not probe for a local companion', async ({ page, base
   await expect(page.getByRole('button', { name: 'Share custom catalog' })).toHaveCount(0)
   expect(apiRequests).toBe(0)
 })
+
+test('sharing follows catalog creation, edits and reset in another tab', async ({ page, context }) => {
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: null } }))
+  let shared = { revision: '0', catalog: null }
+  const writes = []
+  await page.route('**/api/c2tab/catalog', (route) => {
+    const request = route.request()
+    if (request.method() === 'PUT') {
+      expect(request.headers()['if-match']).toEqual(shared.revision)
+      writes.push(request.postDataJSON().catalog)
+      shared = { revision: String(writes.length), catalog: writes.at(-1) }
+    }
+    return route.fulfill({ json: shared })
+  })
+  await page.goto('/setting/connections')
+  const share = page.getByRole('button', { name: 'Share custom catalog' })
+  await share.click()
+  await expect(page.getByRole('status')).toHaveText('No custom catalog to share.')
+  expect(writes).toEqual([])
+
+  const editor = await context.newPage()
+  await editor.goto('/')
+  const launcher = editor.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
+  await launcher.fill('/add https://example.org/')
+  await launcher.press('Enter')
+  const add = editor.getByRole('dialog', { name: 'Add bookmark' })
+  await add.getByPlaceholder('Name', { exact: true }).fill('First name')
+  await add.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('link', { name: 'First name', exact: true })).toBeVisible()
+  const saved = () => editor.evaluate(() => JSON.parse(localStorage.getItem('cache')))
+  await share.click()
+  await expect(page.getByRole('status')).toHaveText('The custom catalog is shared with the local companion.')
+  expect(writes).toEqual([await saved()])
+
+  await editor.goto('/setting/bookmarks')
+  await editor.getByRole('button', { name: 'First name', exact: true }).click()
+  const edit = editor.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Latest name')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('link', { name: 'Latest name', exact: true })).toBeVisible()
+
+  page.once('dialog', dialog => dialog.accept())
+  await share.click()
+  await expect(page.getByRole('status')).toHaveText('The custom catalog is shared with the local companion.')
+  expect(writes).toHaveLength(2)
+  expect(writes[1]).toEqual(await saved())
+
+  await editor.goto('/setting')
+  editor.once('dialog', dialog => dialog.accept())
+  await editor.getByRole('button', { name: 'Restore defaults' }).click()
+  await expect(editor).toHaveURL('/')
+  page.once('dialog', dialog => dialog.accept())
+  await share.click()
+  await expect(page.getByRole('status')).toHaveText('No custom catalog to share.')
+  expect(writes).toHaveLength(2)
+})
+
+test('invalid companion snapshots cannot be previewed or applied', async ({ page }) => {
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: null } }))
+  await page.goto('/')
+  await page.evaluate(initial => localStorage.setItem('cache', JSON.stringify(initial)), catalog('Browser source'))
+  await page.goto('/setting/connections')
+  const read = page.getByRole('button', { name: 'Read shared catalog' })
+  const status = page.getByRole('status')
+  const responses = [
+    { catalog: catalog('Invalid revision'), revision: '' },
+    { catalog: [{ id: 1, name: 'Invalid catalog' }], revision: 'valid' },
+    { catalog: null, revision: '0' },
+  ]
+  await page.route('**/api/c2tab/catalog', route => route.fulfill({
+    json: route.request().method() === 'PUT' ? { revision: '1' } : responses.shift(),
+  }))
+  for (let i = 0; i < 2; i++) {
+    await read.click()
+    await expect(status).toHaveText('The local companion is unavailable. Check that it is running.')
+    await expect(page.getByRole('button', { name: 'Replace custom catalog' })).toHaveCount(0)
+  }
+  await read.click()
+  await expect(status).toHaveText('No catalog is shared yet.')
+  await page.getByRole('button', { name: 'Share custom catalog' }).click()
+  await expect(status).toHaveText('The local companion is unavailable. Check that it is running.')
+  await expect(page.getByRole('button', { name: 'Replace custom catalog' })).toHaveCount(0)
+})

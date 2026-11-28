@@ -32,6 +32,8 @@ The slash menu uses the same input and suggestions list. `/add` opens the same b
 
 The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares batches using the same 50-bookmark limit the companion enforces.
 
+The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the browser's current saved catalog after confirmation. It uses the catalog lock and checks the SQLite revision when writing the shared copy.
+
 ## First-use navigation
 
 The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. About leads to the optional desktop MCP setup.

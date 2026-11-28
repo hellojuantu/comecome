@@ -51,6 +51,7 @@ flowchart TD
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
 | `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse the browser export into folders, then prepare import or organization previews from bookmark data. |
 | `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the size of a model bookmark batch with the companion. |
+| `pages/home/local-companion.ts` | Parses shared catalog snapshots and model suggestions before they reach the settings panels. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
@@ -68,7 +69,7 @@ Application components, stores, and composables declare their imports. `scripts/
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Shared catalog | SQLite file selected by the user | Model credentials are separate. Browser and MCP writes check the revision. Users preview agent changes before applying them. |
+| Shared catalog | SQLite file selected by the user | Sharing reads the latest saved browser catalog under the catalog lock. Browser and MCP writes check the SQLite revision. Users preview agent changes before applying them. |
 
 ## External services and errors
 

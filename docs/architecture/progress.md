@@ -128,3 +128,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Preference ownership
 
 - Removed the separate option lists, preset settings, and store-specific validation. The preferences editor, storage, reset action, and backup import now use the domain settings module. The settings check verifies that every listed choice is accepted and every default is listed.
+
+## Companion response ownership
+
+- Moved validation of shared catalog snapshots and model suggestions into the browser HTTP client. Settings panels receive typed data. The companion still validates the original provider response.
+- Reproduced the stale catalog upload in two browser tabs. Sharing now reads the latest saved catalog after confirmation, including a catalog created after Local connections opened. The action reports when no saved catalog is available.

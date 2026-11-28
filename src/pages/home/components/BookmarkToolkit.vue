@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '../bookmark-import'
+import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '../local-companion'
 import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
 import AppSelect from '@/components/AppSelect.vue'
-import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
+import { modelBookmarks, previewDuplicates, previewImport, previewOrganization } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
 import { MODEL_BOOKMARK_BATCH_SIZE } from '@/domain/model-bookmark'
-import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '@/utils/local-companion'
 import type { LocalModelProvider } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -113,10 +113,9 @@ async function organizeWithModel() {
     return
   pending.value = true
   try {
-    const raw = await requestBookmarkSuggestions(bookmarks, confirmedProvider)
+    const suggestions = await requestBookmarkSuggestions(bookmarks, confirmedProvider)
     if (request !== generation)
       return
-    const suggestions = readModelSuggestions(raw, bookmarks.map(site => site.id))
     review.value = previewOrganization(base.value, suggestions, bookmarkLabel)
   }
   catch (error) {
