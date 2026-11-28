@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import { parseWorkspaceDraft, suggestWorkspace } from '@/domain/workspaces'
-import type { WorkspaceDraft } from '@/domain/workspaces'
+import type { Workspace, WorkspaceDraft } from '@/domain/workspaces'
 import { useWorkspaceStore } from '@/stores/workspaces'
 import { useSettingStore } from '@/stores/setting'
 import { LocalCompanionError, getLocalModelProvider, requestLocalModel } from '@/utils/local-companion'
@@ -17,8 +17,9 @@ onMounted(async () => {
 const intent = ref('')
 const loading = ref(false)
 const draft = ref<WorkspaceDraft>()
-const editingId = ref<string>()
-const deleteId = ref<string>()
+const editing = shallowRef<Workspace>()
+const deleting = shallowRef<Workspace>()
+const writing = ref(false)
 const notice = ref('')
 const nameInput = ref<HTMLInputElement>()
 const validDraft = computed(() => parseWorkspaceDraft(draft.value))
@@ -26,30 +27,46 @@ function blankLink() {
   return { title: '', url: '' }
 }
 
-function edit(value: WorkspaceDraft = { name: '', links: [blankLink()] }, id?: string) {
-  deleteId.value = undefined
-  editingId.value = id
+function edit(value: WorkspaceDraft | Workspace = { name: '', links: [blankLink()] }) {
+  deleting.value = undefined
+  editing.value = 'id' in value ? value : undefined
   draft.value = { name: value.name, links: value.links.map(link => ({ ...link })) }
   notice.value = ''
   nextTick(() => nameInput.value?.focus())
 }
 
-function saveChange(write: () => boolean) {
+function protectPendingWrite(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = true
+}
+
+async function saveChange(write: () => Promise<boolean>, conflictMessage: string) {
+  if (writing.value)
+    return false
+  writing.value = true
+  window.addEventListener('beforeunload', protectPendingWrite)
   notice.value = ''
   try {
-    if (write())
+    if (await write())
       return true
-    notice.value = t('工作空间已更改，请重新选择。', 'Your workspaces changed. Select a workspace again.')
+    notice.value = conflictMessage
   }
   catch {
     notice.value = t('浏览器未能保存更改。', 'Your browser could not save these changes.')
   }
+  finally {
+    window.removeEventListener('beforeunload', protectPendingWrite)
+    writing.value = false
+  }
   return false
 }
 
-function save() {
+async function save() {
   const value = validDraft.value
-  if (value && saveChange(() => store.save(value, editingId.value))) {
+  if (value && await saveChange(() => store.save(value, editing.value), t(
+    '此工作空间已在其他标签页被修改或删除。草稿已保留，取消编辑可查看最新内容。',
+    'This workspace changed in another tab. Your draft is still here. Cancel to see the latest version.',
+  ))) {
     draft.value = undefined
     intent.value = ''
   }
@@ -58,15 +75,17 @@ function save() {
 function activate(event: Event) {
   if (event.target instanceof HTMLSelectElement) {
     const id = event.target.value
-    deleteId.value = undefined
-    saveChange(() => store.activate(id))
+    deleting.value = undefined
+    saveChange(() => store.activate(id), t('工作空间已被删除，请重新选择。', 'This workspace was deleted. Select another workspace.'))
   }
 }
 
-function remove() {
-  const id = deleteId.value
-  if (id && saveChange(() => store.remove(id)))
-    deleteId.value = undefined
+async function remove() {
+  const original = deleting.value
+  if (!original)
+    return
+  await saveChange(() => store.remove(original), t('工作空间已在其他标签页更改。请查看后再删除。', 'This workspace changed in another tab. Review it before deleting.'))
+  deleting.value = undefined
 }
 
 function openAll() {
@@ -112,7 +131,7 @@ async function previewModel() {
 </script>
 
 <template>
-  <section class="workspace-tool" :aria-label="t('工作空间', 'Workspaces')">
+  <section class="workspace-tool" :inert="writing ? '' : undefined" :aria-label="t('工作空间', 'Workspaces')">
     <h2>{{ t('工作空间', 'Workspaces') }}</h2>
     <p v-if="!store.library" role="alert">
       {{ t('无法读取本机保存的工作空间。', 'The workspace data saved in this browser could not be read.') }}
@@ -159,16 +178,16 @@ async function previewModel() {
           <button type="button" class="primary" @click="openAll">
             {{ t('打开所有链接', 'Open all links') }}
           </button>
-          <button type="button" :disabled="loading" @click="edit(store.active, store.active.id)">
+          <button type="button" :disabled="loading" @click="edit(store.active)">
             {{ t('编辑', 'Edit') }}
           </button>
-          <button type="button" @click="deleteId = store.active.id">
+          <button type="button" @click="deleting = store.active">
             {{ t('删除', 'Delete') }}
           </button>
         </div>
-        <div v-if="deleteId === store.active.id" class="workspace-actions">
+        <div v-if="deleting?.id === store.active.id" class="workspace-actions">
           <span>{{ t('删除此工作空间？', 'Delete this workspace?') }}</span>
-          <button type="button" @click="deleteId = undefined">
+          <button type="button" @click="deleting = undefined">
             {{ t('取消', 'Cancel') }}
           </button>
           <button type="button" @click="remove">
@@ -202,8 +221,8 @@ async function previewModel() {
         </div>
       </form>
     </template>
-    <p v-if="notice" role="status">
-      {{ notice }}
+    <p v-if="writing || notice" role="status">
+      {{ writing ? t('正在保存…', 'Saving…') : notice }}
     </p>
   </section>
 </template>

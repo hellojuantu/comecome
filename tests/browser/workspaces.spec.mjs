@@ -25,12 +25,14 @@ test('a local suggestion can be reviewed, edited, launched and deleted', async (
   await expect(save).toBeDisabled()
   await link.getByLabel('URL').fill('https://example.com/drafts')
   await save.click()
+  await expect(active.locator('option:checked')).toHaveText('Writing')
   await page.reload()
   await expect(active.locator('option:checked')).toHaveText('Writing')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByLabel('Workspace name').fill('Morning pages')
   await save.click()
   await active.selectOption({ label: 'English practice' })
+  await expect(page.getByRole('link', { name: 'YouGlish' })).toBeVisible()
   await page.reload()
   await expect(active.locator('option:checked')).toHaveText('English practice')
 
@@ -77,6 +79,7 @@ test('sends only the requested intent, validates model links, then saves the rev
   expect(await page.evaluate(() => localStorage.getItem('c2tab.workspaces'))).toBeNull()
   await name.fill('Shared field notes')
   await page.getByRole('button', { name: 'Save workspace' }).click()
+  await expect(name).toHaveCount(0)
   await page.reload()
   await expect(page.getByLabel('Active workspace').locator('option:checked')).toHaveText('Shared field notes')
 })
@@ -121,4 +124,92 @@ test('opens a real tab without a referring page or an opener', async ({ page, co
   const opened = await newPage
   await expect(opened).toHaveTitle('Drafts')
   expect(await opened.evaluate(() => [window.opener, document.referrer])).toEqual([null, ''])
+})
+
+async function createStarter(page, intent) {
+  await page.getByLabel('What are you working on?').fill(intent)
+  await page.getByRole('button', { name: 'Preview local starter' }).click()
+  await page.getByRole('button', { name: 'Save workspace' }).click()
+  await expect(page.getByLabel('Active workspace').locator('option:checked')).toHaveText(intent)
+}
+
+test('stale edits keep the draft and stale deletion protects changes in another tab', async ({ page, context }) => {
+  await page.goto(path)
+  await createStarter(page, 'Coding')
+  const other = await context.newPage()
+  await other.goto(path)
+  for (const tab of [page, other])
+    await tab.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByLabel('Workspace name').fill('Published')
+  await other.getByLabel('Workspace name').fill('Unpublished draft')
+  await page.getByRole('button', { name: 'Save workspace' }).click()
+  await other.getByRole('button', { name: 'Save workspace' }).click()
+  await expect(other.getByRole('status')).toContainText('Your draft is still here')
+  await expect(other.getByLabel('Workspace name')).toHaveValue('Unpublished draft')
+  await other.getByRole('button', { name: 'Cancel' }).click()
+  await expect(other.getByLabel('Active workspace').locator('option:checked')).toHaveText('Published')
+
+  await other.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('group', { name: 'Link 1' }).getByLabel('Title').fill('Updated repository')
+  await page.getByRole('button', { name: 'Save workspace' }).click()
+  await other.getByRole('button', { name: 'Confirm deletion' }).click()
+  await expect(other.getByRole('status')).toContainText('Review it before deleting')
+  await other.reload()
+  await expect(other.getByRole('link', { name: 'Updated repository' })).toBeVisible()
+})
+
+test('simultaneous edits to different workspaces both survive reload', async ({ page, context }) => {
+  await page.goto(path)
+  await createStarter(page, 'Coding')
+  await createStarter(page, 'Research')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByLabel('Workspace name').fill('Literature')
+
+  const other = await context.newPage()
+  await other.goto(path)
+  await other.getByLabel('Active workspace').selectOption({ label: 'Coding' })
+  await expect(other.getByRole('link', { name: 'GitHub' })).toBeVisible()
+  await other.getByRole('button', { name: 'Edit', exact: true }).click()
+  await other.getByLabel('Workspace name').fill('Programming')
+  await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Save workspace' }).click()))
+  for (const tab of [page, other]) {
+    await expect(tab.getByLabel('Workspace name')).toHaveCount(0)
+    await tab.reload()
+    await expect(tab.getByLabel('Active workspace').locator('option')).toHaveText(['Programming', 'Literature'])
+  }
+})
+
+test('a pending workspace save survives a dismissed reload', async ({ page, context }) => {
+  await page.goto(path)
+  await createStarter(page, 'Coding')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByLabel('Workspace name').fill('Updated while busy')
+  const other = await context.newPage()
+  await other.goto(path)
+  await other.evaluate(() => {
+    const held = new Promise((resolve) => {
+      window.releaseWorkspaceLock = resolve
+    })
+    return new Promise((resolve) => {
+      navigator.locks.request('c2tab.workspaces', () => {
+        resolve()
+        return held
+      })
+    })
+  })
+  await page.getByRole('button', { name: 'Save workspace' }).click()
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await Promise.all([
+    page.waitForEvent('dialog').then(async (confirmation) => {
+      expect(confirmation.type()).toBe('beforeunload')
+      await confirmation.dismiss()
+    }),
+    page.evaluate(() => location.reload()),
+  ])
+  await other.evaluate(() => window.releaseWorkspaceLock())
+  const active = page.getByLabel('Active workspace').locator('option:checked')
+  await expect(active).toHaveText('Updated while busy')
+  await page.reload()
+  await expect(active).toHaveText('Updated while busy')
 })

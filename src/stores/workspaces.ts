@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { parseStoredJson } from '@/domain/stored-json'
 import { parseWorkspaceLibrary } from '@/domain/workspaces'
-import type { WorkspaceDraft, WorkspaceLibrary } from '@/domain/workspaces'
+import type { Workspace, WorkspaceDraft, WorkspaceLibrary } from '@/domain/workspaces'
 
 const storageKey = 'c2tab.workspaces'
 
@@ -12,8 +12,15 @@ function loadLibrary() {
   return raw === null ? { activeId: null, workspaces: [] } : parseWorkspaceLibrary(parseStoredJson<unknown>(raw))
 }
 
+function matchesSnapshot(current: Workspace, original: Workspace) {
+  return current.id === original.id
+    && current.name === original.name
+    && current.links.length === original.links.length
+    && current.links.every((link, i) => link.title === original.links[i].title && link.url === original.links[i].url)
+}
+
 export const useWorkspaceStore = defineStore('workspaces', () => {
-  const library = ref(loadLibrary())
+  const library = shallowRef(loadLibrary())
   const active = computed(() => library.value?.workspaces.find(item => item.id === library.value?.activeId))
 
   useEventListener(window, 'storage', (event) => {
@@ -21,21 +28,23 @@ export const useWorkspaceStore = defineStore('workspaces', () => {
       library.value = loadLibrary()
   })
 
-  function change(apply: (latest: WorkspaceLibrary) => boolean): boolean {
-    const latest = loadLibrary()
-    if (!latest || !apply(latest)) {
+  function change(apply: (latest: WorkspaceLibrary) => boolean) {
+    return navigator.locks.request(storageKey, () => {
+      const latest = loadLibrary()
+      if (!latest || !apply(latest)) {
+        library.value = latest
+        return false
+      }
+      localStorage.setItem(storageKey, JSON.stringify(latest))
       library.value = latest
-      return false
-    }
-    localStorage.setItem(storageKey, JSON.stringify(latest))
-    library.value = latest
-    return true
+      return true
+    })
   }
 
-  function save(draft: WorkspaceDraft, id?: string) {
+  function save(draft: WorkspaceDraft, original?: Workspace) {
     return change((latest) => {
-      if (id) {
-        const current = latest.workspaces.find(item => item.id === id)
+      if (original) {
+        const current = latest.workspaces.find(item => matchesSnapshot(item, original))
         if (!current)
           return false
         Object.assign(current, draft)
@@ -58,13 +67,13 @@ export const useWorkspaceStore = defineStore('workspaces', () => {
     })
   }
 
-  function remove(id: string) {
+  function remove(original: Workspace) {
     return change((latest) => {
-      const index = latest.workspaces.findIndex(item => item.id === id)
+      const index = latest.workspaces.findIndex(item => matchesSnapshot(item, original))
       if (index === -1)
         return false
       latest.workspaces.splice(index, 1)
-      if (latest.activeId === id)
+      if (latest.activeId === original.id)
         latest.activeId = latest.workspaces[index]?.id ?? latest.workspaces[index - 1]?.id ?? null
       return true
     })
