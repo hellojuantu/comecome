@@ -209,7 +209,9 @@ function setInactive(i: number) {
         <div hover="op-80" i-carbon:close mx-0 h-18 w-18 cursor-pointer op-40 transition duration-300 @click="handleCloseClick" />
       </div>
       <div v-if="keyword?.length == 0" flex-center w-44 cursor-pointer class="search-img" @click="search">
-        <span i-carbon:search inline-block h-18 w-18 style="background-color: var(--primary-c); opacity: 0.8;" />
+        <svg viewBox="0 0 32 32" h-18 w-18 aria-hidden="true" style="color: var(--primary-c); opacity: 0.8;">
+          <path fill="currentColor" d="m29 27.586l-7.552-7.552a11.018 11.018 0 1 0-1.414 1.414L27.586 29ZM4 13a9 9 0 1 1 9 9a9.01 9.01 0 0 1-9-9Z" />
+        </svg>
       </div>
     </div>
   </div>
