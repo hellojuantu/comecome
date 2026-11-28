@@ -126,43 +126,46 @@ function fill(name: string, event: Event) {
 </script>
 
 <template>
-  <section class="prompt-library" aria-labelledby="prompt-library-title">
-    <header class="actions">
-      <h2 id="prompt-library-title">
+  <section class="tool-panel" :aria-label="t('提示词库', 'Prompt library')">
+    <header class="tool-header">
+      <h2 v-if="draft">
+        {{ original ? t('编辑提示词', 'Edit prompt') : t('新增提示词', 'New prompt') }}
+      </h2>
+      <h2 v-else>
         {{ t('提示词库', 'Prompt library') }}
       </h2>
-      <button v-if="!draft && !loadError" type="button" :disabled="writing" @click="edit()">
+      <button v-if="!draft && !loadError" class="tool-button primary" type="button" :disabled="writing" @click="edit()">
         {{ t('新增提示词', 'New prompt') }}
       </button>
     </header>
     <div v-if="loadError" role="alert">
       {{ t('无法读取此浏览器的提示词库。', 'Could not read this browser’s prompt library.') }}
-      <button type="button" @click="refresh">
+      <button class="tool-button" type="button" @click="refresh">
         {{ t('重试', 'Retry') }}
       </button>
     </div>
-    <form v-else-if="draft" class="fields" @submit.prevent="save">
-      <label>{{ t('标题', 'Title') }}<input ref="titleField" v-model="draft.title" :readonly="writing" required></label>
-      <label>{{ t('分类', 'Category') }}<input v-model="draft.category" :readonly="writing" :placeholder="t('可选', 'Optional')"></label>
-      <label>{{ t('提示词模板', 'Prompt template') }}
+    <form v-else-if="draft" class="tool-form" @submit.prevent="save">
+      <label class="tool-field">{{ t('标题', 'Title') }}<input ref="titleField" v-model="draft.title" :readonly="writing" required></label>
+      <label class="tool-field">{{ t('分类', 'Category') }}<input v-model="draft.category" :readonly="writing" :placeholder="t('可选', 'Optional')"></label>
+      <label class="tool-field">{{ t('提示词模板', 'Prompt template') }}
         <textarea v-model="draft.body" :readonly="writing" required rows="6" :placeholder="t('用 {{主题}} 标记需要填写的内容。', 'Use {{topic}} for a value to fill in.')" />
       </label>
       <label class="check"><input v-model="draft.favorite" :disabled="writing" type="checkbox">{{ t('收藏', 'Favorite') }}</label>
-      <div class="actions">
-        <button type="submit" :disabled="writing || !draft.title.trim() || !draft.body.trim()">
-          {{ t('保存提示词', 'Save prompt') }}
-        </button>
-        <button type="button" :disabled="writing" @click="draft = null; writeError = ''; status = ''">
+      <div class="tool-footer">
+        <button class="tool-button quiet" type="button" :disabled="writing" @click="draft = null; writeError = ''; status = ''">
           {{ t('取消', 'Cancel') }}
+        </button>
+        <button class="tool-button primary" type="submit" :disabled="writing || !draft.title.trim() || !draft.body.trim()">
+          {{ t('保存提示词', 'Save prompt') }}
         </button>
       </div>
     </form>
-    <p v-else-if="!templates.length">
+    <p v-else-if="!templates.length" class="tool-description">
       {{ t('在这里保存常用提示词。', 'Save prompts you use often here.') }}
     </p>
     <div v-else class="library-columns">
-      <div class="fields">
-        <label>{{ t('查找提示词', 'Find prompts') }}<input v-model="query" type="search" :placeholder="t('标题、分类或内容', 'Title, category, or text')"></label>
+      <div class="tool-form">
+        <label class="tool-field">{{ t('查找提示词', 'Find prompts') }}<input v-model="query" type="search" :placeholder="t('标题、分类或内容', 'Title, category, or text')"></label>
         <label class="check"><input v-model="favoritesOnly" type="checkbox">{{ t('只看收藏', 'Favorites only') }}</label>
         <ul class="prompt-list">
           <li v-for="prompt in visible" :key="prompt.id">
@@ -176,23 +179,23 @@ function fill(name: string, event: Event) {
           {{ t('没有匹配的提示词。', 'No matching prompts.') }}
         </p>
       </div>
-      <div v-if="current" :key="current.id" class="fields">
-        <div class="actions">
+      <div v-if="current" :key="current.id" class="tool-form">
+        <div class="tool-actions prompt-heading">
           <h3>{{ current.title }}</h3>
-          <button type="button" :disabled="writing" @click="edit(current)">
+          <button class="tool-button" type="button" :disabled="writing" @click="edit(current)">
             {{ t('编辑', 'Edit') }}
           </button>
-          <button type="button" :disabled="writing" @click="remove(current)">
+          <button class="tool-button quiet" type="button" :disabled="writing" @click="remove(current)">
             {{ t('删除', 'Delete') }}
           </button>
         </div>
-        <label v-for="name in variables" :key="name">
+        <label v-for="name in variables" :key="name" class="tool-field">
           {{ name }}
           <textarea :value="values.get(name) ?? ''" rows="2" @input="fill(name, $event)" />
         </label>
-        <label>{{ t('预览', 'Preview') }}<textarea ref="previewField" :value="preview" rows="4" readonly /></label>
-        <div class="actions">
-          <button type="button" :disabled="!ready" @click="copy">
+        <label class="tool-field">{{ t('预览', 'Preview') }}<textarea ref="previewField" :value="preview" rows="4" readonly /></label>
+        <div class="tool-actions prompt-destinations">
+          <button class="tool-button primary" type="button" :disabled="!ready" @click="copy">
             {{ t('复制提示词', 'Copy prompt') }}
           </button>
           <a v-for="platform in platforms" :key="platform.name" :href="platform.url" target="_blank" rel="noopener noreferrer">
@@ -201,43 +204,53 @@ function fill(name: string, event: Event) {
         </div>
       </div>
     </div>
-    <p role="status" aria-live="polite">
+    <p v-if="writeError || status" role="status">
       {{ writeError || status }}
     </p>
   </section>
 </template>
 
 <style scoped>
-.prompt-library { color: var(--text-c); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-h2, h3, p { margin: 0; }
-h2 { flex: 1; font-size: 1.25rem; }
-h3 { margin-inline-end: auto; font-size: 1.05rem; overflow-wrap: anywhere; }
-header { margin-bottom: 1.25rem; }
-.library-columns { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: 2rem; }
-.fields, label { display: grid; min-width: 0; align-content: start; gap: .45rem; }
-.fields { gap: 1rem; }
-form { max-width: 40rem; }
-.check { display: flex; align-items: center; }
-input:not([type=checkbox]), textarea, button {
-  padding: .45rem .7rem;
-  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: .4rem;
-  color: inherit;
-  background: transparent;
+.library-columns {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.7fr);
+  gap: clamp(1.25rem, 3vw, 2rem);
 }
-input:not([type=checkbox]), textarea { width: 100%; font-size: 1rem; }
-textarea { resize: vertical; }
-button { cursor: pointer; }
-button:disabled { opacity: .55; cursor: default; }
-:where(button, a, input, textarea):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.prompt-list { display: grid; gap: .25rem; padding: 0; margin: 0; list-style: none; }
-.prompt-list button { width: 100%; border-color: transparent; text-align: start; overflow-wrap: anywhere; }
-.prompt-list button[aria-pressed=true] { background: color-mix(in srgb, currentColor 9%, transparent); }
-small { display: block; color: var(--text-c-1); }
-a { text-decoration: underline; text-underline-offset: .2rem; }
-[role=status]:not(:empty) { margin-top: 1rem; }
-@media (max-width: 42rem) {
-  .library-columns { grid-template-columns: 1fr; gap: 1.25rem; }
+
+.library-columns > .tool-form + .tool-form {
+  border-inline-start: 1px solid var(--tool-line);
+  padding-inline-start: clamp(1rem, 3vw, 2rem);
+}
+
+.check { display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; cursor: pointer; }
+.check input { width: 1.0625rem; height: 1.0625rem; margin: 0; accent-color: var(--text-c); }
+.prompt-heading h3 { margin-inline-end: auto; overflow-wrap: anywhere; }
+.prompt-list { display: grid; gap: .25rem; list-style: none; padding: 0; }
+.prompt-list button {
+  display: grid;
+  gap: .15rem;
+  width: 100%;
+  min-height: 2.625rem;
+  padding: .5rem .75rem;
+  background: transparent;
+  border-radius: .45rem;
+  color: var(--text-c);
+  text-align: start;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.prompt-list button[aria-pressed=true] { background: var(--tool-surface); font-weight: 650; }
+.prompt-list small { color: var(--text-c-1); font-weight: 400; }
+.prompt-destinations a { padding: .4rem .25rem; text-decoration: underline; text-underline-offset: .2em; }
+
+@media (max-width: 40rem) {
+  .library-columns { grid-template-columns: minmax(0, 1fr); }
+  .library-columns > .tool-form + .tool-form {
+    padding-inline-start: 0;
+    padding-top: 1rem;
+    border-inline-start: 0;
+    border-top: 1px solid var(--tool-line);
+  }
 }
 </style>

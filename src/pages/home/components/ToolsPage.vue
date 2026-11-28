@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
+import './toolkit.css'
 
 const { t } = useSettingStore()
 const route = useRoute()
@@ -14,11 +15,21 @@ const pages = computed(() => [
   { id: 'connections', label: t('本机连接', 'Local connections'), component: connections },
 ])
 const page = computed(() => pages.value.find(item => item.id === route.params.tool) ?? pages.value[0])
+const navigation = ref<HTMLElement>()
+watch([() => page.value.id, navigation], () => {
+  const nav = navigation.value
+  const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!nav || !active)
+    return
+  const offset = active.offsetLeft - nav.scrollLeft
+  if (offset < 0 || offset + active.offsetWidth > nav.clientWidth)
+    nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2
+}, { flush: 'post' })
 </script>
 
 <template>
   <div class="tools-page">
-    <nav :aria-label="t('工具页面', 'Tools pages')">
+    <nav ref="navigation" :aria-label="t('工具页面', 'Tools pages')">
       <RouterLink
         v-for="item in pages"
         :key="item.id"
@@ -34,25 +45,28 @@ const page = computed(() => pages.value.find(item => item.id === route.params.to
 
 <style scoped>
 .tools-page {
-  width: min(100%, 1050px);
-  margin: auto;
-  padding: 0 0 32px;
+  width: min(100%, 65.625rem);
+  margin: 0 auto;
+  padding-bottom: 2rem;
   color: var(--text-c);
 }
 
 nav {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  margin: 0 0 23px;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-c) 15%, transparent);
+  gap: clamp(.875rem, 2vw, 1.5rem);
+  margin-bottom: clamp(1.4rem, 3vw, 2rem);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--tool-line);
 }
 
 nav a {
-  padding: 11px 1px;
+  flex: none;
+  padding: .75rem .0625rem;
   border-bottom: 2px solid transparent;
   color: var(--text-c-1);
-  font-size: 0.9375rem;
+  font-size: .9375rem;
 }
 
 nav a[aria-current="page"] {
@@ -61,7 +75,8 @@ nav a[aria-current="page"] {
   font-weight: 650;
 }
 
-@media (max-width: 700px) {
-  nav { column-gap: 14px; }
+nav a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 </style>

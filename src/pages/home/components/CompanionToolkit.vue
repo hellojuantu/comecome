@@ -117,109 +117,86 @@ function stopSharing() {
 </script>
 
 <template>
-  <section class="toolkit-panel" aria-labelledby="companion-heading">
-    <h2 id="companion-heading">
-      {{ t('本机连接', 'Local connections') }}
-    </h2>
-    <p v-if="!local">
+  <section class="tool-panel" aria-labelledby="companion-heading">
+    <header class="tool-header">
+      <h2 id="companion-heading">
+        {{ t('本机连接', 'Local connections') }}
+      </h2>
+    </header>
+    <p v-if="!local" class="tool-description">
       {{ t('在本机运行 C2Tab 后，即可连接模型或授权 MCP 客户端访问共享目录。', 'Run C2Tab locally to connect a model or share a catalog with an MCP client.') }}
     </p>
     <template v-else>
-      <p v-if="provider === 'ollama'">
-        {{ t('模型已连接到本机 Ollama。', 'Ollama is connected on this device.') }}
-      </p>
-      <p v-else-if="provider === 'openai'">
-        {{ t('已连接 OpenAI。只有发起模型操作时，才会发送该次请求的数据。', 'OpenAI is connected. It receives data only when you request a model action.') }}
-      </p>
-      <p v-else>
-        {{ t('当前没有连接模型。', 'No model is connected.') }}
-      </p>
-      <p>
-        {{ t('MCP 客户端只能读取这里共享的书签副本。你可以在应用前预览它的改动。', 'MCP clients use a separate copy of the bookmarks you share here. Review their changes before applying them.') }}
-      </p>
-      <div class="toolkit-actions">
-        <button type="button" :disabled="pending || !site.customCatalog" @click="share">
-          {{ t('共享自定义目录', 'Share custom catalog') }}
-        </button>
-        <button type="button" :disabled="pending" @click="read">
-          {{ t('读取共享目录', 'Read shared catalog') }}
-        </button>
-      </div>
-      <div v-if="shared?.catalog">
+      <section class="companion-section">
+        <h3>{{ t('模型', 'Model') }}</h3>
+        <p v-if="provider === 'ollama'" class="tool-description">
+          {{ t('Ollama 在本机运行。', 'Ollama is connected on this device.') }}
+        </p>
+        <p v-else-if="provider === 'openai'" class="tool-description">
+          {{ t('已连接 OpenAI。只有发起模型操作时，才会发送该次请求的数据。', 'OpenAI is connected. It receives data only when you request a model action.') }}
+        </p>
+        <p v-else class="tool-description">
+          {{ t('当前没有连接模型。', 'No model is connected.') }}
+        </p>
+      </section>
+      <section class="companion-section">
+        <h3>{{ t('共享目录', 'Shared catalog') }}</h3>
+        <p class="tool-description">
+          {{ t('MCP 客户端只能读取这里共享的书签副本。你可以在应用前预览它的改动。', 'MCP clients use a separate copy of the bookmarks you share here. Review their changes before applying them.') }}
+        </p>
+        <div class="tool-actions">
+          <button class="tool-button" type="button" :disabled="pending || !site.customCatalog" @click="share">
+            {{ t('共享自定义目录', 'Share custom catalog') }}
+          </button>
+          <button class="tool-button" type="button" :disabled="pending" @click="read">
+            {{ t('读取共享目录', 'Read shared catalog') }}
+          </button>
+        </div>
+      </section>
+      <section v-if="shared?.catalog" class="companion-section">
         <h3>{{ t('共享目录预览', 'Shared catalog preview') }}</h3>
-        <p>{{ t(`${rows.length} 个书签`, `${rows.length} bookmarks`) }}</p>
+        <p class="tool-description">
+          {{ t(`${rows.length} 个书签`, `${rows.length} bookmarks`) }}
+        </p>
         <ul class="companion-bookmarks">
           <li v-for="(row, index) in previewRows" :key="index">
             <strong>{{ row.name }}</strong>
             <span>{{ row.group }} · {{ row.url }}</span>
           </li>
         </ul>
-        <div class="toolkit-actions">
-          <button v-if="rows.length > 20" type="button" @click="showAll = !showAll">
+        <div class="tool-actions">
+          <button v-if="rows.length > 20" class="tool-button" type="button" @click="showAll = !showAll">
             {{ showAll ? t('只显示前 20 个', 'Show first 20') : t('显示全部书签', 'Show all bookmarks') }}
           </button>
-          <button type="button" :disabled="pending" @click="apply">
+          <button class="tool-button" type="button" :disabled="pending" @click="apply">
             {{ t('替换自定义目录', 'Replace custom catalog') }}
           </button>
-          <button type="button" :disabled="pending" @click="stopSharing">
+          <button class="tool-button quiet" type="button" :disabled="pending" @click="stopSharing">
             {{ t('删除共享副本', 'Delete shared copy') }}
           </button>
         </div>
-      </div>
+      </section>
       <p v-if="status" role="status">
         {{ status }}
       </p>
     </template>
-    <a href="https://github.com/hellojuantu/c2tab/blob/main/docs/local-companion.md" target="_blank" rel="noopener noreferrer">
+    <a class="setup-link" href="https://github.com/hellojuantu/c2tab/blob/main/docs/local-companion.md" target="_blank" rel="noopener noreferrer">
       {{ t('本机设置指南', 'Local setup guide') }}
     </a>
   </section>
 </template>
 
 <style scoped>
-.toolkit-panel {
-  display: grid;
-  gap: 12px;
-}
-
-h2, h3, p, ul {
-  margin: 0;
-}
-
-h2 { font-size: 1.125rem; }
-h3 { margin: 0.5rem 0; font-size: 1rem; }
-p, .companion-bookmarks span { color: var(--text-c-1); }
-a { justify-self: start; text-decoration: underline; }
-
-.toolkit-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0;
-}
-
-button {
-  padding: 6px 10px;
-  border: 1px solid var(--setting-border-c);
-  border-radius: 6px;
-  color: var(--text-c);
-}
-
-button:disabled { opacity: 0.55; }
-
+.companion-section { display: grid; gap: .65rem; }
+.companion-section + .companion-section { padding-top: 1.25rem; border-top: 1px solid var(--tool-line); }
+.setup-link { justify-self: start; padding-block: .45rem; text-decoration: underline; text-underline-offset: .2em; }
 .companion-bookmarks {
   display: grid;
-  gap: 6px;
   max-height: 18rem;
-  margin: 8px 0;
-  padding: 0;
-  overflow-y: auto;
   list-style: none;
+  overflow-y: auto;
+  padding: 0;
 }
-
-.companion-bookmarks li {
-  display: grid;
-  gap: 2px;
-  overflow-wrap: anywhere;
-}
+.companion-bookmarks li { display: grid; gap: .15rem; padding: .5rem 0; border-top: 1px solid var(--tool-line); overflow-wrap: anywhere; }
+.companion-bookmarks span { color: var(--text-c-1); font-size: .875rem; }
 </style>

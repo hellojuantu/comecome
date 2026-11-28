@@ -131,91 +131,106 @@ async function previewModel() {
 </script>
 
 <template>
-  <section class="workspace-tool" :inert="writing ? '' : undefined" :aria-label="t('工作空间', 'Workspaces')">
-    <h2>{{ t('工作空间', 'Workspaces') }}</h2>
+  <section class="tool-panel" :inert="writing ? '' : undefined" :aria-label="t('工作空间', 'Workspaces')">
+    <header class="tool-header">
+      <h2 v-if="draft">
+        {{ editing ? t('编辑工作空间', 'Edit workspace') : t('新建工作空间', 'New workspace') }}
+      </h2>
+      <h2 v-else>
+        {{ t('工作空间', 'Workspaces') }}
+      </h2>
+      <button v-if="store.library && !draft" type="button" class="tool-button" :class="{ primary: !store.active }" :disabled="loading" @click="edit()">
+        {{ t('新建工作空间', 'New workspace') }}
+      </button>
+    </header>
     <p v-if="!store.library" role="alert">
       {{ t('无法读取本机保存的工作空间。', 'The workspace data saved in this browser could not be read.') }}
     </p>
-    <form v-else-if="draft" class="workspace-editor" @submit.prevent="save">
-      <label>
+    <form v-else-if="draft" class="tool-form" @submit.prevent="save">
+      <label class="tool-field">
         {{ t('工作空间名称', 'Workspace name') }}
         <input ref="nameInput" v-model="draft.name" required>
       </label>
       <fieldset v-for="(link, index) in draft.links" :key="index" class="workspace-row">
         <legend>{{ t('链接', 'Link') }} {{ index + 1 }}</legend>
-        <label>{{ t('名称', 'Title') }}<input v-model="link.title" required></label>
-        <label>{{ t('网址', 'URL') }}<input v-model="link.url" type="url" placeholder="https://" required></label>
-        <button type="button" :aria-label="`${t('移除链接', 'Remove link')} ${index + 1}`" @click="draft.links.splice(index, 1)">
+        <label class="tool-field">{{ t('名称', 'Title') }}<input v-model="link.title" required></label>
+        <label class="tool-field">{{ t('网址', 'URL') }}<input v-model="link.url" type="url" placeholder="https://" required></label>
+        <button class="tool-button quiet remove-link" type="button" :aria-label="`${t('移除链接', 'Remove link')} ${index + 1}`" @click="draft.links.splice(index, 1)">
           {{ t('移除', 'Remove') }}
         </button>
       </fieldset>
-      <div class="workspace-actions">
-        <button type="button" @click="draft.links.push(blankLink())">
+      <div class="tool-actions">
+        <button type="button" class="tool-button" @click="draft.links.push(blankLink())">
           {{ t('添加链接', 'Add link') }}
         </button>
-        <button type="button" @click="draft = undefined; notice = ''">
+      </div>
+      <div class="tool-footer">
+        <button type="button" class="tool-button quiet" @click="draft = undefined; notice = ''">
           {{ t('取消', 'Cancel') }}
         </button>
-        <button type="submit" class="primary" :disabled="!validDraft">
+        <button type="submit" class="tool-button primary" :disabled="!validDraft">
           {{ t('保存工作空间', 'Save workspace') }}
         </button>
       </div>
     </form>
     <template v-else>
-      <div class="workspace-actions">
-        <label v-if="store.active" class="workspace-selector">
-          {{ t('当前工作空间', 'Active workspace') }}
-          <select :value="store.active.id" @change="activate">
-            <option v-for="item in store.library.workspaces" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-        </label>
-        <button type="button" :disabled="loading" @click="edit()">
-          {{ t('新建工作空间', 'New workspace') }}
-        </button>
-      </div>
-      <div v-if="store.active" class="workspace-current">
-        <div class="workspace-actions">
-          <button type="button" class="primary" @click="openAll">
-            {{ t('打开所有链接', 'Open all links') }}
-          </button>
-          <button type="button" :disabled="loading" @click="edit(store.active)">
-            {{ t('编辑', 'Edit') }}
-          </button>
-          <button type="button" @click="deleting = store.active">
-            {{ t('删除', 'Delete') }}
-          </button>
+      <div v-if="store.active" class="tool-form">
+        <div class="workspace-selection">
+          <label class="tool-field">
+            {{ t('当前工作空间', 'Active workspace') }}
+            <select :value="store.active.id" @change="activate">
+              <option v-for="item in store.library.workspaces" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
+          <div class="tool-actions">
+            <button type="button" class="tool-button primary" @click="openAll">
+              {{ t('打开所有链接', 'Open all links') }}
+            </button>
+            <button type="button" class="tool-button" :disabled="loading" @click="edit(store.active)">
+              {{ t('编辑', 'Edit') }}
+            </button>
+            <button type="button" class="tool-button quiet" @click="deleting = store.active">
+              {{ t('删除', 'Delete') }}
+            </button>
+          </div>
         </div>
-        <div v-if="deleting?.id === store.active.id" class="workspace-actions">
+        <div v-if="deleting?.id === store.active.id" class="tool-actions">
           <span>{{ t('删除此工作空间？', 'Delete this workspace?') }}</span>
-          <button type="button" @click="deleting = undefined">
+          <button type="button" class="tool-button quiet" @click="deleting = undefined">
             {{ t('取消', 'Cancel') }}
           </button>
-          <button type="button" @click="remove">
+          <button type="button" class="tool-button" @click="remove">
             {{ t('确认删除', 'Confirm deletion') }}
           </button>
         </div>
-        <ul>
+        <ul class="workspace-links">
           <li v-for="(link, index) in store.active.links" :key="index">
-            <a :href="link.url" target="_blank" rel="noopener noreferrer">{{ link.title }}</a>
+            <a :href="link.url" target="_blank" rel="noopener noreferrer">
+              <span>{{ link.title }}</span>
+              <small aria-hidden="true">{{ link.url }}</small>
+            </a>
           </li>
         </ul>
       </div>
-      <form class="workspace-starters" @submit.prevent="previewLocal">
-        <label>
+      <p v-else class="tool-description">
+        {{ t('把同一项任务用到的链接放在一起，一次打开。', 'Keep the links for one task together and open them in one go.') }}
+      </p>
+      <form class="tool-form workspace-starters" @submit.prevent="previewLocal">
+        <label class="tool-field">
           {{ t('你想做什么？', 'What are you working on?') }}
           <input v-model="intent" maxlength="2000" :disabled="loading" :placeholder="t('例如，创建一个英语学习空间', 'For example, help me practise English')">
         </label>
-        <p v-if="provider === 'ollama'">
+        <p v-if="provider === 'ollama'" class="tool-description">
           {{ t('Ollama 在本机处理上面的描述。', 'Ollama processes the description above on your device.') }}
         </p>
-        <p v-else-if="provider === 'openai'">
+        <p v-else-if="provider === 'openai'" class="tool-description">
           {{ t('点击发送后，OpenAI 会收到上面的描述。', 'Choosing Send to my model shares the description above with OpenAI.') }}
         </p>
-        <div class="workspace-actions">
-          <button type="submit" :disabled="!intent.trim() || loading">
+        <div class="tool-actions">
+          <button type="submit" class="tool-button" :disabled="!intent.trim() || loading">
             {{ t('预览本地模板', 'Preview local starter') }}
           </button>
-          <button v-if="provider" type="button" :disabled="!intent.trim() || loading" @click="previewModel">
+          <button v-if="provider" type="button" class="tool-button" :disabled="!intent.trim() || loading" @click="previewModel">
             {{ loading ? t('正在生成…', 'Generating…') : t('发送给我的模型', 'Send to my model') }}
           </button>
         </div>
@@ -228,26 +243,41 @@ async function previewModel() {
 </template>
 
 <style scoped>
-.workspace-tool { display: grid; gap: 1.25rem; max-width: 48rem; color: var(--text-c); }
-h2, p, ul { margin: 0; }
-h2 { font-size: 1.15rem; }
-p { color: var(--text-c-1); }
-.workspace-current, .workspace-editor, .workspace-starters { display: grid; gap: 1rem; }
-.workspace-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
-.workspace-starters { padding-top: 1.25rem; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
-label { display: grid; gap: .4rem; min-width: 0; font-size: .875rem; }
-input, select, button { min-width: 0; min-height: 2.5rem; border-radius: .35rem; font: inherit; color: inherit; }
-input, select { width: 100%; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: .45rem .65rem; background: var(--main-bg-c); font-size: 1rem; }
-button { padding: .45rem .8rem; background: color-mix(in srgb, var(--text-c) 8%, var(--main-bg-c)); cursor: pointer; }
-button:disabled { opacity: .5; cursor: default; }
-.primary { color: var(--main-bg-c); background: var(--text-c); }
-.workspace-row { min-width: 0; display: grid; grid-template-columns: 1fr 1.6fr auto; align-items: end; gap: .6rem; margin: 0; padding: .6rem 0; }
-legend { font-size: .85rem; color: var(--text-c-1); }
-ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: 0; list-style: none; }
-a { text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
-:where(input, select, button, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.workspace-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: end;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: .65rem 0 0;
+}
+
+legend { padding: 0; font-weight: 650; }
+.workspace-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem 1rem;
+}
+.workspace-selection label { flex: 1 1 12rem; }
+.workspace-links { display: grid; list-style: none; padding: 0; }
+.workspace-links a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .6rem 0;
+  border-top: 1px solid var(--tool-line);
+}
+.workspace-links a:hover span { text-decoration: underline; }
+.workspace-links a span { overflow-wrap: anywhere; }
+.workspace-links small { min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-c-1); }
+.workspace-starters { padding-top: 1.25rem; border-top: 1px solid var(--tool-line); }
+
 @media (max-width: 36rem) {
-  .workspace-row { grid-template-columns: 1fr; justify-items: start; }
-  .workspace-row label { width: 100%; }
+  .workspace-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .workspace-row label { grid-column: 1 / -1; }
+  .remove-link { justify-self: start; }
 }
 </style>

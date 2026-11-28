@@ -1,0 +1,96 @@
+.tools-page {
+  --tool-line: color-mix(in srgb, var(--text-c) 18%, transparent);
+  --tool-surface: color-mix(in srgb, var(--text-c) 5%, var(--main-bg-c));
+}
+
+.tool-panel, .tool-form {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.tool-panel {
+  width: min(100%, 48rem);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.tool-panel :where(h2, h3, p, ul) { margin: 0; }
+.tool-header, .tool-actions, .tool-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.tool-header { justify-content: space-between; gap: .75rem; }
+.tool-header h2 {
+  font-size: clamp(1.375rem, 3vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+.tool-panel h3 { font-size: 1rem; font-weight: 650; }
+.tool-description { max-width: 64ch; color: var(--text-c-1); }
+.tool-form { gap: 1rem; }
+
+.tool-field { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 550; }
+
+.tool-field :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--tool-line);
+  border-radius: .45rem;
+  color: var(--text-c);
+  background: var(--tool-surface);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.tool-field textarea { resize: vertical; }
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: .4rem .875rem;
+  border: 1px solid var(--tool-line);
+  border-radius: .45rem;
+  background: transparent;
+  color: var(--text-c);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 550;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tool-button.quiet { border-color: transparent; }
+.tool-button.primary { background: var(--text-c); color: var(--main-bg-c); border-color: transparent; }
+.tool-button:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) {
+  .tool-button:not(.primary):not(:disabled):hover { background: var(--tool-surface); }
+  .tool-button.primary:not(:disabled):hover { opacity: .85; }
+}
+
+.tool-panel :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--text-c);
+  outline-offset: 2px;
+}
+
+.tool-footer {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  justify-content: flex-end;
+  padding-block: .75rem max(.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--tool-line);
+  background: var(--main-bg-c);
+}
+
+.tool-panel [role='status']:empty { display: none; }
