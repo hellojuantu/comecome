@@ -19,6 +19,7 @@
 - 依赖方向已有自动检查。循环依赖和反向依赖会被拒绝。
 - 架构检查和生产构建进入 GitHub Actions。安装仍用 npm 锁。
 - 搜索回调和联想关闭函数的错误拼写已改掉。
+- 首页时钟只保留时分。无 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已删除。
 
 ## 已核对、不再做
 
@@ -32,4 +33,4 @@
 ## 待确认
 
 - 是否把间距从根字号 `4px` 换回普通 rem。
-- npm 锁和 pnpm 锁保留哪一个。
+- npm 锁和 pnpm 锁保留哪一个。pnpm 锁里还留着已删除的 `solarlunar-es`、`default-passive-events` 和 `uuid`。

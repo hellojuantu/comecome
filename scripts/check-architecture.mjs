@@ -32,6 +32,8 @@ const forbidden = [
   'group__setting--all',
   'resposnse',
   'handleKeyRecomend',
+  'solarlunar',
+  "from 'uuid'",
 ]
 
 function filesUnder(dir) {
