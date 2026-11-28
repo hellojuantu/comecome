@@ -12,6 +12,7 @@
 - 搜索地址只留 `searchList`。无调用方的 `target()` 和短码已删除。
 - 界面反馈只保留消息。无调用方的加载条、对话框和通知已删除。
 - `TheDoc` 已收进首页。窄屏 `mobile-doc` 仍在。
+- 无调用方的 `toggleDark` 和 `useSiteStyle` 已删除。色彩模式仍走 `toggleSiteSytle`。
 
 ## 已核对、不再做
 

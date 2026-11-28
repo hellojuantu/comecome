@@ -30,6 +30,10 @@
 
 `TheDoc` 只有首页一个调用方，模板里是三层没有逻辑的 div。这些 class 现在直接写在首页上，窄屏的 `mobile-doc` 宽度规则不变。
 
+## 色彩模式
+
+深色开关只由 `toggleSiteSytle` 按当前色彩模式写入 `isDark`。没有调用方的 `toggleDark` 和 `useSiteStyle` 已删除。
+
 ## 界面反馈
 
 确认用重置弹窗，结果用 `window.$message`。加载条、对话框和通知没有调用方，提供者和全局变量已删除。

@@ -2,29 +2,25 @@ import type { DarkMode } from '@/types'
 import { usePreferredColorScheme } from '@vueuse/core'
 
 export const isDark = useDark()
-export const toggleDark = useToggle(isDark)
 
-export function useSiteStyle() {
-    const settingStore = useSettingStore()
-    const siteStyle = computed(() => (settingStore.getSettingItem('siteStyle').value as DarkMode).enName as string)
-
-    return {
-        siteStyle,
-    }
+function currentSiteStyle() {
+  const settingStore = useSettingStore()
+  return (settingStore.getSettingItem('siteStyle').value as DarkMode).enName
 }
 
 export function toggleSiteSytle() {
-    const { siteStyle } = useSiteStyle()
-    if (siteStyle.value == 'auto') {
-        const colorScheme = usePreferredColorScheme()
-        if (colorScheme.value == "light") {
-            isDark.value = false
-        } else if (colorScheme.value === 'dark') {
-            isDark.value = true
-        }
-    } else if (siteStyle.value == 'dark') {
-        isDark.value = true
-    } else {
-        isDark.value = false
-    }
+  const siteStyle = currentSiteStyle()
+  if (siteStyle == 'auto') {
+    const colorScheme = usePreferredColorScheme()
+    if (colorScheme.value == 'light')
+      isDark.value = false
+    else if (colorScheme.value === 'dark')
+      isDark.value = true
+  }
+  else if (siteStyle == 'dark') {
+    isDark.value = true
+  }
+  else {
+    isDark.value = false
+  }
 }

@@ -23,6 +23,8 @@ const forbidden = [
   '$dialog',
   '$loadingBar',
   '$notification',
+  'toggleDark',
+  'useSiteStyle',
 ]
 
 function filesUnder(dir) {
