@@ -6,6 +6,8 @@ import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, 
 import type { BookmarkReview } from '@/domain/bookmark-review'
 import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '@/utils/local-companion'
 import type { LocalModelProvider } from '@/utils/local-companion'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const settings = useSettingStore()
 const sites = useSiteStore()

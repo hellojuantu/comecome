@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Site } from '@/types'
 import { faviconCandidates, faviconColor } from '@/utils/favicon'
+import { useSettingStore } from '@/stores/setting'
 
 const props = defineProps<{ site: Site }>()
 const settingStore = useSettingStore()

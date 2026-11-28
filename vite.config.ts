@@ -17,12 +17,11 @@ export default defineConfig({
     AutoImport({
       imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
       dts: 'src/auto-imports.d.ts',
-      dirs: ['src/composables', 'src/stores'],
       vueTemplate: true,
     }),
     Components({
       resolvers: [NaiveUiResolver()],
-      dirs: ['src/components/**'],
+      dirs: [],
       extensions: ['vue'],
       dts: 'src/components.d.ts',
     }),

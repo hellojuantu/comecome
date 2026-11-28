@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSettingStore } from '@/stores/setting'
+
 defineProps<{ saving?: boolean }>()
 defineEmits<{ (event: 'save'): void }>()
 

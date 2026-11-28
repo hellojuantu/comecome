@@ -6,6 +6,8 @@ import type { Provider } from '@/domain/search-launcher'
 import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
 import { siteHost } from '@/utils/favicon'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const emit = defineEmits<{
   (event: 'addBookmark', url: string): void

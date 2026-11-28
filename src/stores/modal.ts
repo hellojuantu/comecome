@@ -1,3 +1,6 @@
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
+
 export type ActionType = 'add' | 'update'
 export type ActionTarget = 'cate' | 'group' | 'site'
 

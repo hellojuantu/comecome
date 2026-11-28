@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dailyBookmark } from '@/domain/preset'
+import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
 const { t, bookmarkLabel } = settingStore

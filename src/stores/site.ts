@@ -14,6 +14,7 @@ import {
   updateGroup,
   updateSite,
 } from '@/domain/site-tree'
+import { useSettingStore } from '@/stores/setting'
 
 const catalogKey = 'cache'
 const catalogLock = 'c2tab.catalog'

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import CatalogList from './CatalogList.vue'
 import type { Category } from '@/types'
+import { useDrag } from '@/composables/draggable'
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()

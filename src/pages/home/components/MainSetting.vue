@@ -5,6 +5,8 @@ import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import type { Settings } from '@/types'
 import { iconStyleList, siteStyleList, themeList } from '@/utils'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()

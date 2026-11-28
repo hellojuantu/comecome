@@ -9,6 +9,9 @@ import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
 import SettingsActions from './components/SettingsActions.vue'
 import './components/toolkit.css'
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 defineOptions({ name: 'HomePage' })
 

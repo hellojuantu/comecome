@@ -2,6 +2,8 @@
 import { defineAsyncComponent } from 'vue'
 import SiteNavBar from './SiteNavBar.vue'
 import SiteGroupList from './SiteGroupList.vue'
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
 const modalStore = useModalStore()

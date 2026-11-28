@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
 const { t } = settingStore

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ReviewRow } from '@/domain/bookmark-review'
+import { useSettingStore } from '@/stores/setting'
 
 const props = defineProps<{ changes: ReviewRow[]; emptyMessage: string; saving: boolean }>()
 defineEmits<{ (event: 'apply' | 'cancel'): void }>()

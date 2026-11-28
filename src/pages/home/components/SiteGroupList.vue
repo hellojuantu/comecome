@@ -4,6 +4,10 @@ import Favicon from './Favicon.vue'
 import type { Group, Site } from '@/types'
 import { SITES_PER_GROUP } from '@/domain/catalog'
 import { PREVIEW_GROUPS } from '@/domain/preset'
+import { useDrag } from '@/composables/draggable'
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()

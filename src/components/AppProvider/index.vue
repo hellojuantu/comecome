@@ -5,6 +5,7 @@ import {
   dateZhCN,
   zhCN,
 } from 'naive-ui'
+import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
 const systemPrefersDark = usePreferredDark()

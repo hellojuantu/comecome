@@ -8,6 +8,8 @@ import {
   readSharedCatalog,
   writeSharedCatalog,
 } from '@/utils/local-companion'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 interface SharedCatalog {
   catalog: Category[] | null

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
+
 const modalStore = useModalStore()
 const { t } = useSettingStore()
 function submitOnEnter(event: KeyboardEvent) {

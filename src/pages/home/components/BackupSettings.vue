@@ -5,6 +5,7 @@ import { copyPreset } from '@/domain/preset'
 import { normalizeSettings } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
+import { useSiteStore } from '@/stores/site'
 
 const settingStore = useSettingStore()
 const message = useMessage()
