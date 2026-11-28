@@ -66,6 +66,10 @@
 
 图标全部失败后的字母底色由 `src/utils/favicon.ts` 生成。它只服务这一处，不再单独放一个公共文件。
 
+## 样式工具
+
+Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没有 jsx 文件，所以不挂 jsx 属性转换。多行省略规则和 `btn` 快捷类没有调用方。`@iconify/utils` 没有被 import，图标数据直接读 carbon 的 JSON。
+
 ## 构建工具
 
 页面用 Vue 单文件和 scss。没有 jsx、tsx 或 less 文件，对应的插件和 `less` 依赖已删除。

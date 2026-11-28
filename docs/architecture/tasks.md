@@ -22,6 +22,7 @@
 - 首页时钟只保留时分。无 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已删除。
 - 没有文件使用的 Vue JSX 插件和 `less` 已删除。
 - 字母图标底色收进 `favicon.ts`。`utils/commons.ts` 已删除。
+- Uno 配置只保留在用的快捷类。`@iconify/utils` 不再是直接依赖。
 
 ## 已核对、不再做
 
@@ -35,4 +36,4 @@
 ## 待确认
 
 - 是否把间距从根字号 `4px` 换回普通 rem。
-- npm 锁和 pnpm 锁保留哪一个。pnpm 锁里还留着已删除的 `solarlunar-es`、`default-passive-events`、`uuid`、`less` 和 Vue JSX 插件。
+- npm 锁和 pnpm 锁保留哪一个。pnpm 锁里还留着已删除的 `solarlunar-es`、`default-passive-events`、`uuid`、`less`、Vue JSX 插件和 `@iconify/utils`。
