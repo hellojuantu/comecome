@@ -1,5 +1,5 @@
 import type { Category, Group, Site } from '@/types'
-import { filterCatalog, restoreCatalogMetadata } from '@/domain/catalog'
+import { filterCatalog } from '@/domain/catalog'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
@@ -28,10 +28,7 @@ export const useSiteStore = defineStore('site', () => {
     global: filterCatalog(factory, 'global'),
   }
   let catalogCache = localStorage.getItem('cache')
-  const cached = loadData(catalogCache)
-  const customCatalog = ref(cached && restoreCatalogMetadata(cached, factory))
-  if (customCatalog.value !== undefined)
-    settingStore.restoreLegacyCatalogSource()
+  const customCatalog = ref(loadData(catalogCache))
   const draft = ref<Category[]>()
   const visibleData = computed(() => {
     const source = settingStore.catalogSource
@@ -83,7 +80,7 @@ export const useSiteStore = defineStore('site', () => {
   function deleteCate() {
     deleteCategory(data.value, cateIndex.value)
   }
-  function persistCustomCatalog(value?: Category[]) {
+  function setCustomCatalog(value?: Category[]) {
     const raw = value === undefined ? null : JSON.stringify(value)
     if (raw === null)
       localStorage.removeItem('cache')
@@ -91,10 +88,6 @@ export const useSiteStore = defineStore('site', () => {
       localStorage.setItem('cache', raw)
     catalogCache = raw
     customCatalog.value = value
-  }
-
-  function setCustomCatalog(value?: Category[]) {
-    persistCustomCatalog(value && restoreCatalogMetadata(value, factory))
   }
 
   function setCustomCatalogIfCurrent(value?: Category[]): boolean {
@@ -112,16 +105,16 @@ export const useSiteStore = defineStore('site', () => {
     const saved = loadData(raw)
     if (saved) {
       catalogCache = raw
-      customCatalog.value = restoreCatalogMetadata(saved, factory)
+      customCatalog.value = saved
     }
     else {
-      persistCustomCatalog(copySiteTree(visibleData.value))
+      setCustomCatalog(copySiteTree(visibleData.value))
     }
   }
 
   function saveEdits() {
     if (draft.value) {
-      persistCustomCatalog(draft.value)
+      setCustomCatalog(draft.value)
       settingStore.setSettings({ catalogSource: 'custom' })
     }
   }

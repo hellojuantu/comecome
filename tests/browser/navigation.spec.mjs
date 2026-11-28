@@ -73,7 +73,6 @@ for (const { mainland, locale, expected } of [
       await page.reload()
       await expect(picker).toHaveValue(expected)
 
-      // A stored Bing value can come from a legacy installation or an explicit choice.
       await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ search: 'Bing' })))
       await page.reload()
       await expect(picker).toHaveValue('Bing')
@@ -239,28 +238,41 @@ test('a current backup with invalid preferences is rejected', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 })
 
-test('an older saved catalog is selected on upgrade', async ({ page }) => {
-  const cache = [{
-    id: 1,
-    name: 'Old bookmarks',
-    groupList: [{ id: 1, name: 'Pinned', siteList: [savedBookmark(1, 'Saved before upgrade')] }],
-  }]
-  await page.addInitScript((bookmarks) => {
-    if (sessionStorage.getItem('seeded'))
-      return
-    sessionStorage.setItem('seeded', 'true')
-    localStorage.setItem('settings', JSON.stringify({ theme: 'MoonWhite', search: 'Bing', iconStyle: 'Plain', siteStyle: 'auto' }))
-    localStorage.setItem('cache', JSON.stringify(bookmarks))
-  }, cache)
+test('import requires a version 2 JSON backup', async ({ page }) => {
+  await page.goto('/setting')
+  const { data, settings } = await exportBackup(page)
+  await importBackup(page, { data: data ?? [], settings })
+  await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
+})
 
-  await page.goto('/')
-  const oldBookmark = page.getByRole('link', { name: 'Saved before upgrade', exact: true })
-  await expect(oldBookmark).toBeVisible()
-  await selectCatalog(page, 'global')
-  await page.reload()
-  await expect(oldBookmark).toHaveCount(0)
-  await selectCatalog(page, 'custom')
-  await expect(oldBookmark).toBeVisible()
+test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => {
+  await page.goto('/setting')
+  const fileUrl = new URL('/backup.bin', page.url()).href
+  let file
+  await page.route(fileUrl, (route) => {
+    if (route.request().method() === 'PUT') {
+      file = route.request().postDataBuffer()
+      return route.fulfill({ status: 201 })
+    }
+    return file ? route.fulfill({ body: file }) : route.fulfill({ status: 404 })
+  })
+
+  await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+  await page.getByLabel('WebDAV file URL').fill(fileUrl)
+  await page.getByLabel('Encryption passphrase').fill('test passphrase')
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
+  const prefix = Buffer.from('C2Tab-v1\n')
+  expect(file.subarray(0, prefix.length)).toEqual(prefix)
+  expect(file.includes('"settings"')).toBe(false)
+
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  file[0] = 0
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
 })
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {

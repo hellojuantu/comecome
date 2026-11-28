@@ -1,6 +1,5 @@
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
-import { isLegacyCatalogSettings } from '@/domain/settings-merge'
 import { parseStoredJson } from '@/domain/stored-json'
 import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
 import { iconStyleList, mainlandSearchAttribute, searchList, siteStyleList, themeList } from '@/utils'
@@ -36,12 +35,10 @@ export const useSettingStore = defineStore('setting', () => {
   const isAbout = computed(() => route.name === 'settings-about')
   const isTools = computed(() => route.name === 'tools')
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
-  const storedSettings = localStorage.getItem('settings')
-  const cachedSettings = parseStoredJson<unknown>(storedSettings)
+  const cachedSettings = parseStoredJson<unknown>(localStorage.getItem('settings'))
   const settings = reactive(normalizeSettings(cachedSettings))
   const regionalEngine = document.documentElement.hasAttribute(mainlandSearchAttribute) ? 'Bing' : 'Google'
   const defaultSearchEngine = computed(() => settings.search === 'auto' ? regionalEngine : settings.search)
-  const hadImplicitCatalogSource = storedSettings === null || isLegacyCatalogSettings(cachedSettings)
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
     if (value !== 'auto')
@@ -65,11 +62,6 @@ export const useSettingStore = defineStore('setting', () => {
 
   function setSettings(newSettings: Partial<Settings>) {
     Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
-  }
-
-  function restoreLegacyCatalogSource() {
-    if (hadImplicitCatalogSource && settings.catalogSource === 'language')
-      setSettings({ catalogSource: 'custom' })
   }
 
   watch(settings, () => {
@@ -100,7 +92,6 @@ export const useSettingStore = defineStore('setting', () => {
     bookmarkLabel,
     isDragging,
     setSettings,
-    restoreLegacyCatalogSource,
     setIsDragging,
     iconStyle,
   }

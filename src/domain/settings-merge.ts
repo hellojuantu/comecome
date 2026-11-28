@@ -8,19 +8,11 @@ function text(value: unknown, fallback: string): string {
   return (typeof value === 'string' && value.length > 0) ? value : fallback
 }
 
-export function isLegacyCatalogSettings(cached: unknown): boolean {
-  if (!isRecord(cached) || 'catalogSource' in cached)
-    return false
-  const { theme, search, iconStyle, siteStyle } = cached
-  return [theme, search, iconStyle, siteStyle].every(value => typeof value === 'string' && value.length > 0)
-}
-
 export function mergeSettings(factory: Settings, cached: unknown): Settings {
   if (!isRecord(cached))
     return { ...factory }
 
-  const { locale, openInNewTab, autocomplete, showBanner } = cached
-  const catalogSource = cached.catalogSource === 'all' ? 'custom' : cached.catalogSource
+  const { catalogSource, locale, openInNewTab, autocomplete, showBanner } = cached
   return {
     theme: text(cached.theme, factory.theme),
     search: text(cached.search, factory.search),

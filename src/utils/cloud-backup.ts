@@ -1,5 +1,5 @@
 // The file prefix fixes the cipher, KDF, salt length and IV length for this format.
-const tag = new TextEncoder().encode('ComeCome-v1\n')
+const tag = new TextEncoder().encode('C2Tab-v1\n')
 const saltLength = 16
 const ivLength = 12
 

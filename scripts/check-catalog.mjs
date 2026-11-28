@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { SITES_PER_GROUP, filterCatalog, restoreCatalogMetadata } from '../src/domain/catalog.ts'
+import { SITES_PER_GROUP, filterCatalog } from '../src/domain/catalog.ts'
 
 const { data, previewGroups, dailyBookmarkIds } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
 function sites(tree) {
@@ -26,29 +26,4 @@ for (const source of ['mainland', 'global']) {
   assert.equal(edition[0].groupList[0].enName, 'AI')
 }
 
-const legacy = structuredClone(data)
-const oldRow = legacy[0].groupList[0]
-const original = oldRow.siteList[0]
-const custom = { ...original, url: 'https://example.com/custom' }
-delete custom.region
-oldRow.siteList[0] = custom
-const raw = structuredClone(data[0])
-const known = raw.groupList[0].siteList[0]
-delete known.region
-delete raw.enName
-const recovered = restoreCatalogMetadata([raw], data)[0]
-assert.equal(recovered.enName, data[0].enName)
-assert.equal(recovered.groupList[0].siteList[0].region, original.region)
-assert.equal(restoreCatalogMetadata([legacy[0]], data)[0].groupList[0].siteList[0].region, undefined)
-const social = structuredClone(data[0].groupList.find(group => group.enName === 'Social'))
-const moved = social.siteList.pop()
-const numbered = {
-  id: social.id + 1,
-  name: `${social.name} 2`,
-  enName: 'Social 2',
-  siteList: [{ id: 68, name: 'My bookmark', url: 'https://example.com/my' }, moved],
-}
-const saved = [{ ...data[0], groupList: [numbered, social] }]
-const expected = structuredClone(saved)
-assert.deepEqual(restoreCatalogMetadata(saved, data), expected)
 console.log('catalog check passed')
