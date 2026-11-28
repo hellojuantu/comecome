@@ -31,6 +31,7 @@
 - Replaced string inspection for imports and dropdowns with compiler parsing. The dependency check reads explicit first-party imports and rejects browser dependencies outside `src`.
 - Extended the dependency graph to Vite project-root imports. Replaced source text checks with parser-based ownership checks and browser checks for the layout, drag delay, and favicon requests.
 - Replaced the three import and route generation plugins with explicit imports and routes. Moved to Vite 6 with compatible plugins and verified the full npm audit and a clean install.
+- Added strict Vue and TypeScript checking to CI. It covers the types at the Web Locks and Web Crypto boundaries.
 
 ## Reviewed and closed
 
@@ -50,4 +51,3 @@
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify a host that supports the documented MCP protocol before promoting local connections from beta.
-- Add Vue type checking to CI. A baseline with TypeScript 5.9 and `vue-tsc` found nested promise types at the Web Locks boundary and a buffer type mismatch at the Web Crypto boundary.

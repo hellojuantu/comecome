@@ -109,3 +109,4 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Removed the framework-function, component, and route generation plugins. The six documented routes retain their behavior. URLs previously generated for internal components now use the unknown-route redirect.
 - Updated to Vite 6 and compatible Vue and UnoCSS plugins. The browser bundle shares one Vue runtime with the drag and drop adapter. Development and preview keep the same local port.
 - Declared Naive UI as a runtime dependency. Verified the npm registry files against their existing integrity hashes and installed from an empty cache. The full npm audit found no advisories after the change.
+- Added Vue and TypeScript checking to CI. It verifies the asynchronous catalog actions and the buffer type passed to Web Crypto. In a separate test copy, the check caught an unknown template variable.

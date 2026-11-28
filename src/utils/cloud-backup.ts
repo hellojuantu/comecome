@@ -72,7 +72,7 @@ async function request(connection: CloudConnection, options: RequestInit = {}) {
   }
 }
 
-async function keyFor(passphrase: string, salt: Uint8Array) {
+async function keyFor(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
   if (!globalThis.crypto?.subtle)
     throw new CloudBackupError('crypto')
   const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey'])

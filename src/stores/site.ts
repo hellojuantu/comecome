@@ -127,7 +127,7 @@ export const useSiteStore = defineStore('site', () => {
     publishCatalog(raw, value)
   }
 
-  function saveCustomCatalog(value: Category[], expectedRevision = catalogCache): Promise<boolean> {
+  async function saveCustomCatalog(value: Category[], expectedRevision = catalogCache): Promise<boolean> {
     return navigator.locks.request(catalogLock, async () => {
       const previous = localStorage.getItem(catalogKey)
       if (previous !== expectedRevision)
@@ -137,7 +137,7 @@ export const useSiteStore = defineStore('site', () => {
     })
   }
 
-  function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
+  async function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
     return navigator.locks.request(catalogLock, async () => {
       const previous = localStorage.getItem(catalogKey)
       const catalog = loadData(previous) ?? []
@@ -162,14 +162,14 @@ export const useSiteStore = defineStore('site', () => {
     })
   }
 
-  function restoreSavedState(value: Category[] | undefined, preferences: Settings): Promise<void> {
+  async function restoreSavedState(value: Category[] | undefined, preferences: Settings): Promise<void> {
     return navigator.locks.request(catalogLock, async () => {
       await writeCatalog(value, preferences, localStorage.getItem(catalogKey))
       selectHomeCategory(0)
     })
   }
 
-  function savePreferences(changes: Partial<Settings>): Promise<void> {
+  async function savePreferences(changes: Partial<Settings>): Promise<void> {
     if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) !== 'custom')
       return settingStore.setSettings(changes)
 
