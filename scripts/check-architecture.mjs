@@ -13,6 +13,8 @@ const forbidden = [
   'isMdScreen',
   'isLgScreen',
   'isXlScreen',
+  'setGroupIndex',
+  'setSiteIndex',
 ]
 
 function filesUnder(dir) {

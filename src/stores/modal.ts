@@ -17,6 +17,8 @@ export const useModalStore = defineStore('modal', () => {
   const title = computed(() => ACTION_NAME[action.value] + TARGET_NAME[target.value])
 
   const siteStore = useSiteStore()
+  const editGroupIndex = ref(-1)
+  const editSiteIndex = ref(-1)
   const inputValues = reactive({
     name: '',
     url: '',
@@ -40,12 +42,8 @@ export const useModalStore = defineStore('modal', () => {
   function showModal(actionType: ActionType, actionTarget: ActionTarget, groupIndex = -1, siteIndex = -1) {
     action.value = actionType
     target.value = actionTarget
-    if (groupIndex !== -1) {
-      siteStore.setGroupIndex(groupIndex)
-    }
-    if (siteIndex !== -1) {
-      siteStore.setSiteIndex(siteIndex)
-    }
+    editGroupIndex.value = groupIndex
+    editSiteIndex.value = siteIndex
     modalVisible.value = true
     // init inputs
     if (actionType === 'update') {
@@ -61,19 +59,19 @@ export const useModalStore = defineStore('modal', () => {
   let now = 0
   const commitHandler = {
     add: {
-      site: () => siteStore.addSite({ id: now, ...inputValues }),
+      site: () => siteStore.addSite(editGroupIndex.value, { id: now, ...inputValues }),
       group: () => siteStore.addGroup({ id: now, name: inputValues.name, siteList: [] }),
       cate: () => siteStore.addCate({ id: now, name: inputValues.name, groupList: [] }),
     },
     update: {
-      site: () => siteStore.updateSite({ ...inputValues }),
-      group: () => siteStore.updateGroup({ name: inputValues.name }),
+      site: () => siteStore.updateSite(editGroupIndex.value, editSiteIndex.value, { ...inputValues }),
+      group: () => siteStore.updateGroup(editGroupIndex.value, { name: inputValues.name }),
       cate: () => siteStore.updateCate({ name: inputValues.name }),
     },
   }
   const deleteHandler = {
-    site: () => siteStore.deleteSite(),
-    group: () => siteStore.deleteGroup(),
+    site: () => siteStore.deleteSite(editGroupIndex.value, editSiteIndex.value),
+    group: () => siteStore.deleteGroup(editGroupIndex.value),
     cate: () => siteStore.deleteCate(),
   }
   function handleCancel() {

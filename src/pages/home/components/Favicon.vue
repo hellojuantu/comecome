@@ -37,11 +37,9 @@ function handleFaviconError(site: Site) {
     return
   }
   attempt.value = candidates.value.length
-  siteStore.setGroupIndex(props.groupIndex)
-  siteStore.setSiteIndex(props.siteIndex)
   if (site.bgColor)
     return
-  siteStore.updateSite({
+  siteStore.updateSite(props.groupIndex, props.siteIndex, {
     ...site,
     bgColor: getRandomDarkColor(),
   })

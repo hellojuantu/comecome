@@ -1,5 +1,16 @@
 import preset from '@/preset.json'
 import type { Category, Group, Site } from '@/types'
+import {
+  addCategory,
+  addGroup,
+  addSite,
+  deleteCategory,
+  deleteGroup,
+  deleteSite,
+  updateCategory,
+  updateGroup,
+  updateSite,
+} from '@/domain/site-tree'
 
 function loadData(): Category[] | undefined {
   const data = localStorage.getItem('cache')
@@ -8,54 +19,38 @@ function loadData(): Category[] | undefined {
 export const useSiteStore = defineStore('site', () => {
   const data = ref<Category[]>(loadData() || preset.data)
   const cateIndex = ref(0)
-  const groupIndex = ref(0)
-  const siteIndex = ref(0)
 
   const setCateIndex = (i: number) => cateIndex.value = i
-  const setGroupIndex = (i: number) => groupIndex.value = i
-  const setSiteIndex = (i: number) => siteIndex.value = i
 
   const cateList = computed(() => data.value.map(cate => ({ id: cate.id, name: cate.name })))
   const currentCateData = computed(() => data.value[cateIndex.value] || { groupList: [] })
 
-  function ensureHttps(url: string | undefined) {
-    if (url === undefined || url === null) {
-      return ''
-    }
-    if (!url.match(/^(http:\/\/|https:\/\/).*/)) {
-      url = "https://" + url
-    }
-    return url
+  function addSiteAt(groupIndex: number, site: Site) {
+    addSite(data.value, cateIndex.value, groupIndex, site)
   }
-
-  function addSite(site: Site) {
-    site.url = ensureHttps(site?.url)
-    data.value[cateIndex.value].groupList[groupIndex.value].siteList.push(site)
-  }
-  function addGroup(group: Group) {
-    data.value[cateIndex.value].groupList.push(group)
+  function addGroupAt(group: Group) {
+    addGroup(data.value, cateIndex.value, group)
   }
   function addCate(cate: Category) {
-    data.value.push(cate)
+    addCategory(data.value, cate)
   }
-  function updateSite(site: Partial<Site>) {
-    site.url = ensureHttps(site.url)
-    Object.assign(data.value[cateIndex.value].groupList[groupIndex.value].siteList[siteIndex.value], site)
+  function updateSiteAt(groupIndex: number, siteIndex: number, site: Partial<Site>) {
+    updateSite(data.value, cateIndex.value, groupIndex, siteIndex, site)
   }
-  function updateGroup(group: Partial<Group>) {
-    Object.assign(data.value[cateIndex.value].groupList[groupIndex.value], group)
+  function updateGroupAt(groupIndex: number, group: Partial<Group>) {
+    updateGroup(data.value, cateIndex.value, groupIndex, group)
   }
   function updateCate(cate: Partial<Category>) {
-    Object.assign(data.value[cateIndex.value], cate)
+    updateCategory(data.value, cateIndex.value, cate)
   }
-  function deleteSite() {
-    data.value[cateIndex.value].groupList[groupIndex.value].siteList.splice(siteIndex.value, 1)
+  function deleteSiteAt(groupIndex: number, siteIndex: number) {
+    deleteSite(data.value, cateIndex.value, groupIndex, siteIndex)
   }
-  function deleteGroup() {
-    data.value[cateIndex.value].groupList.splice(groupIndex.value, 1)
+  function deleteGroupAt(groupIndex: number) {
+    deleteGroup(data.value, cateIndex.value, groupIndex)
   }
   function deleteCate() {
-    data.value.splice(cateIndex.value, 1)
+    deleteCategory(data.value, cateIndex.value)
   }
   function cachingData() {
     localStorage.setItem('cache', JSON.stringify(data.value))
@@ -74,16 +69,14 @@ export const useSiteStore = defineStore('site', () => {
     cateList,
     currentCateData,
     setCateIndex,
-    setGroupIndex,
-    setSiteIndex,
-    addSite,
-    addGroup,
+    addSite: addSiteAt,
+    addGroup: addGroupAt,
     addCate,
-    updateSite,
-    updateGroup,
+    updateSite: updateSiteAt,
+    updateGroup: updateGroupAt,
     updateCate,
-    deleteSite,
-    deleteGroup,
+    deleteSite: deleteSiteAt,
+    deleteGroup: deleteGroupAt,
     deleteCate,
     setData,
   }
