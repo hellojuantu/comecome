@@ -50,7 +50,7 @@ function upload(page) {
   return page.getByRole('region', { name: 'Bookmark organizer' }).locator('input[type=file]').setInputFiles({ name: 'Reading.html', mimeType: 'text/html', buffer: Buffer.from(html) })
 }
 function apply(page) {
-  return page.getByRole('button', { name: 'Apply to personal directory' }).click()
+  return page.getByRole('button', { name: 'Apply changes' }).click()
 }
 
 test('imports a browser export only after review, retaining nested folders, tags and link order', async ({ page }) => {
@@ -76,11 +76,12 @@ test('imports a browser export only after review, retaining nested folders, tags
   expect(groups[3].siteList).toEqual([])
   await page.reload()
   await upload(page)
-  await expect(page.getByRole('heading', { name: 'Changes to review (0)' })).toBeVisible()
+  await expect(page.getByText('No new bookmarks or folders to import.')).toBeVisible()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   expect(await saved(page)).toEqual(catalog)
 
-  await page.getByRole('button', { name: 'Preview local organization' }).click()
-  await expect(page.getByText('Remove exact copy', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Organize bookmarks' }).click()
+  await expect(page.getByRole('button', { name: 'Remove duplicate copies 1' })).toBeVisible()
   expect(await saved(page)).toEqual(catalog)
   await apply(page)
   const organized = await saved(page)
@@ -106,13 +107,13 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   privateCatalog[0].groupList[0].siteList[0].url = 'https://user:password@example.org/my?token=private#secret'
   await openTools(page, privateCatalog)
   await page.getByText('Organize with a model', { exact: true }).click()
-  await expect(page.getByText('My link · https://example.org/my')).toBeVisible()
+  await expect(page.getByText('https://example.org/my', { exact: true })).toBeVisible()
   expect(sends).toBe(0)
   await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
   await expect(page.getByText(/model could not produce a valid preview/)).toBeVisible()
   expect(await saved(page)).toEqual(privateCatalog)
   await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
-  await expect(page.getByRole('heading', { name: 'Changes to review (3)' })).toBeVisible()
+  await expect(page.getByText('3 proposed changes to your personal bookmarks.')).toBeVisible()
   expect(await saved(page)).toEqual(privateCatalog)
   await apply(page)
   const catalog = await saved(page)
@@ -156,6 +157,60 @@ test('an oversized export fails without importing a partial collection', async (
     buffer: Buffer.from(`<DL>${links}</DL>`),
   })
   await expect(page.getByText(/up to 20,000 links/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Apply to personal directory' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Apply changes' })).toHaveCount(0)
   expect(await saved(page)).toEqual(archive)
 })
+
+test('a new user can import into a personal directory without copying the built-in catalog', async ({ page }) => {
+  await page.goto('/tools/bookmarks')
+  await expect(page.getByRole('button', { name: 'Organize bookmarks' })).toHaveCount(0)
+  await expect(page.getByText('Organize with a model')).toHaveCount(0)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Import bookmarks' }).click()
+  await (await chooser).setFiles({ name: 'Reading.html', mimeType: 'text/html', buffer: Buffer.from(html) })
+  expect(await saved(page)).toBeNull()
+  await apply(page)
+  const catalog = await saved(page)
+  expect(catalog.map(category => category.name)).toEqual(['Reading'])
+  await expect(page.getByRole('button', { name: 'Organize bookmarks' })).toBeVisible()
+})
+
+for (const layout of [
+  { name: 'desktop', width: 1280, height: 740 },
+  { name: 'phone', width: 390, height: 844 },
+]) {
+  for (const scheme of ['dark', 'light']) {
+    test(`dense personal review on ${layout.name} in ${scheme} mode`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: layout.width, height: layout.height })
+      await page.emulateMedia({ colorScheme: scheme })
+      const albums = ['Field recordings', 'Jazz after dark', 'Late night radio', 'Piano studies', 'Acoustic sessions', 'Road trip favorites', 'Morning mix', 'City sounds']
+      const sites = Array.from({ length: 71 }, (_, i) => ({
+        id: i + 3,
+        name: `${albums[i % albums.length]} · Vol. ${Math.floor(i / albums.length) + 1}`,
+        url: `https://open.spotify.com/playlist/saved-${i}`,
+      }))
+      const duplicates = sites.slice(0, 3).map((site, i) => ({ ...site, id: 74 + i }))
+      const seed = [{ id: 1, name: 'Library', groupList: [{ id: 2, name: 'Listening', siteList: [...sites, ...duplicates] }] }]
+      await openTools(page, seed)
+      await page.getByRole('button', { name: 'Organize bookmarks' }).click()
+      const tags = page.getByRole('button', { name: 'Add tags 71' })
+      await expect(page.getByText('145 proposed changes to your personal bookmarks.')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Remove duplicate copies 3' })).toHaveAttribute('aria-expanded', 'true')
+      await expect(tags).toHaveAttribute('aria-expanded', 'false')
+      await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Apply changes' })).toBeInViewport()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      const screenshot = testInfo.outputPath(`review-${layout.name}-${scheme}.png`)
+      await page.screenshot({ path: screenshot })
+      await testInfo.attach('review', { path: screenshot, contentType: 'image/png' })
+      await tags.click()
+      const list = page.getByRole('region', { name: 'Bookmark organizer' }).getByRole('list')
+      await expect(list.getByRole('listitem')).toHaveCount(6)
+      await page.getByRole('button', { name: 'Next page' }).click()
+      await list.locator('summary').first().click()
+      await expect(list.getByText(sites[6].url)).toBeVisible()
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+      expect(await saved(page)).toEqual(seed)
+    })
+  }
+}

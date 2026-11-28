@@ -25,11 +25,11 @@ test('local organization keeps intentionally filed copies and reaches a stable p
   await page.evaluate(data => localStorage.setItem('cache', JSON.stringify(data)), archive)
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
   await page.goto('/tools/bookmarks')
-  const preview = page.getByRole('button', { name: 'Preview local organization' })
-  const apply = page.getByRole('button', { name: 'Apply to personal directory' })
+  const preview = page.getByRole('button', { name: 'Organize bookmarks' })
+  const apply = page.getByRole('button', { name: 'Apply changes' })
 
   await preview.click()
-  await expect(page.getByText('Remove exact copy', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Remove duplicate copies 1' })).toHaveCount(1)
   expect(await saved()).toEqual(archive)
   await apply.click()
 
@@ -41,7 +41,7 @@ test('local organization keeps intentionally filed copies and reaches a stable p
 
   await page.reload()
   await preview.click()
-  await expect(page.getByRole('heading', { name: 'Changes to review (0)' })).toBeVisible()
+  await expect(page.getByText('Your bookmarks are already organized.')).toBeVisible()
   await expect(apply).toHaveCount(0)
   expect(await saved()).toEqual(organized)
 })
