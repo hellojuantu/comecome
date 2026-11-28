@@ -51,7 +51,6 @@ const renderStore = useRenderStore()
                 'cursor-pointer': settingStore.isSetting,
                 'group__header--setting': settingStore.isSetting && settingStore.isWhiteTheme,
                 'group__header--setting--colorful': settingStore.isSetting && !settingStore.isWhiteTheme,
-                'site--setting': settingStore.isSetting,
               }" shrink-0 whitespace-nowrap text-16 op-80 overflow-hidden>
               {{ group.name }}
             </span>
@@ -84,17 +83,13 @@ const renderStore = useRenderStore()
                     @click="e => handleSiteClick(site.url, i, index, e)"
                   >
                     <Favicon class="shrink-0" :site="site" :site-index="index" :group-index="i" />
-                    <span whitespace-nowrap>{{ site.name }}</span>
+                    <span class="site-name" :class="{ 'site-name--clip': settingStore.isSetting }">{{ site.name }}</span>
                   </a>
                 </div>
               </template>
               <template #footer>
-                <div v-if="!settingStore.isDragging && settingStore.isSetting && siteStore.data[siteStore.cateIndex].groupList[i].siteList.length < 6" min-h-32>
-                  <n-button class="h-full" type="primary" secondary :focusable="false" @click="modalStore.showModal('add', 'site', i)">
-                    <template #icon>
-                      <div i-carbon:add />
-                    </template>
-                  </n-button>
+                <div v-if="!settingStore.isDragging && settingStore.isSetting && siteStore.data[siteStore.cateIndex].groupList[i].siteList.length < 6" class="add-slot">
+                  <button class="add-chip" type="button" @click="modalStore.showModal('add', 'site', i)">+</button>
                 </div>
               </template>
             </draggable>
@@ -103,20 +98,20 @@ const renderStore = useRenderStore()
       </template>
     </draggable>
     <!-- Add group button -->
-    <div v-if="addGroupVisible" my-20 md="my-32" lg="my-32">
-      <n-button type="primary" secondary w-full :focusable="false" @click="modalStore.showModal('add', 'group')">
-        <template #icon>
-          <div i-carbon:add />
-        </template>
-      </n-button>
+    <div v-if="addGroupVisible" class="add-group">
+      <button class="add-chip" type="button" @click="modalStore.showModal('add', 'group')">+</button>
     </div>
   </section>
 </template>
 
 <style lang="scss" scoped>
 .site--setting {
+  width: 100%;
+  box-sizing: border-box;
   border: 1px dashed var(--setting-border-c);
-  border-radius: 2px;
+  border-radius: 4px;
+  padding: 6px 8px;
+  gap: 8px;
 }
 
 .group__header--setting {
@@ -174,6 +169,39 @@ const renderStore = useRenderStore()
   max-width: 16.6667%;
   min-width: 0;
   box-sizing: border-box;
+  padding: 4px 6px;
+}
+
+.site-name {
+  white-space: nowrap;
+}
+
+.site-name--clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.add-slot {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+.add-group {
+  margin-top: 8px;
+}
+
+.add-chip {
+  width: 36px;
+  height: 36px;
+  border: 1px dashed var(--setting-border-c);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-c);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .site-board {

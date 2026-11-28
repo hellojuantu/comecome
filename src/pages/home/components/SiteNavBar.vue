@@ -58,52 +58,58 @@ function handleDragEnd(e: any) {
     >
       <template #item="{ element: cate, index: i }: { element: Category, index: number }">
         <div
-          class="dragging"
+          class="dragging cate-tab"
           :class="{
-            // white setting
-            'text-$primary-light-c hover:text-$text-c': siteStore.cateIndex !== i && settingStore.isWhiteTheme,
-            'border-$text-c text-$text-c': siteStore.cateIndex === i && settingStore.isWhiteTheme,
-            // colorful setting
-            'border-$primary-c text-$primary-c': siteStore.cateIndex === i && !settingStore.isWhiteTheme,
-            'hover:text-$primary-c': !settingStore.isWhiteTheme,
-            // common setting
-            'site--setting': settingStore.isSetting,
+            'text-$primary-light-c hover:text-$text-c': siteStore.cateIndex !== i && settingStore.isWhiteTheme && !settingStore.isSetting,
+            'border-$text-c text-$text-c': siteStore.cateIndex === i && settingStore.isWhiteTheme && !settingStore.isSetting,
+            'border-$primary-c text-$primary-c': siteStore.cateIndex === i && !settingStore.isWhiteTheme && !settingStore.isSetting,
+            'hover:text-$primary-c': !settingStore.isWhiteTheme && !settingStore.isSetting,
+            'cate-underline': !settingStore.isSetting,
+            'cate-chip': settingStore.isSetting,
             'site--select': siteStore.cateIndex === i && settingStore.isSetting,
           }"
-          border="b-2 transparent"
-          cursor-pointer transition-color duration-300 p-4 shrink-0
+          cursor-pointer transition-color duration-300 shrink-0
           @click="handleCateClick(i)"
-          style="text-align: center;"
         >
           {{ cate.name }}
         </div>
       </template>
     </draggable>
-    <n-button
-      min-h-30
-      v-if="settingStore.isSetting"
-      class="ml-12"
-      type="primary"
-      size="small"
-      :focusable="false"
-      secondary
-      @click="modalStore.showModal('add', 'cate')"
-    >
-      <template #icon>
-        <div i-carbon:add />
-      </template>
-    </n-button>
+    <button v-if="settingStore.isSetting" class="add-chip" type="button" @click="modalStore.showModal('add', 'cate')">+</button>
   </section>
 </template>
 
 <style lang="scss" scoped>
-.site--setting {
+.cate-tab {
+  padding: 4px 8px;
+  text-align: center;
+}
+
+.cate-underline {
+  border-bottom: 2px solid transparent;
+}
+
+.cate-chip {
   border: 1px dashed var(--setting-border-c);
-  border-radius: 2px;
+  border-radius: 4px;
+  padding: 6px 14px;
 }
 
 .site--select {
   background-color: var(--setting-group-bg-c);
+}
+
+.add-chip {
+  width: 36px;
+  height: 36px;
+  margin-left: 12px;
+  border: 1px dashed var(--setting-border-c);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-c);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .nav__items {
