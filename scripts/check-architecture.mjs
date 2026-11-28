@@ -124,6 +124,11 @@ if (pkg.includes('"less"') || viteConfig.includes('plugin-vue-jsx') || viteConfi
   failures.push('less and vue jsx are unused')
 if (pkg.includes('"@iconify/utils"') || unoConfig.includes('transformerAttributifyJsx') || unoConfig.includes('transformerDirectives') || unoConfig.includes("'btn':") || unoConfig.includes('ellipsis-'))
   failures.push('uno config still has an unused icon helper, jsx transformer, directive transformer, btn shortcut, or ellipsis rule')
+if (pkg.includes('"lint-staged"'))
+  failures.push('lint-staged is not the architecture gate')
+const hook = readFileSync(join(root, '.husky/pre-commit'), 'utf8')
+if (!hook.includes('npm run check:architecture'))
+  failures.push('the pre-commit hook must run the architecture check')
 
 if (failures.length) {
   for (const line of failures)

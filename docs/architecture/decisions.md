@@ -66,6 +66,10 @@
 
 图标全部失败后的字母底色由 `src/utils/favicon.ts` 生成。它只服务这一处，不再单独放一个公共文件。
 
+## 提交前检查
+
+提交前的钩子只跑架构检查。`lint-staged` 会对所有文件执行 `eslint --fix`。现有代码里有一批格式和 `==` 的报错，整库自动改写会碰到比较行为，所以不启用。需要时仍可手动跑 `npm run lint`。
+
 ## 样式工具
 
 Uno 配置只保留页面在用的快捷类：`flex-center` 和 `icon-btn`。没有 jsx 文件，所以不挂 jsx 属性转换。样式里也没有 `@apply`，所以不挂指令转换。多行省略规则和 `btn` 快捷类没有调用方。`@iconify/utils` 没有被 import，图标数据直接读 carbon 的 JSON。

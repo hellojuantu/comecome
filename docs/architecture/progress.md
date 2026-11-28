@@ -31,6 +31,7 @@
 - 没有文件使用的 Vue JSX 插件和 `less` 已从构建里删除。
 - 字母图标底色收进图标解析。`utils/commons.ts` 已删除。
 - Uno 配置去掉没有调用方的 jsx 转换、指令转换、`btn` 和多行省略。`@iconify/utils` 已从直接依赖删除。
+- 提交钩子只跑架构检查。会整库 `eslint --fix` 的 `lint-staged` 已删除。
 
 ## 待确认
 
