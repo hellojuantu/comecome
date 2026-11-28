@@ -94,6 +94,10 @@ const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'ut
 if (!provider.includes('useMessage'))
   failures.push('toast messages must stay on the message provider')
 
+const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
+if (!groups.includes("settingStore.isSetting && settingStore.isWhiteTheme"))
+  failures.push('group header chips must stay inside setting mode')
+
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
 if (!home.includes('"name": "setting"'))
   failures.push('the home page must keep the setting child route')
