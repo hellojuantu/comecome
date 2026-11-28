@@ -47,6 +47,7 @@ flowchart TD
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
 | `domain/browser-bookmarks.ts` and `domain/bookmark-review.ts` | Read browser exports and prepare import or organization previews. |
+| `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the size of a model bookmark batch with the companion. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |

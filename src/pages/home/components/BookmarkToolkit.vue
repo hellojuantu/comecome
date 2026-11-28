@@ -4,8 +4,9 @@ import AppSelect from '@/components/AppSelect.vue'
 import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '@/domain/browser-bookmarks'
 import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
+import { MODEL_BOOKMARK_BATCH_SIZE } from '@/domain/model-bookmark'
 import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '@/utils/local-companion'
-import type { LocalModelProvider } from '@/utils/local-companion'
+import type { LocalModelProvider } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
@@ -37,7 +38,7 @@ const pending = ref(false)
 const batch = ref(0)
 const provider = ref<LocalModelProvider | null>(null)
 const outgoing = computed(() => modelBookmarks(base.value, bookmarkLabel))
-const batchSize = 50
+const batchSize = MODEL_BOOKMARK_BATCH_SIZE
 const batches = computed(() => Math.ceil(outgoing.value.length / batchSize))
 const batchOptions = computed(() => Array.from({ length: batches.value }, (_, value) => ({
   value,

@@ -193,7 +193,8 @@ test('OpenAI sends only the requested selection and returns validated edits', as
   assert.equal((await api('model/organize', 'POST', input)).status, 409)
   assert.equal((await organize(input, 'ollama')).status, 409)
   assert.equal((await organize({ ...input, key: 'unexpected' })).status, 400)
-  assert.equal((await organize({ bookmarks: Array(51).fill(input.bookmarks[0]) })).status, 400)
+  const oversized = Array.from({ length: 51 }, (_, id) => ({ ...input.bookmarks[0], id }))
+  assert.equal((await organize({ bookmarks: oversized })).status, 400)
   assert.equal((await organize({ bookmarks: [{ id: 10, title: 'Private', url: 'https://user:pass@example.org/path' }] })).status, 400)
   assert.equal(calls, 0)
   assert.deepEqual(await (await organize(input)).json(), {

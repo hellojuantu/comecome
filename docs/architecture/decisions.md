@@ -28,7 +28,7 @@ The slash menu uses the same input and suggestions list. `/add` opens the same b
 
 `AppSelect` owns native dropdowns. The destination selector uses its icon slot and packaged provider images. Preferences and bookmark batch selection use text. The component supplies the caret, touch size, and focus indicator. The architecture check rejects private dropdown elements in Vue views.
 
-The optional local companion supports model-assisted bookmark organization. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
+The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares batches using the same 50-bookmark limit the companion enforces.
 
 ## First-use navigation
 

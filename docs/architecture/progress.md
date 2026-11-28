@@ -92,3 +92,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
 - Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.
 - Let narrow settings sections stack their dropdown labels above full-width controls. The browser test measures native option text at six viewport widths.
+
+## Shared companion contract
+
+- Moved local HTTP paths, model provider names, and the model confirmation header to a shared contract. The browser's batch selector and model endpoint use the same item limit. The HTTP test rejects 51 distinct bookmarks before calling the model.

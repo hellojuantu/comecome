@@ -1,5 +1,7 @@
 import type { ModelBookmark } from '../types/site'
 
+export const MODEL_BOOKMARK_BATCH_SIZE = 50
+
 export function toModelBookmark(bookmark: ModelBookmark): ModelBookmark {
   const { origin, pathname } = new URL(bookmark.url)
   const url = origin + pathname

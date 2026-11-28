@@ -1,6 +1,6 @@
+import { companionPaths, isLocalModelProvider, modelProviderHeader } from '../types/companion'
+import type { LocalModelProvider } from '../types/companion'
 import type { ModelBookmark } from '../types/site'
-
-export type LocalModelProvider = 'ollama' | 'openai'
 
 export class LocalCompanionError extends Error {
   constructor(readonly code: 'unavailable' | 'stale' | 'model-changed' | 'request-failed') {
@@ -12,13 +12,13 @@ export function isLocalCompanionOrigin(): boolean {
   return location.protocol === 'http:' && location.hostname === '127.0.0.1'
 }
 
-async function request(path: string, options?: RequestInit): Promise<unknown> {
+async function request(path: typeof companionPaths[keyof typeof companionPaths], options?: RequestInit): Promise<unknown> {
   if (!isLocalCompanionOrigin())
     throw new LocalCompanionError('unavailable')
 
   let response: Response
   try {
-    response = await fetch(`/api/c2tab/${path}`, { ...options, cache: 'no-store', redirect: 'error' })
+    response = await fetch(path, { ...options, cache: 'no-store', redirect: 'error' })
   }
   catch {
     throw new LocalCompanionError('unavailable')
@@ -36,10 +36,10 @@ async function request(path: string, options?: RequestInit): Promise<unknown> {
 
 export async function getLocalCompanionStatus(): Promise<{ provider: LocalModelProvider | null } | null> {
   try {
-    const status = await request('status')
+    const status = await request(companionPaths.status)
     if (typeof status === 'object' && status !== null && 'provider' in status) {
       const provider = status.provider
-      if (provider === null || provider === 'ollama' || provider === 'openai')
+      if (provider === null || isLocalModelProvider(provider))
         return { provider }
     }
   }
@@ -54,19 +54,19 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
 }
 
 export function requestBookmarkSuggestions(bookmarks: ModelBookmark[], provider: LocalModelProvider): Promise<unknown> {
-  return request('model/organize', {
+  return request(companionPaths.organize, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-C2Tab-Model-Provider': provider },
+    headers: { 'Content-Type': 'application/json', [modelProviderHeader]: provider },
     body: JSON.stringify({ bookmarks }),
   })
 }
 
 export function readSharedCatalog(): Promise<unknown> {
-  return request('catalog')
+  return request(companionPaths.catalog)
 }
 
 export function writeSharedCatalog(catalog: unknown, revision: string): Promise<unknown> {
-  return request('catalog', {
+  return request(companionPaths.catalog, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'If-Match': revision },
     body: JSON.stringify({ catalog }),

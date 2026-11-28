@@ -5,6 +5,7 @@ import { basename, dirname, extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { companionPaths, modelProviderHeader } from '../src/types/companion.ts'
 import { openCatalog } from './catalog.mjs'
 import { InputError, catalogLimit, fields, readJson } from './contract.mjs'
 import { createModel } from './model.mjs'
@@ -89,20 +90,20 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
       if ((req.headers.origin !== undefined && req.headers.origin !== origin)
         || ['cross-site', 'same-site'].includes(req.headers['sec-fetch-site']))
         throw new InputError('This endpoint is available only on the companion origin.', 403)
-      if (req.method === 'GET' && path === '/api/c2tab/status')
+      if (req.method === 'GET' && path === companionPaths.status)
         return send(res, 200, { provider: model.provider })
-      if (req.method === 'GET' && path === '/api/c2tab/catalog')
+      if (req.method === 'GET' && path === companionPaths.catalog)
         return send(res, 200, store.read())
 
-      const catalogWrite = req.method === 'PUT' && path === '/api/c2tab/catalog'
-      const modelAction = req.method === 'POST' && path === '/api/c2tab/model/organize'
+      const catalogWrite = req.method === 'PUT' && path === companionPaths.catalog
+      const modelAction = req.method === 'POST' && path === companionPaths.organize
       if (!catalogWrite && !modelAction)
         throw new InputError('Unknown endpoint.', 404)
       if (req.headers.origin !== origin)
         throw new InputError('Same-origin requests only.', 403)
       if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
         throw new InputError('Expected application/json.', 415)
-      const confirmedProvider = req.headers['x-c2tab-model-provider']
+      const confirmedProvider = req.headers[modelProviderHeader]
       if (modelAction && (model.provider || confirmedProvider) && confirmedProvider !== model.provider)
         throw new InputError('The model changed. Review the recipient before trying again.', 409)
       const limit = catalogWrite ? catalogLimit + 64 : 512 * 1024
