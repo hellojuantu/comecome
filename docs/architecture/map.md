@@ -58,7 +58,7 @@ flowchart TD
 ## 构建和可执行约束
 
 - 安装依赖用 `npm ci`，开发用 `npm run dev`，交付产物用 `npm run build` 写入 `dist/`。Vite 同时生成 Vue 组件和自动导入的类型声明。
-- `npm run check:architecture` 执行模块依赖、出厂值、存储 JSON、站点树和目录检查。提交钩子和 GitHub Actions 都调用它。Vite 构建检查模块转换，当前流程没有将完整的 Vue 类型检查或端到端浏览器检查设为门禁。
+- `npm run check:architecture` 执行模块依赖、出厂值、存储 JSON、站点树和目录检查。提交钩子和 GitHub Actions 都调用它。Vite 构建检查模块转换。CI 用 Chromium 验收生产构建，检查桌面六列、手机三列，以及目录切换后自定义书签的内容和顺序。
 - 行为脚本直接导入 `.ts`，GitHub Actions 使用 Node 22。升级前的 Node v20.20.2 在 `scripts/check-site-tree.mjs` 报 `ERR_UNKNOWN_FILE_EXTENSION`，本机 Node v22.23.3 通过。默认移除 TypeScript 类型语法的运行时要求为 Node 22.18 或更新的兼容版本。 [Node.js TypeScript 文档](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping)
 
 ## 已核对的治理项

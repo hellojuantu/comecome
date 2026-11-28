@@ -25,6 +25,8 @@
 
 使用 Node.js 22.18 或更新的 22.x。依赖由 npm 和 `package-lock.json` 管理。运行 `npm ci` 安装依赖，运行 `npm run dev` 预览。提交前运行 `npm run check:architecture` 和 `npm run build`。 [架构图](docs/architecture/map.md)
 
+浏览器验收使用生产构建。安装一次无头 Chromium（`npx playwright install --only-shell chromium`），构建后运行 `npm run check:browser`。
+
 ## 感谢
 - 你的使用
 - [Moon-Web-Start](https://github.com/jic999/moon-web-start)

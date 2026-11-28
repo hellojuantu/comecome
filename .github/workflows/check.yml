@@ -14,3 +14,5 @@ jobs:
       - run: npm ci
       - run: npm run check:architecture
       - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run check:browser
