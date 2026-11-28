@@ -25,7 +25,6 @@ const siteStore = useSiteStore()
 const modalStore = useModalStore()
 const router = useRouter()
 const message = useMessage()
-const savingBookmarks = ref(false)
 const settingsSubpage = computed(() => {
   if (settingStore.isBookmarkImport) {
     return {
@@ -49,23 +48,21 @@ onBeforeRouteUpdate((to, from) => {
 })
 
 async function saveBookmarks() {
-  if (savingBookmarks.value)
+  if (siteStore.savingEdits)
     return
-  savingBookmarks.value = true
+  const draft = siteStore.data
   try {
-    if (await siteStore.saveEdits()) {
-      if (settingStore.isEditingBookmarks)
-        await router.push('/')
-    }
-    else {
-      message.warning(t('书签已在另一个标签页更新。请刷新后再编辑。', 'Another tab updated your bookmarks. Reload before editing again.'))
-    }
+    const saved = await siteStore.saveEdits()
+    if (draft !== siteStore.data)
+      return
+    if (saved)
+      await router.push('/')
+    else
+      message.warning(t('书签已更新。请刷新后再编辑。', 'Bookmarks changed. Reload before editing again.'))
   }
   catch {
-    message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
-  }
-  finally {
-    savingBookmarks.value = false
+    if (draft === siteStore.data)
+      message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
   }
 }
 </script>
@@ -102,16 +99,16 @@ async function saveBookmarks() {
     </div>
     <AboutPage v-else-if="settingStore.isAbout" />
     <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
-    <template v-else>
+    <div v-else :aria-busy="siteStore.savingEdits" :inert="siteStore.savingEdits">
       <SiteContainer />
-      <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="savingBookmarks" @save="saveBookmarks">
+      <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="siteStore.savingEdits" @save="saveBookmarks">
         <template #context>
           <RouterLink class="settings-context-link" to="/setting/bookmarks/import">
             <span i-carbon:upload aria-hidden="true" />{{ t('导入与整理', 'Import & organize') }}
           </RouterLink>
         </template>
       </SettingsActions>
-    </template>
+    </div>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>
 </template>

@@ -35,21 +35,36 @@ export const useSiteStore = defineStore('site', () => {
   const builtIn = copyPreset().data
   let catalogCache = localStorage.getItem(catalogKey)
   const customCatalog = ref(loadData(catalogCache))
-  const draft = ref<Category[]>()
+  const draft = ref<{
+    revision: string | null
+    initial: Category[]
+    data: Category[]
+    saving: boolean
+  }>()
+  const savingEdits = computed(() => draft.value?.saving ?? false)
   const visibleData = computed(() => settingStore.settings.catalogSource === 'custom'
     ? customCatalog.value ?? builtIn
     : builtIn)
-  const data = computed(() => draft.value ?? visibleData.value)
+  const data = computed(() => draft.value?.data ?? visibleData.value)
   const cateIndex = ref(0)
   const currentCateData = computed(() => data.value[cateIndex.value] ?? { groupList: [] })
 
   watch(() => settingStore.isEditingBookmarks, (editing) => {
-    draft.value = editing ? copySiteTree(customCatalog.value ?? visibleData.value) : undefined
+    if (!editing) {
+      draft.value = undefined
+      return
+    }
+    const revision = localStorage.getItem(catalogKey)
+    const initial = loadData(revision) ?? builtIn
+    draft.value = { revision, initial, data: copySiteTree(initial), saving: false }
   }, { immediate: true, flush: 'sync' })
 
-  watch(() => settingStore.settings.catalogSource, () => {
-    cateIndex.value = 0
-  })
+  function selectHomeCategory(index: number) {
+    if (!draft.value)
+      cateIndex.value = index
+  }
+
+  watch(() => settingStore.settings.catalogSource, () => selectHomeCategory(0))
   watch(() => data.value.length, (length) => {
     cateIndex.value = Math.min(cateIndex.value, Math.max(0, length - 1))
   }, { flush: 'sync' })
@@ -110,10 +125,10 @@ export const useSiteStore = defineStore('site', () => {
     publishCatalog(raw, value)
   }
 
-  function saveCustomCatalog(value: Category[]): Promise<boolean> {
+  function saveCustomCatalog(value: Category[], expectedRevision = catalogCache): Promise<boolean> {
     return navigator.locks.request(catalogLock, async () => {
       const previous = localStorage.getItem(catalogKey)
-      if (previous !== catalogCache)
+      if (previous !== expectedRevision)
         return false
       await writeCatalog(value, { catalogSource: 'custom' }, previous)
       return true
@@ -140,7 +155,7 @@ export const useSiteStore = defineStore('site', () => {
         return invalidField
 
       await writeCatalog(catalog, { catalogSource: 'custom' }, previous)
-      cateIndex.value = categoryIndex
+      selectHomeCategory(categoryIndex)
       return undefined
     })
   }
@@ -148,7 +163,7 @@ export const useSiteStore = defineStore('site', () => {
   function restoreSavedState(value: Category[] | undefined, preferences: Settings): Promise<void> {
     return navigator.locks.request(catalogLock, async () => {
       await writeCatalog(value, preferences, localStorage.getItem(catalogKey))
-      cateIndex.value = 0
+      selectHomeCategory(0)
     })
   }
 
@@ -170,12 +185,21 @@ export const useSiteStore = defineStore('site', () => {
   }
 
   async function saveEdits(): Promise<boolean> {
-    return draft.value !== undefined && saveCustomCatalog(copySiteTree(draft.value))
+    const session = draft.value
+    if (!session || session.saving)
+      return false
+    session.saving = true
+    try {
+      return await saveCustomCatalog(copySiteTree(session.data), session.revision)
+    }
+    finally {
+      session.saving = false
+    }
   }
 
   function hasUnsavedEdits(): boolean {
     return draft.value !== undefined
-      && JSON.stringify(draft.value) !== JSON.stringify(customCatalog.value ?? visibleData.value)
+      && JSON.stringify(draft.value.data) !== JSON.stringify(draft.value.initial)
   }
 
   return {
@@ -199,6 +223,7 @@ export const useSiteStore = defineStore('site', () => {
     restoreSavedState,
     saveCustomCatalog,
     addQuickBookmark,
+    savingEdits,
     saveEdits,
     hasUnsavedEdits,
   }

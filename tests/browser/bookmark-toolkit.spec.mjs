@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+import { holdWrite } from './support/hold-write.mjs'
 
 const archive = [{
   id: 1,
@@ -53,20 +54,6 @@ async function apply(page) {
   const button = page.getByRole('button', { name: 'Apply changes' })
   await button.click()
   await expect(button).toHaveCount(0)
-}
-
-async function holdWrite(page, key) {
-  await page.evaluate(async (key) => {
-    const acquired = Promise.withResolvers()
-    const held = Promise.withResolvers()
-    window.releaseTestWrite = held.resolve
-    navigator.locks.request(key, () => {
-      acquired.resolve()
-      return held.promise
-    })
-    await acquired.promise
-  }, key)
-  return () => page.evaluate(() => window.releaseTestWrite())
 }
 
 test('imports a browser export only after review, retaining nested folders, tags and link order', async ({ page }) => {
@@ -262,7 +249,7 @@ test('a bookmark editor opened before an import cannot overwrite the imported ca
   expect(committed).not.toEqual(archive)
 
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(editor.getByText('Another tab updated your bookmarks. Reload before editing again.')).toBeVisible()
+  await expect(editor.getByText('Bookmarks changed. Reload before editing again.')).toBeVisible()
   await expect(editor).toHaveURL('/setting/bookmarks')
   expect(await saved(page)).toEqual(committed)
 })
