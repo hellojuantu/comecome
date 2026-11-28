@@ -166,6 +166,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Share one browser test fixture that fails the next write to a selected storage key. The editor, import, preferences, and backup tests all use it to verify rollback and retry.
 - Run the browser suite in Chromium and WebKit in CI. The test that injects touch events through CDP runs in Chromium. Both engines test WebDAV against the same local HTTP fixture.
+- Keep browser traces and failure context in the `browser-failure-details` artifact after a failed CI run. A local probe verified that a failed test retained its click and page snapshots, and a successful test discarded its trace.
 
 ## Catalog list identity
 
