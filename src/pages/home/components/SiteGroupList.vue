@@ -69,12 +69,11 @@ const renderStore = useRenderStore()
               :component-data="{
                 tag: 'div',
                 type: 'transition-group',
-                class: 'grid gap-8 grid-cols-3 md:gap-12 lg:gap-12 xl:gap-12 md:grid-cols-6 lg:grid-cols-6 xl:grid-cols-6',
+                class: 'site-grid',
               }"
               v-bind="draggableOptions"
               @start="handleStart"
               @end="handleEnd"
-              flex
               style="flex: 0 0 100%;"
             >
               <template #item="{ element: site, index }: { element: Site, index: number }">
@@ -160,6 +159,14 @@ const renderStore = useRenderStore()
   flex: 0 0 90%;
   max-width: 90%;
   min-width: 0;
+}
+
+.site-grid {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
 }
 
 .group__header--line {
