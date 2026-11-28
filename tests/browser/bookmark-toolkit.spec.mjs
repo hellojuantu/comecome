@@ -178,6 +178,7 @@ test('a new user can import into a personal directory without copying the built-
 for (const layout of [
   { name: 'desktop', width: 1280, height: 740 },
   { name: 'phone', width: 390, height: 844 },
+  { name: 'small-phone', width: 320, height: 568 },
 ]) {
   for (const scheme of ['dark', 'light']) {
     test(`dense personal review on ${layout.name} in ${scheme} mode`, async ({ page }, testInfo) => {
@@ -195,10 +196,19 @@ for (const layout of [
       await page.getByRole('button', { name: 'Organize bookmarks' }).click()
       const tags = page.getByRole('button', { name: 'Add tags 71' })
       await expect(page.getByText('145 proposed changes to your personal bookmarks.')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Remove duplicate copies 3' })).toHaveAttribute('aria-expanded', 'true')
-      await expect(tags).toHaveAttribute('aria-expanded', 'false')
+      for (const name of ['Remove duplicate copies 3', 'Move bookmarks 71', 'Add tags 71']) {
+        const group = page.getByRole('button', { name })
+        await expect(group).toHaveAttribute('aria-expanded', 'false')
+        // A sticky footer can cover a button even when it lies inside the viewport.
+        expect(await group.evaluate((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect()
+          return top >= 0 && top + height <= window.innerHeight
+            && button.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+        })).toBe(true)
+      }
       await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Apply changes' })).toBeInViewport()
+      await expect(page.getByRole('button', { name: 'Apply changes' })).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({ ratio: 1 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       const screenshot = testInfo.outputPath(`review-${layout.name}-${scheme}.png`)
       await page.screenshot({ path: screenshot })

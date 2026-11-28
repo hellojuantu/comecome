@@ -23,8 +23,7 @@ const expanded = ref<Kind>()
 const page = ref(0)
 const pageSize = 6
 watch(() => props.changes, () => {
-  const first = groups.value[0]?.kind
-  expanded.value = (first === 'duplicate' || first === 'folder') ? first : undefined
+  expanded.value = undefined
   page.value = 0
 }, { immediate: true })
 
