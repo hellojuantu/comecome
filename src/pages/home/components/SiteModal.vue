@@ -31,14 +31,14 @@ function handleAllCommit() {
         :status="errorInput && modalStore.inputValues.name.length <= 0 ? 'error' : 'success'"
         v-model:value="modalStore.inputValues.name"
         :placeholder="t('名称', 'Name')"
-        my-8
+        class="edit-field"
         @keydown.enter="handleAllCommit"
       />
       <n-input
         v-if="modalStore.target === 'site'"
         v-model:value="modalStore.inputValues.url"
         :placeholder="t('链接', 'URL')"
-        my-8
+        class="edit-field"
         @keydown.enter="handleAllCommit"
         :status="errorInput && modalStore.inputValues.url.length <= 0 ? 'error' : 'success'"
       />
@@ -46,12 +46,12 @@ function handleAllCommit() {
         v-if="modalStore.target === 'site'"
         v-model:value="modalStore.inputValues.favicon"
         :placeholder="t('图标链接（选填）', 'Icon URL (optional)')"
-        my-8
+        class="edit-field"
         @keydown.enter="handleAllCommit"
       />
     </div>
     <template #action>
-      <div flex gap-x-12>
+      <div class="dialog-actions">
         <n-button @click="modalStore.handleCancel">
           {{ t('取消', 'Cancel') }}
         </n-button>
@@ -65,3 +65,14 @@ function handleAllCommit() {
     </template>
   </n-modal>
 </template>
+
+<style scoped>
+.edit-field {
+  margin-block: 0.5rem;
+}
+
+.dialog-actions {
+  display: flex;
+  column-gap: 0.75rem;
+}
+</style>
