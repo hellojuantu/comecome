@@ -1,8 +1,18 @@
 import { mergeSettings } from './settings-merge'
 import preset from '@/preset.json'
-import type { Category, Settings } from '@/types'
+import type { Category, Language, Settings, Site } from '@/types'
 
 export const PREVIEW_GROUPS = preset.previewGroups
+
+type DailyBookmark = Pick<Site, 'id' | 'name' | 'enName' | 'url'>
+const sites = preset.data.flatMap(category => category.groupList.flatMap<DailyBookmark>(group => group.siteList))
+
+export function dailyBookmark(locale: Language, date: Date) {
+  const picks = preset.dailyBookmarkIds[locale]
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
+  const id = picks.at(day % picks.length)
+  return sites.find(site => site.id === id)
+}
 
 const factorySettings: Settings = {
   ...preset.settings,
