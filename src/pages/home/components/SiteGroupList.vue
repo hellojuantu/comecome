@@ -194,9 +194,5 @@ const renderStore = useRenderStore()
   .group__header--line {
     margin-bottom: 12px;
   }
-
-  // .group__setting--all {
-  //   padding-top: 3.5rem;
-  // }
 }
 </style>

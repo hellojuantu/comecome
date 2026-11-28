@@ -79,7 +79,6 @@ interface Params {
 const requestEngApi = useDebounceFn(() => {
   const curSearch = searchList[currentIndex.value]
   searchEngine.complete(curSearch.enName, keyword.value, (params: Params) => {
-    // console.log("params", params.list)
     if (keyword.value.trim().length === 0) {
       return
     }
@@ -104,14 +103,12 @@ function keyNext(e: Event) {
   e.preventDefault()
   selectedIndex.value = (selectedIndex.value + 1) % noticeKeyList.value.length || 0
   keyword.value = noticeKeyList.value[selectedIndex.value]
-  // console.log("keyNext", selectedIndex.value)
 }
 
 function keyPrev(e: Event) {
   e.preventDefault()
   selectedIndex.value = (selectedIndex.value - 1 + noticeKeyList.value.length) % noticeKeyList.value.length || 0
   keyword.value = noticeKeyList.value[selectedIndex.value]
-  // console.log("keyPrev", selectedIndex.value)
 }
 
 function handleKeyRecomend(e: Event) {

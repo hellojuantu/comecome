@@ -27,6 +27,9 @@ const forbidden = [
   'useSiteStyle',
   'toggleSiteSytle',
   "defineStore('theme')",
+  'default-passive-events',
+  'naive-ui-style',
+  'group__setting--all',
 ]
 
 function filesUnder(dir) {
