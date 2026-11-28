@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
@@ -75,9 +75,8 @@ test('HTTP serves the app and rejects foreign origins, hosts, invalid JSON and p
   assert.equal((await stat(file)).mode & 0o077, 0)
 })
 
-async function stdio(t, file, write = false) {
-  const path = fileURLToPath(new URL('./mcp.mjs', import.meta.url))
-  const child = spawn(process.execPath, [path, '--file', file, ...(write ? ['--write'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] })
+async function stdio(t, file, write = false, entry = fileURLToPath(new URL('./mcp.mjs', import.meta.url))) {
+  const child = spawn(process.execPath, [entry, '--file', file, ...(write ? ['--write'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] })
   const closed = once(child, 'exit')
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   let seq = 0
@@ -103,6 +102,20 @@ async function stdio(t, file, write = false) {
     call: (name, args) => request('tools/call', { name, arguments: args }),
   }
 }
+
+test('companion commands start through a symbolic link', { timeout: 15_000 }, async (t) => {
+  const { file, root } = await fixture(t)
+  const commands = join(root, '..', 'commands')
+  await symlink(fileURLToPath(new URL('./', import.meta.url)), commands, 'dir')
+
+  const server = spawnSync(process.execPath, [join(commands, 'server.mjs')], { encoding: 'utf8', timeout: 5000 })
+  assert.equal(server.status, 1)
+  assert.match(server.stderr, /Pass --file/)
+
+  const reader = await stdio(t, file, false, join(commands, 'mcp.mjs'))
+  const snapshot = await reader.call('list_bookmarks', {})
+  assert.equal(snapshot.result.content[0].text, '{"catalog":null,"revision":"0"}')
+})
 
 test('the shared catalog round-trips accumulated browser tags', async (t) => {
   const { api } = await fixture(t)

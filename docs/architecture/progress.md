@@ -189,3 +189,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## WebDAV revision validation
 
 - Validate the server's ETag before asking to replace a backup. A single quoted strong tag is sent unchanged in `If-Match`. The browser test checks rejected headers and simulates a second device saving during confirmation so the outdated write receives HTTP 412 and preserves the newer file.
+
+## Companion command entry points
+
+- Reproduced a silent exit when either command ran through a symbolic link. Node compares the executable module with its resolved path through `import.meta.main`. Both commands now use that check.
+- The companion suite passed on Node.js 22.18.0 and 22.23.3. MCP Inspector also started the companion through a symbolic link and listed its read-only tools.

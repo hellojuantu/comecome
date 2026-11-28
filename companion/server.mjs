@@ -3,7 +3,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { basename, dirname, extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { MODEL_BOOKMARK_REQUEST_BYTES } from '../src/domain/model-bookmark.ts'
 import { companionPaths, modelProviderHeader } from '../src/types/companion.ts'
@@ -149,7 +149,7 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
   }
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+if (import.meta.main) {
   try {
     const { values } = parseArgs({ options: { file: { type: 'string' }, provider: { type: 'string' } } })
     await startCompanion({ file: values.file, model: createModel(values.provider ?? null) })
