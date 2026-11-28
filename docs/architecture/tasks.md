@@ -54,6 +54,7 @@
 ## Open work
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
+- Resolve duplicate bookmark IDs at the catalog ingestion boundary. A version 2 backup with repeated site IDs passes validation and can render a duplicate link when switching categories. Check repair in browser storage, backup restore, and the local companion while preserving bookmark contents and order.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify connection setup and tool use in a desktop AI app before promoting local connections from beta.
