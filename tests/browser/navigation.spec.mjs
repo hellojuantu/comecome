@@ -39,6 +39,17 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
+test('search engines display their packaged icon or initial', async ({ page }) => {
+  await page.goto('/')
+  const engine = page.getByRole('combobox', { name: 'Search engine', exact: true })
+  const picker = page.locator('.engine-picker')
+  await expect(picker.locator('img')).toHaveAttribute('src', '/svg/bing.svg')
+  await engine.selectOption('DuckDuckGo')
+  await expect(picker.locator('img')).toHaveCount(0)
+  await expect(picker.locator('.engine-initial')).toHaveText('D')
+  await expect(page.getByRole('combobox', { name: 'Search with DuckDuckGo', exact: true })).toBeFocused()
+})
+
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/setting')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vOnClickOutside } from '@vueuse/components'
-import { getFaviconUrl, searchList } from '@/utils'
+import { searchList } from '@/utils'
 
 const settings = useSettingStore()
 const input = ref<HTMLInputElement>()
@@ -8,7 +8,12 @@ const query = ref('')
 const selectedIndex = ref(-1)
 const suggestions = ref<string[]>([])
 const engineName = ref(settings.settings.search)
-const engine = computed(() => searchList.find(item => item.enName === engineName.value) ?? searchList[0])
+const engine = computed(() => {
+  const selected = searchList.find(item => item.enName === engineName.value)
+  if (!selected)
+    throw new Error(`Unknown search engine: ${engineName.value}`)
+  return selected
+})
 const placeholder = computed(() => settings.t(`用${engine.value.name}搜索`, `Search with ${engine.value.enName}`))
 const active = ref(false)
 let request = 0
@@ -95,7 +100,7 @@ function submit(event: KeyboardEvent) {
   <div class="search-wrap">
     <div v-on-click-outside="closeSuggestions" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) closeSuggestions() }">
       <label class="engine-picker" :title="settings.t('切换搜索引擎', 'Choose search engine')">
-        <img v-if="settings.settings.iconStyle !== 'None'" alt="" :src="engine.value.favicon || getFaviconUrl(engine.value.url)" :style="settings.iconStyle">
+        <img v-if="settings.settings.iconStyle !== 'None' && engine.value.favicon" alt="" :src="engine.value.favicon" :style="settings.iconStyle">
         <span v-else class="engine-initial" aria-hidden="true">{{ engine.enName[0] }}</span>
         <select v-model="engineName" :aria-label="settings.t('搜索引擎', 'Search engine')" @change="input?.focus()">
           <option v-for="item in searchList" :key="item.enName" :value="item.enName">{{ settings.t(item.name, item.enName) }}</option>
