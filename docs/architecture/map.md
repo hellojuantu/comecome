@@ -43,7 +43,8 @@ flowchart TD
 | `stores/site.ts` | Exposes the active category, the selected catalog, and the editor draft. Calls the site tree functions and saves the custom catalog in the browser. |
 | `stores/setting.ts` | Normalizes saved preferences and resolves the display language, catalog source, and active view. |
 | `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Calls the site store to change the tree. |
-| `domain/preset.ts` and `domain/settings-merge.ts` | Supply the international catalog, daily bookmarks, and default preferences. |
+| `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
+| `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
 | `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the current bookmark tree. |
 | `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Backup import validates the file before applying it. |
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
@@ -60,7 +61,8 @@ Application components, stores, and composables declare their imports. `scripts/
 
 | State | Owner | Behavior and compatibility |
 | --- | --- | --- |
-| Built-in bookmarks and preferences | `src/preset.json` and `domain/preset.ts` | Callers receive fresh copies of the defaults. |
+| Built-in bookmarks | `src/preset.json` and `domain/preset.ts` | The site store receives a fresh catalog copy. |
+| Preference choices and defaults | `domain/settings.ts` | The editor, saved settings, and backup import use one set of choices. |
 | Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. An editor session records the original tree and revision when it opens. Saving locks its controls and compares that revision inside the catalog lock. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
 | Saved preferences | Settings store and the `settings` key in `localStorage` | Saving a preference draft merges its changed fields into the latest stored settings under an exclusive lock. The site store takes the catalog lock before sharing a write with settings. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |

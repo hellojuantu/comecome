@@ -34,6 +34,7 @@
 - Added strict Vue and TypeScript checking to CI. It covers the types at the Web Locks and Web Crypto boundaries.
 - Verified the local companion's MCP protocol with the official Inspector CLI. The temporary catalog checks covered read-only tools, authorized writes, stale revisions, and persistent ordering.
 - Added the companion to the dependency graph. Shared first-party imports go through domain and type modules. The bookmark HTML parser lives next to its browser caller.
+- Consolidated preference choices, labels, defaults, and storage and backup validation in the domain settings module.
 
 ## Reviewed and closed
 

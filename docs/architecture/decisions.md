@@ -2,7 +2,9 @@
 
 ## Factory defaults
 
-`src/preset.json` contains the built-in sites and default settings. Only `src/domain/preset.ts` reads the file. The site store, settings store, theme code, and reset action use copies. Missing settings take their factory values. Saving user data leaves the imported JSON unchanged.
+`src/preset.json` contains the built-in sites and daily bookmark IDs. Only `src/domain/preset.ts` reads the file. It gives the site store a copy of the catalog. Saving user data leaves the imported JSON unchanged.
+
+`src/domain/settings.ts` owns preference defaults, choice IDs, labels, and appearance values. The preferences form uses its choices. The store normalizes saved values with the same function that the backup decoder uses. Missing settings take their default values. Backup import rejects a supplied setting when normalization would change it.
 
 ## Page width
 

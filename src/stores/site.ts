@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type { Category, Group, Settings, Site } from '@/types'
-import { copyPreset } from '@/domain/preset'
+import { copyBuiltInCatalog } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
   addCategory,
@@ -34,7 +34,7 @@ function loadData(raw: string | null): Category[] | undefined {
 
 export const useSiteStore = defineStore('site', () => {
   const settingStore = useSettingStore()
-  const builtIn = copyPreset().data
+  const builtIn = copyBuiltInCatalog()
   let catalogCache = localStorage.getItem(catalogKey)
   const customCatalog = ref(loadData(catalogCache))
   const draft = ref<{

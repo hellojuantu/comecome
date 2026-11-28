@@ -11,27 +11,10 @@ export interface Settings {
   siteStyle: string
 }
 
-export interface SettingItem<T> {
-  name: string
-  enName: string
-  value: T
-}
-
 export interface Theme {
   primaryC: string
   primaryLightC: string
   siteHoverC: string
   bgC: string
   mainBgC: string
-}
-
-export interface IconStyle {
-  name: string
-  enName: string
-  style: { opacity?: string; filter?: string }
-}
-
-export interface DarkMode {
-  name: string
-  enName: string
 }

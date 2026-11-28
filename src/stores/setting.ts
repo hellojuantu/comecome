@@ -2,34 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, readonly, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePreferredLanguages } from '@vueuse/core'
-import { initialSettings } from '@/domain/preset'
+import { iconChoices, normalizeSettings, settingChoice, themeChoices } from '@/domain/settings'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { Language, SettingItem, Settings } from '@/types'
-import { iconStyleList, siteStyleList, themeList } from '@/utils'
-
-const settingData = {
-  theme: themeList,
-  iconStyle: iconStyleList,
-  siteStyle: siteStyleList,
-}
-type SettingKey = keyof typeof settingData
-
-function settingOption<T>(options: SettingItem<T>[], name: string): T {
-  const selected = options.find(option => option.enName === name)
-  if (!selected)
-    throw new Error(`Unknown settings option: ${name}`)
-  return selected.value
-}
-
-export function normalizeSettings(raw: unknown): Settings {
-  const next = initialSettings(raw)
-  const defaults = initialSettings()
-  for (const key of Object.keys(settingData) as SettingKey[]) {
-    if (!settingData[key].some(item => item.enName === next[key]))
-      next[key] = defaults[key]
-  }
-  return next
-}
+import type { Language, Settings } from '@/types'
 
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
@@ -76,8 +51,8 @@ export const useSettingStore = defineStore('setting', () => {
   function setIsDragging(status: boolean) {
     isDragging.value = status
   }
-  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.value.iconStyle).style)
-  const theme = computed(() => settingOption(settingData.theme, settings.value.theme))
+  const iconStyle = computed(() => settingChoice(iconChoices, settings.value.iconStyle).style)
+  const theme = computed(() => settingChoice(themeChoices, settings.value.theme).colors)
   const isWhiteTheme = computed(() => settings.value.theme === 'MoonWhite')
 
   return {

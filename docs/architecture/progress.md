@@ -124,3 +124,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Aligned UnoCSS and its ESLint integration. The former integration called the newer generator with an incompatible interface. The lockfile now resolves one ESLint version and one UnoCSS core version.
 - Corrected the remaining formatting errors and added the full lint command to CI. The existing warnings for native confirmation dialogs remain visible.
+
+## Preference ownership
+
+- Removed the separate option lists, preset settings, and store-specific validation. The preferences editor, storage, reset action, and backup import now use the domain settings module. The settings check verifies that every listed choice is accepted and every default is listed.

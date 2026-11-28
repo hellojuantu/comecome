@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { readBackup, writeBackup } from '@/domain/backup'
-import { normalizeSettings, useSettingStore } from '@/stores/setting'
+import { useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
@@ -24,7 +24,7 @@ async function snapshot() {
 }
 
 async function restore(json: string) {
-  const backup = readBackup(json, normalizeSettings)
+  const backup = readBackup(json)
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
