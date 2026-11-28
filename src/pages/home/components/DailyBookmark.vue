@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
-const { t } = settingStore
+const { t, bookmarkLabel } = settingStore
 const today = new Date()
 const dayIndex = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000)
 
@@ -22,7 +22,7 @@ const bookmark = computed(() => {
     <img src="/img/daily-coast.jpg" alt="" width="1440" height="480" loading="lazy" decoding="async">
     <div class="daily-label">
       <span>{{ t('今日书签', 'Daily bookmark') }}</span>
-      <strong>{{ bookmark.name }}</strong>
+      <strong>{{ bookmarkLabel(bookmark) }}</strong>
     </div>
   </a>
 </template>

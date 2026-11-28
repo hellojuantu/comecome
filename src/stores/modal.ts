@@ -44,14 +44,14 @@ export const useModalStore = defineStore('modal', () => {
     const category = siteStore.data[siteStore.cateIndex]
     if (actionTarget === 'site') {
       const site = category.groupList[groupIndex].siteList[siteIndex]
-      inputValues.name = site.name
+      inputValues.name = settingStore.bookmarkLabel(site)
       inputValues.url = site.url
       inputValues.favicon = site.favicon ?? ''
       inputValues.bgColor = site.bgColor ?? ''
       return
     }
     const item = actionTarget === 'group' ? category.groupList[groupIndex] : category
-    inputValues.name = settingStore.t(item.name, item.enName ?? item.name)
+    inputValues.name = settingStore.bookmarkLabel(item)
   }
 
   const commitHandler = {

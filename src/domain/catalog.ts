@@ -27,9 +27,8 @@ function presetSiteKey(site: Site) {
 
 export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): Category[] {
   const groups = catalog.flatMap(category => category.groupList)
-  const regions = new Map(groups.flatMap(group => group.siteList)
-    .filter(site => site.region)
-    .map(site => [presetSiteKey(site), site.region]))
+  const sites = new Map(groups.flatMap(group => group.siteList)
+    .map(site => [presetSiteKey(site), site]))
 
   return saved.map(category => {
     const original = catalog.find(item => item.id === category.id && item.name === category.name)
@@ -42,8 +41,10 @@ export function restoreCatalogMetadata(saved: Category[], catalog: Category[]): 
           ...group,
           enName: group.enName ?? originalGroup?.enName,
           siteList: group.siteList.map((site) => {
-            const region = site.region ?? regions.get(presetSiteKey(site))
-            return region === site.region ? site : { ...site, region }
+            const originalSite = sites.get(presetSiteKey(site))
+            const region = site.region ?? originalSite?.region
+            const enName = site.enName ?? originalSite?.enName
+            return region === site.region && enName === site.enName ? site : { ...site, region, enName }
           }),
         }
       }),

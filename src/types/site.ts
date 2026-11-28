@@ -2,6 +2,7 @@
 export interface Site {
   id: number
   name: string
+  enName?: string
   url: string
   favicon?: string
   bgColor?: string

@@ -5,11 +5,7 @@ import type { Category } from '@/types'
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
 const settingStore = useSettingStore()
-const { t } = settingStore
-
-function categoryLabel(category: Category) {
-  return settingStore.locale === 'en' ? category.enName ?? category.name : category.name
-}
+const { t, bookmarkLabel } = settingStore
 
 function handleCateClick(cateIndex: number) {
   if (settingStore.isEditingBookmarks && siteStore.cateIndex === cateIndex) {
@@ -61,7 +57,7 @@ function handleDragEnd(event: { newIndex?: number }) {
           cursor-pointer transition-color duration-300 shrink-0
           @click="handleCateClick(i)"
         >
-          {{ categoryLabel(cate) }}
+          {{ bookmarkLabel(cate) }}
         </button>
       </template>
     </CatalogList>

@@ -9,11 +9,7 @@ const modalStore = useModalStore()
 const siteStore = useSiteStore()
 const settingStore = useSettingStore()
 
-const { t } = settingStore
-
-function groupLabel(group: Group) {
-  return settingStore.locale === 'en' ? group.enName ?? group.name : group.name
-}
+const { t, bookmarkLabel } = settingStore
 
 function handleSiteClick(groupIndex: number, siteIndex: number) {
   if (settingStore.isEditingBookmarks)
@@ -73,9 +69,9 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
               type="button"
               @click="modalStore.showModal('update', 'group', i)"
             >
-              {{ groupLabel(group) }}
+              {{ bookmarkLabel(group) }}
             </button>
-            <span v-else :title="groupLabel(group)">{{ groupLabel(group) }}</span>
+            <span v-else :title="bookmarkLabel(group)">{{ bookmarkLabel(group) }}</span>
           </div>
           <div flex class="group__content--all">
             <CatalogList
@@ -103,7 +99,7 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
                     :href="settingStore.isEditingBookmarks ? undefined : site.url"
                     :target="settingStore.isEditingBookmarks ? undefined : settingStore.settings.openInNewTab ? '_blank' : '_self'"
                     :rel="settingStore.isEditingBookmarks ? undefined : 'noopener noreferrer'"
-                    :title="site.name"
+                    :title="bookmarkLabel(site)"
                     @click="handleSiteClick(i, index)"
                   >
                     <Favicon
@@ -111,7 +107,7 @@ watch(() => siteStore.cateIndex, () => { showMore.value = false })
                       class="shrink-0"
                       :site="site"
                     />
-                    <span class="site-name">{{ site.name }}</span>
+                    <span class="site-name">{{ bookmarkLabel(site) }}</span>
                   </component>
                 </div>
               </template>

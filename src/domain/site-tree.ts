@@ -35,9 +35,10 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
   else
     patch.url = ensureHttps(patch.url)
   const current = categories[cateIndex].groupList[groupIndex].siteList[siteIndex]
-  if ((patch.name !== undefined && patch.name !== current.name) || (patch.url !== undefined && patch.url !== current.url))
+  const renamed = patch.name !== undefined && patch.name !== current.name && patch.name !== current.enName
+  if (renamed || (patch.url !== undefined && patch.url !== current.url))
     delete current.region
-  Object.assign(current, patch)
+  updateLabel(current, patch)
 }
 
 export function deleteSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number) {
@@ -51,7 +52,7 @@ export function addGroup(categories: Category[], cateIndex: number, group: NewRe
   })
 }
 
-function updateLabel<T extends Group | Category>(record: T, patch: Partial<T>) {
+function updateLabel<T extends { name: string, enName?: string }>(record: T, patch: Partial<T>) {
   const next = { ...patch }
   if (next.name !== undefined && next.name !== record.name) {
     if (next.name === record.enName)

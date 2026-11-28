@@ -110,7 +110,7 @@
             {"id": 337, "name": "百度地图", "url": "https://map.baidu.com/", "region": "mainland"},
             {"id": 338, "name": "铁路12306", "url": "https://www.12306.cn/", "region": "mainland"},
             {"id": 339, "name": "携程", "url": "https://www.ctrip.com/", "region": "mainland"},
-            {"id": 340, "name": "Google 地图", "url": "https://www.google.com/maps", "region": "global"},
+            {"id": 340, "name": "Google 地图", "url": "https://www.google.com/maps", "region": "global", "enName": "Google Maps"},
             {"id": 341, "name": "OpenStreetMap", "url": "https://www.openstreetmap.org/"},
             {"id": 5039, "name": "去哪儿", "url": "https://www.qunar.com/", "region": "mainland"},
             {"id": 5040, "name": "Wikivoyage", "url": "https://www.wikivoyage.org/", "region": "global"},
@@ -275,7 +275,7 @@
             {"id": 395, "name": "Coursera", "url": "https://www.coursera.org/"},
             {"id": 396, "name": "edX", "url": "https://www.edx.org/"},
             {"id": 397, "name": "MIT OCW", "url": "https://ocw.mit.edu/"},
-            {"id": 398, "name": "可汗学院", "url": "https://www.khanacademy.org/"},
+            {"id": 398, "name": "可汗学院", "url": "https://www.khanacademy.org/", "enName": "Khan Academy"},
             {"id": 5080, "name": "OpenLearn", "url": "https://www.open.edu/openlearn/", "region": "global"},
             {"id": 5081, "name": "CS50", "url": "https://cs50.harvard.edu/x/", "region": "global"}
           ]
@@ -378,7 +378,7 @@
             {"id": 371, "name": "Google Fonts", "url": "https://fonts.google.com/"},
             {"id": 372, "name": "Adobe Fonts", "url": "https://fonts.adobe.com/"},
             {"id": 373, "name": "Fontshare", "url": "https://www.fontshare.com/"},
-            {"id": 374, "name": "霞鹜文楷", "url": "https://github.com/lxgw/LxgwWenKai"},
+            {"id": 374, "name": "霞鹜文楷", "url": "https://github.com/lxgw/LxgwWenKai", "enName": "LXGW WenKai"},
             {"id": 375, "name": "字由", "url": "https://www.hellofont.cn/", "region": "mainland"},
             {"id": 376, "name": "猫啃网", "url": "https://www.maoken.com/", "region": "mainland"},
             {"id": 5075, "name": "Font Squirrel", "url": "https://www.fontsquirrel.com/", "region": "global"},

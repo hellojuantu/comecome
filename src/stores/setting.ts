@@ -54,6 +54,10 @@ export const useSettingStore = defineStore('setting', () => {
     return locale.value === 'zh-CN' ? zh : en
   }
 
+  function bookmarkLabel(item: { name: string, enName?: string }): string {
+    return t(item.name, item.enName ?? item.name)
+  }
+
   function setSettings(newSettings: Partial<Settings>) {
     Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
   }
@@ -81,6 +85,7 @@ export const useSettingStore = defineStore('setting', () => {
     settings,
     locale,
     t,
+    bookmarkLabel,
     isDragging,
     setSettings,
     setIsDragging,
