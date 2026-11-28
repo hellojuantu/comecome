@@ -127,11 +127,11 @@ async function transfer(action: 'save' | 'load') {
     </div>
     <details>
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
-      <p>{{ t('在另一台设备填写同一文件地址和口令即可恢复。文件会在浏览器中加密。', 'Restore on another device with the same file URL and passphrase. Your browser encrypts the file.') }}</p>
+      <p>{{ t('在浏览器中加密。恢复时使用同一文件地址和口令。', 'Encrypted in your browser. Use the same URL and passphrase to restore.') }}</p>
       <fieldset :disabled="pending" class="cloud-fields">
         <label class="wide">
           {{ t('WebDAV 文件地址', 'WebDAV file URL') }}
-          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/backups/c2tab.bin">
+          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/c2tab.bin">
         </label>
         <label>
           {{ t('账号（可选）', 'Account (optional)') }}
@@ -166,16 +166,16 @@ async function transfer(action: 'save' | 'load') {
 h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
 .backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 button, input { font: inherit; font-size: 14px; color: inherit; }
-button { border: 1px solid var(--setting-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
-button:hover:enabled { background: var(--setting-group-bg-c); }
+button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
+button:hover:enabled { background: var(--control-hover-c); }
 button:disabled { opacity: .5; cursor: default; }
-details { margin-top: 16px; font-size: 14px; }
+details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
 details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }
 .cloud-fields { margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
 .cloud-fields label { display: grid; gap: 5px; }
 .cloud-fields .wide { grid-column: 1 / -1; }
-input { min-width: 0; padding: 8px 10px; border: 1px solid var(--setting-border-c); border-radius: 7px; background: var(--main-bg-c); }
-:where(input,button,summary):focus-visible { outline: 2px solid var(--primary-c); outline-offset: 2px; }
+input { min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border-c); border-radius: 7px; background: var(--main-bg-c); font-size: 1rem; }
+:where(input,button,summary):focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
 @media (max-width: 520px) { .cloud-fields { grid-template-columns: 1fr; } }
 </style>

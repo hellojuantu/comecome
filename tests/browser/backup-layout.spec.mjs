@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test'
+
+for (const width of [1440, 320]) {
+  test(`the expanded WebDAV form fits the settings layout at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto('/setting')
+
+    const backup = page.getByRole('region', { name: 'Backups', exact: true })
+    await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+    const url = backup.getByLabel('WebDAV file URL', { exact: true })
+    const passphrase = backup.getByLabel('Encryption passphrase', { exact: true })
+    await expect(url).toHaveCSS('font-size', '16px')
+    await expect(passphrase).toHaveCSS('font-size', '16px')
+    const [section, field] = await Promise.all([backup.boundingBox(), url.boundingBox()])
+    expect(field.x + field.width).toBeLessThanOrEqual(section.x + section.width)
+    if (width > 320)
+      expect(field.width).toBeLessThan(section.width * 0.75)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+
+    await url.fill('https://dav.example.com/c2tab.bin')
+    await passphrase.fill('test passphrase')
+    await expect(backup.getByRole('button', { name: 'Save to cloud' })).toBeEnabled()
+  })
+}
+
+test('backup controls follow appearance without taking on the palette accent', async ({ page }) => {
+  async function selectAppearance(theme, appearance) {
+    await page.goto('/setting')
+    await page.getByLabel('Theme palette', { exact: true }).selectOption(theme)
+    await page.getByLabel('Appearance', { exact: true }).selectOption(appearance)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page).toHaveURL('/')
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+
+    const backup = page.getByRole('region', { name: 'Backups', exact: true })
+    await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+    const url = backup.getByLabel('WebDAV file URL', { exact: true })
+    await url.focus()
+    return url.evaluate((field) => {
+      const style = getComputedStyle(field)
+      return {
+        accent: style.getPropertyValue('--primary-c').trim(),
+        border: style.borderTopColor,
+        focus: style.outlineColor,
+        surface: style.backgroundColor,
+      }
+    })
+  }
+
+  const ocean = await selectAppearance('VastOcean', 'light')
+  const desert = await selectAppearance('EndlessDesert', 'light')
+  expect(ocean.accent).not.toBe(desert.accent)
+  expect([ocean.border, ocean.focus, ocean.surface]).toEqual([desert.border, desert.focus, desert.surface])
+  expect(ocean.border).not.toBe(ocean.surface)
+  expect(ocean.focus).not.toBe(ocean.surface)
+
+  const dark = await selectAppearance('EndlessDesert', 'dark')
+  expect(dark.border).not.toBe(desert.border)
+  expect(dark.surface).not.toBe(desert.surface)
+  expect(dark.focus).not.toBe(dark.surface)
+})

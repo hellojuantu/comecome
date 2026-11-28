@@ -132,7 +132,7 @@ function setLocale(value: string) {
     </div>
 
     <BackupSettings class="preference-backup" />
-    <SettingsActions @save="save">
+    <SettingsActions :saving="saving" @save="save">
       <template #context>
         <button class="restore-defaults" type="button" @click="restoreDefaults">
           {{ t('恢复默认', 'Restore defaults') }}
@@ -176,6 +176,7 @@ function setLocale(value: string) {
   cursor: pointer;
 }
 .restore-defaults:hover { color: var(--text-c); }
+.restore-defaults:focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
 .switch-row {
   display: flex;
   justify-content: space-between;
