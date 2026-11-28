@@ -64,3 +64,22 @@ test('only AppSelect can render a native or Naive UI dropdown', (t) => {
   assert.match(result.stderr, /Private\.vue renders its own dropdown\. Use AppSelect\.vue\./)
   assert.doesNotMatch(result.stderr, /AppSelect\.vue renders its own dropdown/)
 })
+
+test('Vite root imports and resource queries respect source boundaries and preset ownership', (t) => {
+  const result = check(t, {
+    'src/preset.json': '{}',
+    'src/domain/preset.ts': 'import preset from "/src/preset.json"',
+    'src/domain/shortcut.ts': 'import raw from "/src/preset.json?raw"',
+    'src/domain/a.ts': 'import "/src/domain/b.ts"',
+    'src/domain/b.ts': 'import "./a"',
+    'src/domain/outside.ts': 'import "/companion/plain.mjs"',
+    'src/domain/asset.ts': 'import image from "./icon.svg?url"',
+    'src/domain/icon.svg': '<svg/>',
+    'companion/plain.mjs': 'export const value = 1',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /outside\.ts imports \/companion\/plain\.mjs outside src/)
+  assert.match(result.stderr, /shortcut\.ts imports preset\.json directly/)
+  assert.match(result.stderr, /import cycle: .*domain\/a\.ts.*domain\/b\.ts/)
+  assert.doesNotMatch(result.stderr, /asset\.ts|domain\/preset\.ts imports/)
+})

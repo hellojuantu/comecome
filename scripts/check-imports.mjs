@@ -49,11 +49,14 @@ const allow = {
 }
 
 function resolveImport(fromFile, spec) {
+  const [pathname] = spec.split(/[?#]/, 1)
   let target
-  if (spec.startsWith('@/'))
-    target = join(src, spec.slice(2))
-  else if (spec.startsWith('.'))
-    target = join(dirname(fromFile), spec)
+  if (pathname.startsWith('@/'))
+    target = join(src, pathname.slice(2))
+  else if (pathname.startsWith('.'))
+    target = join(dirname(fromFile), pathname)
+  else if (pathname.startsWith('/') && !pathname.startsWith('//'))
+    target = join(dirname(src), pathname.slice(1))
   else
     return null
   const rel = relative(src, target)
@@ -61,7 +64,7 @@ function resolveImport(fromFile, spec) {
     failures.push(`${relative(src, fromFile)} imports ${spec} outside src`)
     return null
   }
-  if (/\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(spec))
+  if (/\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
     return null
   const candidates = [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
   const file = candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile())
