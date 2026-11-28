@@ -1,5 +1,5 @@
 import { iconStyleList, searchList, themeList, siteStyleList } from '@/utils'
-import preset from '@/preset.json'
+import { initialSettings } from '@/domain/preset'
 import type { Settings, SettingItem } from '@/types'
 
 export type SettingKey = keyof Settings
@@ -27,18 +27,7 @@ export const useSettingStore = defineStore('theme', () => {
       isSetting.value = false
   }, { immediate: true })
 
-  const settingCache = loadSettings()
-  const presetSetting = preset.settings
-  const settings = reactive<Settings>((() => {
-    if (settingCache) {
-      for (const key in presetSetting) {
-        if (!settingCache[key as SettingKey])
-          return Object.assign(presetSetting, settingCache)
-      }
-      return settingCache
-    }
-    return presetSetting
-  })())
+  const settings = reactive<Settings>(initialSettings(loadSettings()))
 
   function getSettingItem(key: SettingKey) {
     return settingData[key].find(item => item.enName === settings[key])!

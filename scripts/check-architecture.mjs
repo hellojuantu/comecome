@@ -31,6 +31,7 @@ function filesUnder(dir) {
   return found
 }
 
+const presetFile = join(src, 'domain/preset.ts')
 const failures = []
 for (const path of filesUnder(src)) {
   const text = readFileSync(path, 'utf8')
@@ -38,6 +39,8 @@ for (const path of filesUnder(src)) {
     if (text.includes(token))
       failures.push(`${path} still contains ${token}`)
   }
+  if (path !== presetFile && (text.includes('@/preset.json') || text.includes('preset.settings') || text.includes('preset.data')))
+    failures.push(`${path} reads the factory preset directly`)
 }
 
 const engineDir = join(src, 'utils/search-engine')

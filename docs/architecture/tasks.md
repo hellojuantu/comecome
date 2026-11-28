@@ -5,6 +5,7 @@
 - 图标主机和页面宽度。
 - 删除无调用方的断点、求闻百科引擎、随机 key 工具。补上 `npm run check:architecture`。
 - 编辑表单按目标赋值。`/setting` 只留首页子路由。
+- 出厂预设改为只读副本。`check:architecture` 会拒绝别的文件直接读 `preset.json`。
 
 ## 下一轮
 

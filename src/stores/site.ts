@@ -1,5 +1,5 @@
-import preset from '@/preset.json'
 import type { Category, Group, Site } from '@/types'
+import { copyPreset } from '@/domain/preset'
 import {
   addCategory,
   addGroup,
@@ -17,7 +17,7 @@ function loadData(): Category[] | undefined {
   return data ? JSON.parse(data) : undefined
 }
 export const useSiteStore = defineStore('site', () => {
-  const data = ref<Category[]>(loadData() || preset.data)
+  const data = ref<Category[]>(loadData() || copyPreset().data)
   const cateIndex = ref(0)
 
   const setCateIndex = (i: number) => cateIndex.value = i

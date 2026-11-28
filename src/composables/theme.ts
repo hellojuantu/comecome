@@ -1,12 +1,12 @@
 import type { Theme } from '@/types'
 import { themeList } from '@/utils'
-import preset from '@/preset.json'
+import { copyPreset } from '@/domain/preset'
 
 type ThemeVar = keyof Theme
 type ThemeVars<T extends Theme> = { [K in keyof T]: Ref<string> }
 
 const settingsCache = loadSettings()
-const defaultTheme: string = settingsCache ? settingsCache.theme : preset.settings.theme
+const defaultTheme: string = settingsCache?.theme || copyPreset().settings.theme
 function camelToCssVar(str: string) {
   return `--${str.replace(/[A-Z]|[0-9]+/g, (match: string) => `-${match.toLowerCase()}`)}`
 }

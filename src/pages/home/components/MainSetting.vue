@@ -4,8 +4,8 @@ import type { Settings, Category } from '@/types'
 import type { ThemeSetting } from '@/utils'
 import { iconStyleList, searchList, themeList, siteStyleList } from '@/utils'
 import ResetModal from './ResetModal.vue'
-import preset from '@/preset.json'
 import router from '@/router'
+import { copyPreset } from '@/domain/preset'
 import { toggleSiteSytle } from '@/composables/dark'
 
 const resetStore = useResetModalStore()
@@ -93,8 +93,7 @@ function resetData() {
     router.back()
   }
   resetStore.finishCommit = () => {
-    const clonedPreset = JSON.parse(JSON.stringify(preset))
-    const data = clonedPreset as CacheData
+    const data = copyPreset() as CacheData
     loadData(data)
     window.$message.success( '重置成功', { duration: 2000 })
   }
