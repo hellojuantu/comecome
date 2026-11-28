@@ -3,6 +3,28 @@ import type { Category, Group, Site } from '../types/site'
 type NewRecord<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
 type BookmarkFieldError = 'url' | 'favicon'
 
+export function createSiteIdAllocator(categories: readonly Category[], children: { groupList?: Group[]; siteList?: Site[] } = {}) {
+  const used = new Set<number>()
+  const reserveSite = (site: Site) => used.add(site.id)
+  function reserveGroup(group: Group) {
+    used.add(group.id)
+    group.siteList.forEach(reserveSite)
+  }
+  for (const category of categories) {
+    used.add(category.id)
+    category.groupList.forEach(reserveGroup)
+  }
+  children.groupList?.forEach(reserveGroup)
+  children.siteList?.forEach(reserveSite)
+
+  let next = 1
+  return () => {
+    while (used.has(next))
+      next++
+    return next++
+  }
+}
+
 export function copySiteTree(categories: Category[]): Category[] {
   return categories.map(category => ({
     ...category,
@@ -38,7 +60,7 @@ export function addSite(categories: Category[], cateIndex: number, groupIndex: n
 
   categories[cateIndex].groupList[groupIndex].siteList.push({
     ...site,
-    id: site.id ?? Date.now(),
+    id: site.id ?? createSiteIdAllocator(categories)(),
     url,
   })
 }
@@ -67,7 +89,7 @@ export function deleteSite(categories: Category[], cateIndex: number, groupIndex
 export function addGroup(categories: Category[], cateIndex: number, group: NewRecord<Group>) {
   categories[cateIndex].groupList.push({
     ...group,
-    id: group.id ?? Date.now(),
+    id: group.id ?? createSiteIdAllocator(categories, { siteList: group.siteList })(),
   })
 }
 
@@ -93,7 +115,7 @@ export function deleteGroup(categories: Category[], cateIndex: number, groupInde
 export function addCategory(categories: Category[], category: NewRecord<Category>) {
   categories.push({
     ...category,
-    id: category.id ?? Date.now(),
+    id: category.id ?? createSiteIdAllocator(categories, { groupList: category.groupList })(),
   })
 }
 

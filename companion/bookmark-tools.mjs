@@ -1,4 +1,4 @@
-import { addCategory, addGroup, addSite } from '../src/domain/site-tree.ts'
+import { addCategory, addGroup, addSite, createSiteIdAllocator } from '../src/domain/site-tree.ts'
 import { InputError, array, fields, id, integer, label, list, object, string, webUrl } from './contract.mjs'
 
 const coordinate = object({ category: integer, group: integer, site: integer })
@@ -21,24 +21,6 @@ function namedIndex(records, name) {
   if (records.slice(index + 1).some(item => item.name === name || item.enName === name))
     throw new InputError('The destination name is ambiguous. Use a unique group or category name.')
   return index
-}
-
-function nextId(catalog) {
-  const ids = new Set()
-  for (const category of catalog) {
-    ids.add(category.id)
-    for (const group of category.groupList) {
-      ids.add(group.id)
-      group.siteList.forEach(site => ids.add(site.id))
-    }
-  }
-  let value = Date.now()
-  return () => {
-    while (ids.has(value))
-      value++
-    ids.add(value)
-    return value++
-  }
 }
 
 function getTarget(catalog, categoryName, groupName, newId) {
@@ -82,7 +64,7 @@ export function bookmarkTools(store, write) {
         throw new InputError('Share a catalog from C2Tab before writing.')
       if (input.revision !== revision)
         throw new InputError('The shared catalog changed. Read it again.')
-      const newId = nextId(catalog)
+      const newId = createSiteIdAllocator(catalog)
       const target = getTarget(catalog, input.categoryName, input.groupName, newId)
       if (name === 'add_bookmark') {
         const result = addSite(catalog, target.ci, target.gi, {

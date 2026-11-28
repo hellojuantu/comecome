@@ -1,5 +1,5 @@
 import type { Category, Group, Site } from '../types/site'
-import { copySiteTree } from './site-tree'
+import { copySiteTree, createSiteIdAllocator } from './site-tree'
 
 export interface ReviewRow {
   kind: 'add' | 'folder' | 'duplicate' | 'move' | 'rename' | 'tag'
@@ -23,31 +23,13 @@ type Label = (item: { name: string; enName?: string }) => string
 const importedCategory = { name: '导入的书签', enName: 'Imported bookmarks' }
 const unfiledGroup = { name: '未归档', enName: 'Unfiled' }
 
-function allocateIds(catalog: Category[]) {
-  const used = new Set<number>()
-  for (const category of catalog) {
-    used.add(category.id)
-    for (const group of category.groupList) {
-      used.add(group.id)
-      for (const site of group.siteList)
-        used.add(site.id)
-    }
-  }
-  let next = 1
-  return () => {
-    while (used.has(next))
-      next++
-    return next++
-  }
-}
-
 function importKey(site: Pick<Site, 'name' | 'url' | 'tags'>) {
   return JSON.stringify([site.name, site.url, [...site.tags ?? []].sort()])
 }
 
 export function previewImport(base: Category[], folders: BookmarkFolder[], label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
-  const allocate = allocateIds(catalog)
+  const allocate = createSiteIdAllocator(catalog)
   const changes: ReviewRow[] = []
   const category = catalog.find(item => item.name === importedCategory.name && item.enName === importedCategory.enName)
     ?? { ...importedCategory, id: allocate(), groupList: [] }
@@ -176,7 +158,7 @@ export function previewDuplicates(base: Category[], label: Label): BookmarkRevie
 
 export function previewOrganization(base: Category[], suggestions: Map<number, Suggestion>, label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
-  const allocate = allocateIds(catalog)
+  const allocate = createSiteIdAllocator(catalog)
   const changes: ReviewRow[] = []
   const rows = entries(catalog)
   const moving = new Set<Site>()
