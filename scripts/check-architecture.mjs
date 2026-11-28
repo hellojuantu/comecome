@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
@@ -48,6 +48,13 @@ for (const name of readdirSync(engineDir)) {
   if (!index.includes(`./${name.replace(/\.js$/, '')}`))
     failures.push(`${name} is not imported by search-engine/index.js`)
 }
+
+if (existsSync(join(src, 'pages/setting')))
+  failures.push('src/pages/setting duplicates the home setting route')
+
+const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
+if (!home.includes('"name": "setting"'))
+  failures.push('the home page must keep the setting child route')
 
 if (failures.length) {
   for (const line of failures)
