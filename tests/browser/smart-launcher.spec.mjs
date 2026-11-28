@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const hosts = /https:\/\/(?:www\.google\.com|www\.bing\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
+const hosts = /https:\/\/(?:www\.google\.com|www\.bing\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
 
 async function launch({ page, context }, preferences = {}) {
   await page.addInitScript((settings) => {
@@ -45,7 +45,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
   await expect(picker).toHaveAccessibleName('Destination')
   await expect(picker).toHaveValue('chatgpt')
-  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
+  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Google'])
   await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
   await page.keyboard.press('/')
   await expect(input).toBeFocused()
@@ -64,6 +64,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
 
 for (const [id, label, action, host, path] of [
   ['claude', 'Claude', 'Ask Claude', 'claude.ai', '/new'],
+  ['gemini', 'Gemini', 'Ask Gemini', 'gemini.google.com', '/app'],
   ['perplexity', 'Perplexity', 'Ask Perplexity', 'www.perplexity.ai', '/search'],
   ['google', 'Google', 'Search Google', 'www.google.com', '/search'],
 ]) {
@@ -96,11 +97,11 @@ test('keyboard users can switch the destination and send the existing question',
   await input.fill('nearest library')
   await page.keyboard.press('Shift+Tab')
   await expect(picker).toBeFocused()
-  await page.keyboard.press('g')
-  await expect(picker).toHaveValue('google')
+  await page.keyboard.press('p')
+  await expect(picker).toHaveValue('perplexity')
   await expect(input).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'www.google.com' && url.searchParams.get('q') === 'nearest library')
+  await expect(page).toHaveURL(url => url.hostname === 'www.perplexity.ai' && url.searchParams.get('q') === 'nearest library')
 })
 
 for (const locale of ['en', 'zh-CN']) {
@@ -133,7 +134,7 @@ test('a technical question offers GitHub and a keyboard choice opens the matchin
   await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
 })
 
-for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai'], ['github', 'github.com'], ['google', 'www.google.com'], ['perplexity', 'www.perplexity.ai']]) {
+for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai'], ['gemini', 'gemini.google.com'], ['github', 'github.com'], ['google', 'www.google.com'], ['perplexity', 'www.perplexity.ai']]) {
   test(`@${command} launches an encoded query without sending the command prefix`, async ({ page, context }) => {
     const { input, picker, outbound } = await launch({ page, context })
     await picker.selectOption(command === 'google' ? 'claude' : 'google')
@@ -149,6 +150,21 @@ for (const [command, host] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai
       expect(new URL(page.url()).searchParams.get('s')).toBe('o')
   })
 }
+
+test('@gemini opens the Chrome shortcut URL and leaves the selected destination in place', async ({ page, context }) => {
+  const { input, picker, clipboard } = await launch({ page, context }, { openInNewTab: true })
+  await picker.selectOption('claude')
+  await input.fill('@gem')
+  await page.getByRole('option', { name: '@gemini' }).click()
+  await expect(input).toHaveValue('@gemini ')
+  await input.press('End')
+  await input.pressSequentially('2+2 & C#')
+  const popup = page.waitForEvent('popup')
+  await input.press('Enter')
+  await expect(await popup).toHaveURL('https://gemini.google.com/app?q=2%2B2+%26+C%23')
+  await expect(picker).toHaveValue('claude')
+  expect(clipboard).toEqual([])
+})
 
 test('bookmark commands and natural queries search the saved catalog privately', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })

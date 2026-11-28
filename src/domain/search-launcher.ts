@@ -1,4 +1,4 @@
-export const providers = ['chatgpt', 'claude', 'perplexity', 'google'] as const
+export const providers = ['chatgpt', 'claude', 'gemini', 'perplexity', 'google'] as const
 export type Provider = typeof providers[number]
 const commands = [...providers, 'github', 'bookmarks'] as const
 type Command = typeof commands[number]
@@ -35,6 +35,7 @@ export function parseLauncherQuery(value: string): Query {
 export const destinations = {
   chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '?hints=search' },
   claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new' },
+  gemini: { label: 'Gemini', home: 'https://gemini.google.com/', query: 'app' },
   perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o' },
   google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
   github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories' },
