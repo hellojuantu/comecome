@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '../bookmark-import'
 import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
 import AppSelect from '@/components/AppSelect.vue'
-import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '@/domain/browser-bookmarks'
 import { modelBookmarks, previewDuplicates, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
 import { MODEL_BOOKMARK_BATCH_SIZE } from '@/domain/model-bookmark'

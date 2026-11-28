@@ -114,3 +114,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## MCP interoperability
 
 - Verified the standard input and output server with [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md) 2.17.0 using a temporary SQLite catalog. The read-only client could list and search. The client started with `--write` could add and move a bookmark and rejected a stale revision. A new read-only process and a direct database read returned the same revision and order.
+
+## Browser and companion boundaries
+
+- Added production companion files to the dependency graph. It checks imports of browser stores and test files from the companion, and prohibits imports of Node built-ins from the browser.
+- Moved HTML bookmark parsing to the browser page that calls it. The domain module still prepares changes from the same bookmark folder data.

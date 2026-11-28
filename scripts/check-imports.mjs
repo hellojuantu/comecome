@@ -1,10 +1,12 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isBuiltin } from 'node:module'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { parse } from 'vue/compiler-sfc'
 
 const src = resolve(process.argv[2] ?? fileURLToPath(new URL('../src/', import.meta.url)))
+const companion = join(dirname(src), 'companion')
 const preset = join(src, 'preset.json')
 const presetOwner = join(src, 'domain/preset.ts')
 const selectOwner = join(src, 'components/AppSelect.vue')
@@ -25,6 +27,8 @@ function filesUnder(dir) {
 }
 
 function layerOf(file) {
+  if (file.startsWith(companion + sep))
+    return 'companion'
   const [top] = relative(src, file).split(sep)
   if (top === 'types')
     return 'types'
@@ -40,6 +44,7 @@ function layerOf(file) {
 }
 
 const allow = {
+  companion: new Set(['companion', 'domain', 'types']),
   types: new Set(['types']),
   domain: new Set(['types', 'domain']),
   utils: new Set(['types', 'utils']),
@@ -50,6 +55,16 @@ const allow = {
 
 function resolveImport(fromFile, spec) {
   const [pathname] = spec.split(/[?#]/, 1)
+  const fromCompanion = layerOf(fromFile) === 'companion'
+  if (isBuiltin(pathname)) {
+    if (!fromCompanion)
+      failures.push(`${relative(src, fromFile)} imports Node built-in ${spec}`)
+    return null
+  }
+  if (fromCompanion && (pathname.startsWith('@/') || pathname.startsWith('/'))) {
+    failures.push(`${relative(src, fromFile)} imports ${spec} through a Vite path. Use a relative import.`)
+    return null
+  }
   let target
   if (pathname.startsWith('@/'))
     target = join(src, pathname.slice(2))
@@ -59,14 +74,15 @@ function resolveImport(fromFile, spec) {
     target = join(dirname(src), pathname.slice(1))
   else
     return null
-  const rel = relative(src, target)
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-    failures.push(`${relative(src, fromFile)} imports ${spec} outside src`)
+  if (!target.startsWith(src + sep) && !(fromCompanion && target.startsWith(companion + sep))) {
+    failures.push(`${relative(src, fromFile)} imports ${spec} outside ${fromCompanion ? 'companion and src' : 'src'}`)
     return null
   }
-  if (/\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
+  if (!fromCompanion && /\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
     return null
-  const candidates = [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
+  const candidates = fromCompanion
+    ? [target]
+    : [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
   const file = candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile())
   if (file)
     return file
@@ -155,6 +171,8 @@ function importSpecs(file) {
 }
 
 const files = filesUnder(src)
+if (existsSync(companion))
+  files.push(...filesUnder(companion).filter(file => !/\.test\.\w+$/.test(file)))
 const graph = new Map(files.map(file => [file, new Set()]))
 
 for (const file of files) {
@@ -164,6 +182,8 @@ for (const file of files) {
       failures.push(`${relative(src, file)} imports preset.json directly. Use domain/preset.ts.`)
     if (target && graph.has(target))
       graph.get(file).add(target)
+    else if (target && layerOf(file) === 'companion')
+      failures.push(`${relative(src, file)} imports ${spec} outside the production module graph`)
   }
 }
 

@@ -100,3 +100,38 @@ test('stores delegate JSON decoding and settings views read current routing from
   assert.match(result.stderr, /components\/Template\.vue.*useSettingStore/)
   assert.doesNotMatch(result.stderr, /Allowed\.vue|example\.ts|setting\.ts|stored-json\.ts parses/)
 })
+
+test('the companion can use shared modules, packages and Node built-ins', (t) => {
+  const result = check(t, {
+    'companion/server.mjs': 'import "./model.mjs"; import "node:sqlite"; import "fs/promises"; import "example-sdk"',
+    'companion/model.mjs': 'import "../src/domain/site-tree.ts"; import "../src/types/site.ts"',
+    'src/domain/site-tree.ts': 'import type { Site } from "../types/site"',
+    'src/types/site.ts': 'export interface Site {}',
+    'companion/companion.test.mjs': 'import "../scripts/test-helper.mjs"',
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('the companion rejects browser stores, Vite paths and test helpers', (t) => {
+  const result = check(t, {
+    'companion/model.mjs': 'import "../src/stores/site.ts"; import "@/stores/site"; import "./companion.test.mjs"; import "./helper"',
+    'companion/companion.test.mjs': '',
+    'companion/helper.mjs': '',
+    'src/stores/site.ts': 'export const site = {}',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /model\.mjs \(companion\) depends on stores\/site\.ts \(store\)/)
+  assert.match(result.stderr, /model\.mjs imports @\/stores\/site through a Vite path/)
+  assert.match(result.stderr, /model\.mjs imports .*companion\.test\.mjs/)
+  assert.match(result.stderr, /model\.mjs imports missing \.\/helper/)
+})
+
+test('browser modules cannot import prefixed or bare Node built-ins', (t) => {
+  const result = check(t, {
+    'src/domain/model.ts': 'export { Buffer } from "node:buffer"',
+    'src/components/Panel.vue': '<script setup>const read = () => import("fs/promises")</script>',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /model\.ts imports Node built-in node:buffer/)
+  assert.match(result.stderr, /Panel\.vue imports Node built-in fs\/promises/)
+})

@@ -30,6 +30,8 @@ flowchart TD
     Composables --> Stores
     Stores --> Domain
     Stores --> Integrations
+    Companion[companion] --> Domain
+    Companion --> Types
     Domain --> Types["types"]
     Domain --> Preset["preset.json, read only by domain/preset.ts"]
     Integrations --> Types
@@ -46,13 +48,13 @@ flowchart TD
 | `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Backup import validates the file before applying it. |
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
-| `domain/browser-bookmarks.ts` and `domain/bookmark-review.ts` | Read browser exports and prepare import or organization previews. |
+| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse the browser export into folders, then prepare import or organization previews from bookmark data. |
 | `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the size of a model bookmark batch with the companion. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
 
-Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. It reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
+Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. The companion shares first-party code through the domain and type modules. Browser modules cannot import the companion or Node built-ins. The checker reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
 
 ## State ownership and data contracts
 
