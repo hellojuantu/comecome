@@ -42,6 +42,10 @@ npm run check:browser
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
 
+## Deployment
+
+After a push to `main` passes the browser tests, GitHub Actions publishes the tested build to the `comecome` Cloudflare Pages project at [dock.xbarry.com](https://dock.xbarry.com/). The workflow uses the `CLOUDFLARE_API_TOKEN` repository secret and the `CLOUDFLARE_ACCOUNT_ID` repository variable.
+
 ## Credits
 
 - ComeCome is based on [Moon-Web-Start](https://github.com/jic999/moon-web-start).
