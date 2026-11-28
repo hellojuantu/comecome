@@ -42,3 +42,18 @@ test('the home /add dialog validates and saves one bookmark without leaving the 
   await page.reload()
   await expect(saved).toHaveAttribute('href', destination)
 })
+
+test('leaving home through browser history dismisses an unsaved quick add', async ({ page }) => {
+  await page.goto('/setting')
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+  const launcher = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
+  await launcher.fill('/add')
+  await launcher.press('Enter')
+  const editor = page.getByRole('dialog', { name: 'Add bookmark' })
+  await expect(editor).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/setting$/)
+  await page.goForward()
+  await expect(launcher).toBeVisible()
+  await expect(editor).toBeHidden()
+})

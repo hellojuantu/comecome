@@ -13,7 +13,9 @@ const TARGET_LABEL = {
 } as const
 
 export const useModalStore = defineStore('modal', () => {
+  const route = useRoute()
   const modalVisible = ref(false)
+  watch(() => route.path, handleCancel)
   const action = ref<ActionType | 'quick-add'>('add')
   const saving = ref(false)
   const error = ref<'name' | 'url' | 'favicon' | 'save'>()
