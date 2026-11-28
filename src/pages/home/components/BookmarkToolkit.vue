@@ -3,7 +3,7 @@ import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '@/domain/browser
 import { localSuggestions, modelBookmarks, previewImport, previewOrganization, readModelSuggestions } from '@/domain/bookmark-review'
 import type { BookmarkReview, ReviewRow } from '@/domain/bookmark-review'
 import { copyPreset } from '@/domain/preset'
-import { getLocalModelProvider, isLocalCompanionOrigin, requestLocalModel } from '@/utils/local-companion'
+import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestLocalModel } from '@/utils/local-companion'
 
 const settings = useSettingStore()
 const sites = useSiteStore()
@@ -96,19 +96,28 @@ function organize() {
 async function organizeWithModel() {
   const request = begin()
   const bookmarks = selection.value
-  if (!provider.value || !eligible.value || !isLocalCompanionOrigin())
+  const confirmedProvider = provider.value
+  if (!confirmedProvider || !eligible.value || !isLocalCompanionOrigin())
     return
   pending.value = true
   try {
-    const raw = await requestLocalModel('organize', { bookmarks })
+    const raw = await requestLocalModel('organize', { bookmarks }, confirmedProvider)
     if (request !== generation)
       return
     const suggestions = readModelSuggestions(raw, bookmarks.map(site => site.id))
     review.value = previewOrganization(base.value, suggestions, bookmarkLabel, false)
   }
-  catch {
-    if (request === generation)
+  catch (error) {
+    if (request === generation && error instanceof LocalCompanionError && error.code === 'model-changed') {
+      const updatedProvider = await getLocalModelProvider()
+      if (request === generation) {
+        provider.value = updatedProvider
+        status.value = t('模型已更换。请核对接收方后重新发送。', 'The model changed. Review the recipient before sending again.')
+      }
+    }
+    else if (request === generation) {
       status.value = t('模型未返回有效的整理预览，请检查本机服务后重试。', 'The model could not produce a valid preview. Check the local companion and try again.')
+    }
   }
   finally {
     if (request === generation)

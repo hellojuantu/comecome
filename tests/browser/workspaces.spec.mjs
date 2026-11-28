@@ -56,6 +56,7 @@ test('sends only the requested intent, validates model links, then saves the rev
   await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'openai' } }))
   const payloads = []
   await page.route('**/api/c2tab/model/workspace', (route) => {
+    expect(route.request().headers()['x-c2tab-model-provider']).toBe('openai')
     payloads.push(route.request().postDataJSON())
     const url = payloads.length === 1 ? 'file:///tmp/private' : 'https://example.org/notes'
     return route.fulfill({ json: { name: 'Field notes', links: [{ title: 'Notebook', url }] } })
@@ -78,6 +79,32 @@ test('sends only the requested intent, validates model links, then saves the rev
   await page.getByRole('button', { name: 'Save workspace' }).click()
   await page.reload()
   await expect(page.getByLabel('Active workspace').locator('option:checked')).toHaveText('Shared field notes')
+})
+
+test('a changed model provider requires a fresh click after the notice updates', async ({ page }) => {
+  let provider = 'ollama'
+  const addressed = []
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider } }))
+  await page.route('**/api/c2tab/model/workspace', (route) => {
+    const selected = route.request().headers()['x-c2tab-model-provider']
+    addressed.push(selected)
+    if (selected !== provider)
+      return route.fulfill({ status: 409, json: { error: 'The model changed.' } })
+    return route.fulfill({ json: { name: 'Field notes', links: [{ title: 'Notes', url: 'https://example.org/' }] } })
+  })
+
+  await page.goto(path)
+  await expect(page.getByText(/Ollama processes the description/)).toBeVisible()
+  await page.getByLabel('What are you working on?').fill('Collect field notes')
+  const send = page.getByRole('button', { name: 'Send to my model' })
+  provider = 'openai'
+  await send.click()
+  await expect(page.getByRole('status')).toContainText('The model changed.')
+  await expect(page.getByText(/shares the description above with OpenAI/)).toBeVisible()
+  expect(addressed).toEqual(['ollama'])
+  await send.click()
+  await expect(page.getByLabel('Workspace name')).toHaveValue('Field notes')
+  expect(addressed).toEqual(['ollama', 'openai'])
 })
 
 test('opens a real tab without a referring page or an opener', async ({ page, context }) => {

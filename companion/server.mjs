@@ -102,6 +102,9 @@ export async function startCompanion({ file, root = dist, port = 1890, model = c
         throw new InputError('Same-origin requests only.', 403)
       if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
         throw new InputError('Expected application/json.', 415)
+      const confirmedProvider = req.headers['x-c2tab-model-provider']
+      if (modelAction && (model.provider || confirmedProvider) && confirmedProvider !== model.provider)
+        throw new InputError('The model changed. Review the recipient before trying again.', 409)
       const limit = catalogWrite ? catalogLimit + 64 : 512 * 1024
       if (Number(req.headers['content-length']) > limit)
         throw new InputError('Request exceeds the size limit.', 413)

@@ -161,15 +161,18 @@ test('OpenAI sends only the requested selection and returns validated edits', as
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(draft) }] }] })
   })
   const { api } = await fixture(t, model)
+  const organize = (payload, provider = 'openai') => api('model/organize', 'POST', payload, { 'X-C2Tab-Model-Provider': provider })
   assert.deepEqual(await (await api('status', 'GET')).json(), { provider: 'openai' })
-  assert.equal((await api('model/organize', 'POST', { ...input, key: 'unexpected' })).status, 400)
-  assert.equal((await api('model/organize', 'POST', { bookmarks: Array(51).fill(input.bookmarks[0]) })).status, 400)
+  assert.equal((await api('model/organize', 'POST', input)).status, 409)
+  assert.equal((await organize(input, 'ollama')).status, 409)
+  assert.equal((await organize({ ...input, key: 'unexpected' })).status, 400)
+  assert.equal((await organize({ bookmarks: Array(51).fill(input.bookmarks[0]) })).status, 400)
   assert.equal(calls, 0)
-  assert.deepEqual(await (await api('model/organize', 'POST', input)).json(), {
+  assert.deepEqual(await (await organize(input)).json(), {
     groups: draft.groups, titles: { 10: 'Short' }, tags: { 10: ['tool'] },
   })
   draft.groups[0].bookmarkIds = [99]
-  assert.equal((await api('model/organize', 'POST', input)).status, 502)
+  assert.equal((await organize(input)).status, 502)
   assert.equal(calls, 2)
 })
 
@@ -191,7 +194,7 @@ test('Ollama accepts only installed local models and safe workspace output', asy
     return Response.json({ message: { content: JSON.stringify({ name: 'Reading', links: [{ title: 'Book', url: bad ? 'javascript:alert(1)' : 'https://books.example' }] }) } })
   })
   const { api } = await fixture(t, model)
-  const act = () => api('model/workspace', 'POST', { prompt: 'Read' })
+  const act = () => api('model/workspace', 'POST', { prompt: 'Read' }, { 'X-C2Tab-Model-Provider': 'ollama' })
   assert.deepEqual(await (await act()).json(), { name: 'Reading', links: [{ title: 'Book', url: 'https://books.example' }] })
   remote = true
   assert.equal((await act()).status, 502)

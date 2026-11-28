@@ -4,7 +4,7 @@ import { parseWorkspaceDraft, suggestWorkspace } from '@/domain/workspaces'
 import type { WorkspaceDraft } from '@/domain/workspaces'
 import { useWorkspaceStore } from '@/stores/workspaces'
 import { useSettingStore } from '@/stores/setting'
-import { getLocalModelProvider, requestLocalModel } from '@/utils/local-companion'
+import { LocalCompanionError, getLocalModelProvider, requestLocalModel } from '@/utils/local-companion'
 import type { LocalModelProvider } from '@/utils/local-companion'
 
 const settings = useSettingStore()
@@ -84,17 +84,26 @@ function previewLocal() {
 }
 
 async function previewModel() {
+  const confirmedProvider = provider.value
+  if (!confirmedProvider)
+    return
   loading.value = true
   notice.value = ''
   try {
-    const suggestion = parseWorkspaceDraft(await requestLocalModel('workspace', { prompt: intent.value.trim() }))
+    const suggestion = parseWorkspaceDraft(await requestLocalModel('workspace', { prompt: intent.value.trim() }, confirmedProvider))
     if (suggestion)
       edit(suggestion)
     else
       notice.value = t('模型未返回有效的工作空间。每个链接都需要名称和完整的 HTTP(S) 地址。', 'The model returned an invalid workspace. Each link needs a title and an absolute HTTP(S) address.')
   }
-  catch {
-    notice.value = t('无法生成建议，请检查本地服务的模型配置。', 'Could not generate a suggestion. Check the model configuration on your local companion.')
+  catch (error) {
+    if (error instanceof LocalCompanionError && error.code === 'model-changed') {
+      provider.value = await getLocalModelProvider()
+      notice.value = t('模型已更换。请核对接收方后重新发送。', 'The model changed. Review the recipient before sending again.')
+    }
+    else {
+      notice.value = t('无法生成建议，请检查本地服务的模型配置。', 'Could not generate a suggestion. Check the model configuration on your local companion.')
+    }
   }
   finally {
     loading.value = false

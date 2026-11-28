@@ -98,6 +98,7 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
   await page.route('**/api/c2tab/model/organize', (route) => {
     sends++
+    expect(route.request().headers()['x-c2tab-model-provider']).toBe('ollama')
     expect(route.request().postDataJSON()).toEqual({ bookmarks: [{ id: 0, title: 'My link', url: 'https://example.org/my' }] })
     return route.fulfill({ json: sends === 1 ? { groups: [] } : { groups: [{ name: 'Research', bookmarkIds: [0] }], titles: { 0: 'Example' }, tags: { 0: ['reading'] } } })
   })

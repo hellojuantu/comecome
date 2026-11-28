@@ -1,7 +1,7 @@
 export type LocalModelProvider = 'ollama' | 'openai'
 
 export class LocalCompanionError extends Error {
-  constructor(readonly code: 'unavailable' | 'stale' | 'request-failed') {
+  constructor(readonly code: 'unavailable' | 'stale' | 'model-changed' | 'request-failed') {
     super(code)
   }
 }
@@ -23,6 +23,8 @@ async function request(path: string, options?: RequestInit): Promise<unknown> {
   }
   if (response.status === 412)
     throw new LocalCompanionError('stale')
+  if (response.status === 409)
+    throw new LocalCompanionError('model-changed')
   if (!response.headers.get('Content-Type')?.startsWith('application/json'))
     throw new LocalCompanionError('unavailable')
   if (!response.ok)
@@ -45,10 +47,10 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
   return null
 }
 
-export function requestLocalModel(task: 'workspace' | 'organize', payload: unknown): Promise<unknown> {
+export function requestLocalModel(task: 'workspace' | 'organize', payload: unknown, provider: LocalModelProvider): Promise<unknown> {
   return request(`model/${task}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-C2Tab-Model-Provider': provider },
     body: JSON.stringify(payload),
   })
 }
