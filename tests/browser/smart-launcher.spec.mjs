@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const hosts = /https:\/\/(?:www\.google\.com|www\.bing\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
+const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|gemini\.google\.com|claude\.ai|project\.example)\//
 
 async function launch({ page, context }, preferences = {}) {
   await page.addInitScript((settings) => {
@@ -17,7 +17,7 @@ async function launch({ page, context }, preferences = {}) {
         ],
       }],
     }]))
-  }, { locale: 'en', catalogSource: 'global', openInNewTab: false, ...preferences })
+  }, { locale: 'en', catalogSource: 'international', openInNewTab: false, ...preferences })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
   await page.addInitScript(() => {
