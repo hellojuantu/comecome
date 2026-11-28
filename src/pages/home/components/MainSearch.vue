@@ -19,7 +19,7 @@ const placeholder = computed(() => provider.value === 'google'
 const parsed = computed(() => parseLauncherQuery(query.value))
 const bookmarks = computed(() => {
   const search = parsed.value
-  if (search.kind === 'choices' || (search.kind === 'command' && search.command !== 'bookmarks') || !search.term)
+  if ((search.kind !== 'text' && !(search.kind === 'command' && search.command === 'bookmarks')) || !search.term)
     return []
   return searchBookmarks(sites.customCatalog ?? sites.visibleData, search.term, settings.locale)
 })
@@ -38,7 +38,12 @@ const options = computed<Option[]>(() => {
 
   const search = parsed.value
   if (search.kind === 'choices')
-    return search.commands.map(name => ({ kind: 'command', prefix: `@${name} `, label: `@${name}` }))
+    return search.choices.map(choice => ({ kind: 'command', ...choice }))
+
+  if (search.kind === 'action')
+    return search.prompt ? [toolOption(search.provider ?? provider.value, search.prompt)] : []
+  if (search.kind === 'invalidActionTarget')
+    return []
 
   const local = bookmarks.value.map(({ site, category, group }): Option => ({
     kind: 'link',
@@ -67,14 +72,27 @@ const submitLabel = computed(() => {
     return selected.value.label
   if (search.kind === 'command' && search.command !== 'bookmarks')
     return destinations[search.command].label
+  if (search.kind === 'action')
+    return destinations[search.provider ?? provider.value].label
   if (search.kind !== 'text' || search.intent === 'bookmarks')
     return t('搜索', 'Search')
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
 })
 const hint = computed(() => {
-  if (!active.value || !query.value.trim() || options.value.length)
+  if (!active.value || options.value.length)
     return ''
+  if (!query.value.trim())
+    return t('输入 @ 选择平台，输入 / 选择操作。', 'Type @ for destinations or / for actions.')
   const search = parsed.value
+  if (search.kind === 'choices' && search.marker === '/')
+    return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
+  if (search.kind === 'invalidActionTarget')
+    return t('请选择一个平台来使用 / 操作。', 'Choose a destination before using a / action.')
+  if (search.kind === 'action' && !search.prompt) {
+    if (search.name === 'translate')
+      return t('输入要翻译的文字。默认译为英语，可用 --to French: 指定目标语言。', 'Add text to translate into English, or use --to French: followed by your text.')
+    return t(`在 /${search.name} 后输入内容。`, `Add text after /${search.name}.`)
+  }
   if (search.kind === 'choices')
     return t('没有这个指令。输入 @ 查看指令。', 'Unknown command. Type @ to see commands.')
   if (search.kind === 'command' && !search.term)
@@ -119,9 +137,9 @@ function submit() {
     return
   }
   const search = parsed.value
-  if (search.kind === 'choices')
+  if (search.kind === 'choices' || search.kind === 'invalidActionTarget')
     return
-  if (search.kind === 'command' || search.intent === 'bookmarks') {
+  if (search.kind === 'command' || search.kind === 'action' || search.intent === 'bookmarks') {
     if (options.value[0])
       choose(options.value[0])
     return
@@ -148,6 +166,9 @@ useEventListener('keydown', (event: KeyboardEvent) => {
   const focusShortcut = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
   if (focusShortcut || (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey)) {
     event.preventDefault()
+    if (event.key === '/' && !query.value.trim())
+      query.value = '/'
+    active.value = true
     input.value?.focus()
   }
 })

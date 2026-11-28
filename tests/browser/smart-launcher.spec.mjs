@@ -17,7 +17,7 @@ async function launch({ page, context }, preferences = {}) {
         ],
       }],
     }]))
-  }, { locale: 'en', catalogSource: 'international', openInNewTab: false, ...preferences })
+  }, { locale: 'en', catalogSource: 'global', openInNewTab: false, ...preferences })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
   await page.addInitScript(() => {
@@ -47,7 +47,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   await expect(picker).toHaveValue('chatgpt')
   await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Google'])
   await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
-  await page.keyboard.press('/')
+  await page.keyboard.press('Control+k')
   await expect(input).toBeFocused()
   await expect(page.getByRole('listbox')).toBeHidden()
   await picker.selectOption('claude')
@@ -93,7 +93,7 @@ for (const [id, label, action, host, path] of [
 
 test('keyboard users can switch the destination and send the existing question', async ({ page, context }) => {
   const { input, picker } = await launch({ page, context })
-  await page.keyboard.press('/')
+  await page.keyboard.press('Control+k')
   await input.fill('nearest library')
   await page.keyboard.press('Shift+Tab')
   await expect(picker).toBeFocused()
@@ -227,4 +227,70 @@ test('the submit button opens a new tab with the question when new tabs are enab
   await page.getByRole('button', { name: 'Ask ChatGPT', exact: true }).click()
   await expect(await popup).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
   await expect(page).toHaveURL(/\/$/)
+})
+
+test('the keyboard / shortcut lists actions and runs summarize on the active provider', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
+  await picker.selectOption('claude')
+  await input.blur()
+  await page.keyboard.press('/')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('/')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['/summarize', '/translate', '/compare'])
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(input).toHaveValue('/summarize ')
+  await input.press('Enter')
+  await expect(page.getByRole('status')).toContainText('Add text after /summarize')
+  expect(outbound).toEqual([])
+  await input.fill('/summarize R&D + C#')
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.pathname === '/new' && url.searchParams.get('q') === 'Summarize the following text:\n\nR&D + C#')
+  expect(clipboard).toEqual([])
+})
+
+test.describe('mobile actions', () => {
+  test.use({ hasTouch: true })
+
+  test('touch discovery and a platform-prefixed action use the same list', async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+    await input.tap()
+    await expect(page.getByRole('status')).toHaveText('Type @ for destinations or / for actions.')
+    await input.fill('@gemini /com')
+    const choice = page.getByRole('option', { name: '/compare' })
+    await expect(choice).toBeInViewport()
+    await choice.tap()
+    await expect(input).toHaveValue('@gemini /compare ')
+    await input.fill('@gemini /compare A & B')
+    expect(outbound).toEqual([])
+    const popup = page.waitForEvent('popup')
+    await input.press('Enter')
+    await expect(await popup).toHaveURL(url => url.hostname === 'gemini.google.com' && url.pathname === '/app' && url.searchParams.get('q') === 'Compare the following items and explain their key differences:\n\nA & B')
+    await expect(picker).toHaveValue('chatgpt')
+    expect(clipboard).toEqual([])
+  })
+})
+
+for (const [argument, language] of [['你好', 'English'], ['--to Brazilian Portuguese: 你好', 'Brazilian Portuguese']]) {
+  test(`/translate sends the specified text and target language (${language})`, async ({ page, context }) => {
+    const { input } = await launch({ page, context })
+    await input.fill(`/translate ${argument}`)
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === `Translate the following text into ${language}:\n\n你好`)
+  })
+}
+
+test('incomplete and unknown actions retain the input without an external request', async ({ page, context }) => {
+  const { input, outbound, clipboard } = await launch({ page, context })
+  for (const value of ['/compare', '/mystery do something', '/translate --to Spanish:', '@gemini /translate', '@claude /unknown text', '@github /compare A B']) {
+    await input.fill(value)
+    await input.press('Enter')
+    await expect(page.getByRole('status')).toBeVisible()
+    await expect(input).toHaveValue(value)
+    await expect(page).toHaveURL('/')
+  }
+  expect(outbound).toEqual([])
+  expect(clipboard).toEqual([])
 })
