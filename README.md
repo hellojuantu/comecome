@@ -1,7 +1,7 @@
 
 # ComeCome
 
-[ComeCome](https://dock.xbarry.com/) is a minimal browser start page for searching the web and organizing bookmarks.
+[ComeCome](https://comecome-web.pages.dev/) is a minimal browser start page for searching the web and organizing bookmarks.
 
 ![ComeCome home page](public/img/index.png)
 
