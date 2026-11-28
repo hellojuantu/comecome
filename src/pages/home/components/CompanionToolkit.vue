@@ -3,12 +3,11 @@ import { readSiteTree } from '@/domain/site-tree'
 import type { Category } from '@/types'
 import {
   LocalCompanionError,
-  getLocalModelProvider,
+  getLocalCompanionStatus,
   isLocalCompanionOrigin,
   readSharedCatalog,
   writeSharedCatalog,
 } from '@/utils/local-companion'
-import type { LocalModelProvider } from '@/utils/local-companion'
 
 interface SharedCatalog {
   catalog: Category[] | null
@@ -18,8 +17,7 @@ interface SharedCatalog {
 const settings = useSettingStore()
 const { t } = settings
 const site = useSiteStore()
-const local = isLocalCompanionOrigin()
-const provider = ref<LocalModelProvider | null>(null)
+const connection = ref<'checking' | 'setup' | 'ready'>(isLocalCompanionOrigin() ? 'checking' : 'setup')
 const shared = shallowRef<SharedCatalog>()
 const pending = ref(false)
 const showAll = ref(false)
@@ -34,8 +32,8 @@ const rows = computed(() => shared.value?.catalog?.flatMap(category =>
 const previewRows = computed(() => showAll.value ? rows.value : rows.value.slice(0, 20))
 
 onMounted(async () => {
-  if (local)
-    provider.value = await getLocalModelProvider()
+  if (connection.value === 'checking')
+    connection.value = await getLocalCompanionStatus() ? 'ready' : 'setup'
 })
 
 function decodeShared(value: unknown): SharedCatalog {
@@ -58,6 +56,10 @@ async function run(action: () => Promise<void>) {
     if (error instanceof LocalCompanionError && error.code === 'stale') {
       shared.value = undefined
       status.value = t('共享目录已更新。请重新读取后再试。', 'The shared catalog changed. Read it again before saving.')
+    }
+    else if (error instanceof LocalCompanionError && error.code === 'unavailable') {
+      shared.value = undefined
+      connection.value = 'setup'
     }
     else {
       status.value = t('无法访问本机桥接服务。请确认服务已启动。', 'The local companion is unavailable. Check that it is running.')
@@ -123,26 +125,17 @@ function stopSharing() {
         {{ t('本机连接', 'Local connections') }}
       </h2>
     </header>
-    <p v-if="!local" class="tool-description">
-      {{ t('在本机运行 C2Tab 后，即可连接模型或授权 MCP 客户端访问共享目录。', 'Run C2Tab locally to connect a model or share a catalog with an MCP client.') }}
+    <p v-if="connection === 'checking'" class="tool-description" role="status">
+      {{ t('正在检查本机服务…', 'Checking the local companion…') }}
+    </p>
+    <p v-else-if="connection === 'setup'" class="tool-description">
+      {{ t('要与桌面 AI 助手共享书签，请按指南启动本机服务，并在它提供的地址打开 C2Tab。', 'To share bookmarks with a desktop AI app, start the local companion and open C2Tab at its address.') }}
     </p>
     <template v-else>
       <section class="companion-section">
-        <h3>{{ t('模型', 'Model') }}</h3>
-        <p v-if="provider === 'ollama'" class="tool-description">
-          {{ t('Ollama 在本机运行。', 'Ollama is connected on this device.') }}
-        </p>
-        <p v-else-if="provider === 'openai'" class="tool-description">
-          {{ t('已连接 OpenAI。只有发起模型操作时，才会发送该次请求的数据。', 'OpenAI is connected. It receives data only when you request a model action.') }}
-        </p>
-        <p v-else class="tool-description">
-          {{ t('当前没有连接模型。', 'No model is connected.') }}
-        </p>
-      </section>
-      <section class="companion-section">
         <h3>{{ t('共享目录', 'Shared catalog') }}</h3>
         <p class="tool-description">
-          {{ t('MCP 客户端只能读取这里共享的书签副本。你可以在应用前预览它的改动。', 'MCP clients use a separate copy of the bookmarks you share here. Review their changes before applying them.') }}
+          {{ t('已连接的桌面 AI 助手可以通过 MCP 读取和修改这份书签副本。', 'Your connected desktop AI app can read and edit the shared copy of your bookmarks through MCP.') }}
         </p>
         <div class="tool-actions">
           <button class="tool-button" type="button" :disabled="pending || !site.customCatalog" @click="share">
@@ -157,6 +150,9 @@ function stopSharing() {
         <h3>{{ t('共享目录预览', 'Shared catalog preview') }}</h3>
         <p class="tool-description">
           {{ t(`${rows.length} 个书签`, `${rows.length} bookmarks`) }}
+        </p>
+        <p class="tool-description">
+          {{ t('请先核对共享副本。应用后，这份副本将替换浏览器中整个自定义目录。', 'Review the shared copy before applying it. It will replace your entire custom catalog in this browser.') }}
         </p>
         <ul class="companion-bookmarks">
           <li v-for="(row, index) in previewRows" :key="index">

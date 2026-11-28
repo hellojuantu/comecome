@@ -32,19 +32,23 @@ async function request(path: string, options?: RequestInit): Promise<unknown> {
   return response.json()
 }
 
-export async function getLocalModelProvider(): Promise<LocalModelProvider | null> {
+export async function getLocalCompanionStatus(): Promise<{ provider: LocalModelProvider | null } | null> {
   try {
     const status = await request('status')
     if (typeof status === 'object' && status !== null && 'provider' in status) {
       const provider = status.provider
-      if (provider === 'ollama' || provider === 'openai')
-        return provider
+      if (provider === null || provider === 'ollama' || provider === 'openai')
+        return { provider }
     }
   }
   catch {
-    // Model actions are optional when running the public site or a plain Vite preview.
+    // A static build also runs on loopback without the companion.
   }
   return null
+}
+
+export async function getLocalModelProvider(): Promise<LocalModelProvider | null> {
+  return (await getLocalCompanionStatus())?.provider ?? null
 }
 
 export function requestLocalModel(task: 'organize', payload: unknown, provider: LocalModelProvider): Promise<unknown> {
