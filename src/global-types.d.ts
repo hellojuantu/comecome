@@ -1,4 +1,4 @@
-import { LoadingBarProviderInst, DialogProviderInst, MessageProviderInst, NotificationProviderInst } from 'naive-ui';
+import { MessageProviderInst } from 'naive-ui';
 import { HTMLAttributes } from 'vue'
 
 
@@ -12,9 +12,6 @@ declare module 'vue' {
 
 declare global {
   interface Window {
-    $loadingBar: LoadingBarProviderInst
-    $dialog: DialogProviderInst
     $message: MessageProviderInst
-    $notification: NotificationProviderInst
   }
 }

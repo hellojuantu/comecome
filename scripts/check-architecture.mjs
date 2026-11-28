@@ -17,6 +17,12 @@ const forbidden = [
   'setSiteIndex',
   'getCommonProps',
   'item.value.s',
+  'useDialog',
+  'useLoadingBar',
+  'useNotification',
+  '$dialog',
+  '$loadingBar',
+  '$notification',
 ]
 
 function filesUnder(dir) {
@@ -66,6 +72,10 @@ for (const name of readdirSync(engineDir)) {
 
 if (existsSync(join(src, 'pages/setting')))
   failures.push('src/pages/setting duplicates the home setting route')
+
+const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'utf8')
+if (!provider.includes('useMessage'))
+  failures.push('toast messages must stay on the message provider')
 
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
 if (!home.includes('"name": "setting"'))

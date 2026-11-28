@@ -2,10 +2,7 @@
 import {
   darkTheme,
   dateZhCN,
-  useDialog,
-  useLoadingBar,
   useMessage,
-  useNotification,
   zhCN,
 } from 'naive-ui'
 
@@ -30,10 +27,7 @@ const themeOverrides = computed(() => {
 })
 
 function setupNaiveTools() {
-  window.$loadingBar = useLoadingBar()
-  window.$dialog = useDialog()
   window.$message = useMessage()
-  window.$notification = useNotification()
 }
 
 const NaiveProviderContent = defineComponent({
@@ -55,15 +49,9 @@ const NaiveProviderContent = defineComponent({
     preflight-style-disabled
     style="position: relative;"
   >
-    <n-loading-bar-provider>
-      <n-dialog-provider>
-        <n-notification-provider>
-          <n-message-provider>
-            <slot />
-            <NaiveProviderContent />
-          </n-message-provider>
-        </n-notification-provider>
-      </n-dialog-provider>
-    </n-loading-bar-provider>
+    <n-message-provider>
+      <slot />
+      <NaiveProviderContent />
+    </n-message-provider>
   </n-config-provider>
 </template>
