@@ -18,17 +18,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function readBackup(json: string, readSettings: (value: unknown) => Settings): Backup {
   const raw: unknown = JSON.parse(json)
-  if (!isRecord(raw) || !isRecord(raw.settings) || ('version' in raw && raw.version !== 2))
+  if (!isRecord(raw) || !isRecord(raw.settings) || raw.version !== 2)
     throw new Error('Invalid C2Tab backup')
 
-  const data = (raw.version === 2 && raw.data === null) ? null : readSiteTree(raw.data)
+  const data = raw.data === null ? null : readSiteTree(raw.data)
   if (data === undefined)
     throw new Error('Invalid C2Tab backup')
 
   const savedSettings = raw.settings
-  // Before version 2 the exported tree was the user's saved bookmark collection.
-  const settings = readSettings(raw.version === 2 ? savedSettings : { ...savedSettings, catalogSource: 'custom' })
-  if (raw.version === 2 && Object.entries(settings).some(([key, value]) => Object.hasOwn(savedSettings, key) && savedSettings[key] !== value))
+  const settings = readSettings(savedSettings)
+  if (Object.entries(settings).some(([key, value]) => Object.hasOwn(savedSettings, key) && savedSettings[key] !== value))
     throw new Error('Invalid C2Tab backup settings')
 
   return { version: 2, data, settings }

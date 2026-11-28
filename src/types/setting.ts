@@ -1,15 +1,12 @@
 export type Language = 'zh-CN' | 'en'
-export type BuiltInCatalogSource = 'mainland' | 'global'
-export type CatalogSource = BuiltInCatalogSource | 'custom'
+export type CatalogSource = 'global' | 'custom'
 
 export interface Settings {
-  catalogSource: CatalogSource | 'language'
+  catalogSource: CatalogSource
   locale: Language | 'auto'
-  autocomplete: boolean
   openInNewTab: boolean
   showBanner: boolean
   theme: string
-  search: string
   iconStyle: string
   siteStyle: string
 }
@@ -23,22 +20,9 @@ export interface SettingItem<T> {
 export interface Theme {
   primaryC: string
   primaryLightC: string
-  primaryDarkC: string
   siteHoverC: string
-  settingBorderC: string
-  settingGroupBgC: string
   bgC: string
   mainBgC: string
-  buttonC: string
-  categoryC: string
-}
-
-export interface Search {
-  name: string
-  enName: string
-  url: string
-  key: string
-  favicon: string
 }
 
 export interface IconStyle {

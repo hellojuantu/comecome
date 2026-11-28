@@ -1,0 +1,336 @@
+import { expect, test } from '@playwright/test'
+import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
+
+const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
+
+async function launch({ page, context }, preferences = {}, additionalSites = []) {
+  await page.addInitScript(({ settings, additionalSites }) => {
+    localStorage.setItem('settings', JSON.stringify(settings))
+    localStorage.setItem('cache', JSON.stringify([{
+      id: 1,
+      name: 'Work',
+      groupList: [{
+        id: 2,
+        name: 'Projects',
+        siteList: [
+          { id: 3, name: 'Private Atlas', url: 'https://project.example/atlas' },
+          { id: 4, name: 'Vercel', url: 'https://vercel.com/' },
+          ...additionalSites,
+        ],
+      }],
+    }]))
+  }, { settings: { locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }, additionalSites })
+  const clipboard = []
+  await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: text => window.recordClipboard(text) })
+  })
+  const outbound = []
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    const url = request.url()
+    if (hosts.test(url) || (new URL(url).protocol === 'https:' && ['fetch', 'xhr', 'script'].includes(request.resourceType()))) {
+      outbound.push(url)
+      await route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
+    }
+    else {
+      await route.continue()
+    }
+  })
+  await page.goto('/')
+  const search = page.getByRole('search')
+  return { input: search.locator('input[role="combobox"]'), picker: search.locator('select'), outbound, clipboard }
+}
+
+test('the left selector starts on ChatGPT and empty Enter opens the selected home page', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+  await expect(picker).toHaveAccessibleName('Destination')
+  await expect(picker).toHaveValue('chatgpt')
+  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
+  const icon = page.getByRole('search').locator('.provider-icon')
+  await expect(icon).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#chatgpt\.com$/)
+  await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
+  const chatgptIcon = await icon.screenshot()
+  await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(input).toBeFocused()
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await picker.selectOption('claude')
+  await expect(icon).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#claude\.ai$/)
+  await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
+  expect((await icon.screenshot()).equals(chatgptIcon)).toBe(false)
+  await expect(input).toHaveAccessibleName('Ask Claude')
+  expect(outbound).toEqual([])
+  const popup = page.waitForEvent('popup')
+  await input.press('Enter')
+  await expect(await popup).toHaveURL('https://claude.ai/')
+  await expect(page).toHaveURL(/\/$/)
+  expect(clipboard).toEqual([])
+  await page.reload()
+  await expect(picker).toHaveValue('chatgpt')
+})
+
+for (const [id, label, action, host, path] of [
+  ['claude', 'Claude', 'Ask Claude', 'claude.ai', '/new'],
+  ['perplexity', 'Perplexity', 'Ask Perplexity', 'www.perplexity.ai', '/search'],
+  ['google', 'Google', 'Search Google', 'www.google.com', '/search'],
+]) {
+  test(`changing to ${label} keeps the question and opens its URL on Enter`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const { input, picker, outbound, clipboard } = await launch({ page, context })
+    const term = 'C++ & coffee #1 下午'
+    await input.fill(term)
+    await picker.selectOption(id)
+    await expect(input).toHaveValue(term)
+    await expect(input).toHaveAccessibleName(action)
+    await expect(input).toHaveAttribute('placeholder', action)
+    await expect(page.getByRole('button', { name: action, exact: true })).toBeVisible()
+    const field = await input.boundingBox()
+    const control = await picker.boundingBox()
+    expect(control.x + control.width).toBeLessThanOrEqual(field.x + 1)
+    expect(field.width).toBeGreaterThan(70)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    expect(outbound).toEqual([])
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.hostname === host && url.pathname === path && url.searchParams.get('q') === term)
+    expect(outbound).toHaveLength(1)
+    expect(clipboard).toEqual([])
+  })
+}
+
+test('keyboard users can switch the destination and send the existing question', async ({ page, context }) => {
+  const { input, picker } = await launch({ page, context })
+  await page.keyboard.press('Control+k')
+  await input.fill('nearest library')
+  await page.keyboard.press('Shift+Tab')
+  await expect(picker).toBeFocused()
+  await page.keyboard.press('p')
+  await expect(picker).toHaveValue('perplexity')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'www.perplexity.ai' && url.searchParams.get('q') === 'nearest library')
+})
+
+for (const locale of ['en', 'zh-CN']) {
+  test(`Enter sends the complete question directly to ChatGPT (${locale})`, async ({ page, context }) => {
+    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale, catalogSource: 'custom' })
+    await expect(picker).toHaveAccessibleName(locale === 'en' ? 'Destination' : '目标平台')
+    await expect(input).toHaveAccessibleName(locale === 'en' ? 'Ask ChatGPT' : '问 ChatGPT')
+    const term = 'Plan dinner & compare C++ #1 中文'
+    await input.fill(term)
+    await expect(page.getByRole('listbox')).toBeHidden()
+    // Give any debounced completion request time to reach the network.
+    await page.waitForTimeout(350)
+    expect(outbound).toEqual([])
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === term)
+    expect(outbound).toHaveLength(1)
+    expect(clipboard).toEqual([])
+  })
+}
+
+test('a technical question offers GitHub and a keyboard choice opens the matching repositories', async ({ page, context }) => {
+  const { input } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  const term = 'Java 25 virtual thread 最佳实践'
+  await input.fill(term)
+  await expect(choices).toHaveText(['GitHub'])
+  await input.press('ArrowDown')
+  await expect(choices.first()).toHaveAttribute('aria-selected', 'true')
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
+})
+
+test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
+  await picker.selectOption('claude')
+  await input.fill('Explain @ver')
+  const choices = page.getByRole('listbox').getByRole('option')
+  await expect(choices).toHaveCount(1)
+  await expect(choices.first()).toContainText('Vercel')
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(input).toHaveValue('Explain @Vercel ')
+  await expect(page).toHaveURL('/')
+  expect(outbound).toEqual([])
+  await input.type('deployment')
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === 'Explain [Vercel](https://vercel.com/) deployment')
+  expect(outbound).toHaveLength(1)
+  expect(clipboard).toEqual([])
+})
+
+test('a mention switches Google to ChatGPT and retains the requested action', async ({ page, context }) => {
+  const { input, picker, outbound } = await launch({ page, context })
+  await picker.selectOption('google')
+  await input.fill('Summarize @ver')
+  await page.getByRole('listbox').getByRole('option').filter({ hasText: 'Vercel' }).click()
+  await expect(picker).toHaveValue('chatgpt')
+  await expect(input).toHaveValue('Summarize @Vercel ')
+  await input.type('and explain deployment')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Summarize [Vercel](https://vercel.com/) and explain deployment' && !url.searchParams.has('hints'))
+})
+
+test('mention results follow the active directory and send the requested task', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, { catalogSource: 'global' })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@private')
+  await expect(choices.filter({ hasText: 'Private Atlas' })).toHaveCount(0)
+  await input.fill('@x')
+  await choices.filter({ has: page.getByText('X', { exact: true }) }).click()
+  await expect(input).toHaveValue('@X ')
+  await input.pressSequentially('explain how Lists work')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[X](https://x.com/) explain how Lists work')
+})
+
+test('bare @ lists active catalog bookmarks and Escape dismisses the results', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@')
+  await expect(choices).toHaveCount(2)
+  await expect(choices.nth(0)).toContainText('Private Atlas')
+  await expect(choices.nth(1)).toContainText('Vercel')
+  await input.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(input).toHaveValue('@')
+  expect(outbound).toEqual([])
+})
+
+test('multiple inline mentions retain their text and become links when sent', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('Compare @ver')
+  await choices.filter({ hasText: 'Vercel' }).click()
+  await input.type('and @pri')
+  await choices.filter({ hasText: 'Private Atlas' }).click()
+  await expect(input).toHaveValue('Compare @Vercel and @Private Atlas ')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Compare [Vercel](https://vercel.com/) and [Private Atlas](https://project.example/atlas)')
+})
+
+test('removing one of two same-title mentions keeps only the selected URL', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, {}, [
+    { id: 5, name: 'Guide', url: 'https://alpha.example/guide' },
+    { id: 6, name: 'Guide', url: 'https://beta.example/guide' },
+  ])
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('@gui')
+  await choices.filter({ hasText: 'alpha.example' }).click()
+  await input.pressSequentially('@gui')
+  await choices.filter({ hasText: 'beta.example' }).click()
+  await expect(input).toHaveValue('@Guide @Guide ')
+  await input.evaluate(field => field.setSelectionRange(0, 7))
+  await input.press('Backspace')
+  await input.press('End')
+  expect(outbound).toEqual([])
+  await input.press('Enter')
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[Guide](https://beta.example/guide)')
+})
+
+for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
+  test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
+    const { input, picker, outbound } = await launch({ page, context })
+    await picker.selectOption('claude')
+    await input.fill(term)
+    expect(outbound).toEqual([])
+    await input.press('Enter')
+    await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === term)
+  })
+}
+
+test('asking for a personal bookmark keeps even an unmatched query local', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  await input.fill('find my saved private project not in the catalog')
+  await input.press('Enter')
+  await expect(page.getByRole('status')).toContainText('No matching bookmarks')
+  await expect(page).toHaveURL('/')
+  expect(outbound).toEqual([])
+  await input.fill('find my saved Private Atlas')
+  await input.press('Enter')
+  await expect(page).toHaveURL('https://project.example/atlas')
+})
+
+test('natural bookmark queries search the saved catalog privately', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context })
+  const choices = page.getByRole('listbox').getByRole('option')
+  await input.fill('帮我找那个部署静态网站的工具')
+  await expect(choices).toHaveCount(1)
+  await expect(choices.first()).toContainText('Vercel')
+  await input.fill('Private Atlas')
+  await expect(choices.filter({ hasText: 'Private Atlas' })).toContainText('Work · Projects')
+  expect(outbound).toEqual([])
+})
+
+test('the submit button opens a new tab with the question when new tabs are enabled', async ({ page, context }) => {
+  const { input } = await launch({ page, context }, { openInNewTab: true })
+  await input.fill('lunch ideas')
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Ask ChatGPT', exact: true }).click()
+  await expect(await popup).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('the body / shortcut opens the local action menu; Enter selects the highlighted action', async ({ page, context }) => {
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
+  await picker.selectOption('google')
+  await input.blur()
+  await page.keyboard.press('/')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('/')
+  const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+  await expect(choices).toHaveText(['/addAdd a bookmark', '/settingsOpen preferences'])
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(choices).toHaveCount(0)
+  expect(outbound).toEqual([])
+  expect(clipboard).toEqual([])
+})
+
+test('add hands the bookmark form an empty string or the full URL', () => {
+  const url = 'https://example.org/docs?q=C%2B%2B&lang=en#intro'
+  expect(parseLauncherQuery('/add')).toEqual({ kind: 'actions', names: ['add'], argument: '' })
+  expect(parseLauncherQuery(`/add ${url}`)).toEqual({ kind: 'actions', names: ['add'], argument: url })
+  expect(parseLauncherQuery('/settings')).toEqual({ kind: 'actions', names: ['settings'], argument: '' })
+})
+
+test.describe('mobile actions', () => {
+  test.use({ hasTouch: true })
+
+  test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const { input, outbound, clipboard } = await launch({ page, context })
+    await input.tap()
+    await expect(page.getByRole('status')).toBeVisible()
+    await input.fill('@')
+    const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+    await expect(choices).toHaveCount(2)
+    await choices.filter({ hasText: 'Vercel' }).tap()
+    await expect(input).toHaveValue('@Vercel ')
+    await input.fill('/s')
+    await expect(choices).toHaveText(['/settingsOpen preferences'])
+    await choices.first().tap()
+    await expect(page).toHaveURL('/setting')
+    await expect(page.getByRole('link', { name: 'Preferences', exact: true })).toBeVisible()
+    expect(outbound).toEqual([])
+    expect(clipboard).toEqual([])
+  })
+})
+
+test('retired, unknown and invalid actions stay local', async ({ page, context }) => {
+  const { input, outbound, clipboard } = await launch({ page, context })
+  for (const value of ['/summarize private notes', '/compare A B', '/translate secret', '/mystery', '/settings extra']) {
+    await input.fill(value)
+    await input.press('Enter')
+    await expect(page.getByRole('status')).toBeVisible()
+    await expect(input).toHaveValue(value)
+    await expect(page).toHaveURL('/')
+  }
+  expect(outbound).toEqual([])
+  expect(clipboard).toEqual([])
+})

@@ -8,8 +8,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node scripts/check-favicons.mjs",
+    "companion": "node companion/server.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs && node scripts/check-site-tree.mjs && node scripts/check-catalog.mjs && node scripts/check-preset.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node --test scripts/check-imports.test.mjs && node scripts/check-favicons.mjs && node scripts/check-bookmark-search.mjs",
     "check:browser": "playwright test",
+    "check:companion": "node --test companion/companion.test.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky install"
@@ -17,10 +19,8 @@
   "dependencies": {
     "@vueuse/components": "^10.1.2",
     "@vueuse/core": "^10.0.2",
-    "axios": "^1.4.0",
-    "axios-jsonp": "^1.0.4",
     "pinia": "^2.0.32",
-    "vue": "^3.2.47",
+    "vue": "^3.5.46",
     "vue-router": "^4.1.6",
     "vuedraggable": "^4.1.0"
   },
@@ -41,7 +41,6 @@
     "unocss-preset-scalpel": "^1.2.6",
     "unplugin-auto-import": "^0.15.2",
     "unplugin-vue-components": "^0.24.1",
-    "unplugin-vue-macros": "^2.0.0",
     "vite": "^4.3.5",
     "vite-plugin-pages": "^0.29.0"
   }

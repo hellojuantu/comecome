@@ -1,36 +1,83 @@
 <script setup lang="ts">
+import { useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
-import { iconStyleList, searchList, siteStyleList, themeList } from '@/utils'
+import { initialSettings } from '@/domain/preset'
+import type { Settings } from '@/types'
+import { iconStyleList, siteStyleList, themeList } from '@/utils'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
 const router = useRouter()
-const draft = reactive({ ...settingStore.settings })
-watch(() => ({ ...settingStore.settings }), saved => Object.assign(draft, saved))
+const message = useMessage()
+const saving = ref(false)
+let active = true
+onBeforeUnmount(() => {
+  active = false
+})
+let baseline = settingStore.readSavedSettings()
+const draft = reactive({ ...baseline })
+watch(() => settingStore.settings, (saved) => {
+  baseline = { ...saved }
+  Object.assign(draft, saved)
+})
 
-function save() {
-  if (draft.catalogSource === 'custom')
-    siteStore.startCustomCatalog()
-  settingStore.setSettings(draft)
-  router.push('/')
+async function save() {
+  if (saving.value)
+    return
+  const changedFields = Object.entries(draft).filter(([key, value]) => value !== baseline[key as keyof Settings])
+  const changes = Object.fromEntries(changedFields)
+  saving.value = true
+  try {
+    await siteStore.savePreferences(changes)
+    if (active)
+      await router.push('/')
+  }
+  catch {
+    if (active)
+      message.error(t('无法在此浏览器中保存偏好设置。', 'Your browser could not save these preferences.'))
+  }
+  finally {
+    saving.value = false
+  }
 }
+
+async function restoreDefaults() {
+  if (saving.value || !window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?')))
+    return
+  saving.value = true
+  try {
+    await siteStore.restoreSavedState(undefined, initialSettings())
+    if (active) {
+      message.success(t('已恢复默认设置。', 'Defaults restored.'))
+      await router.push('/')
+    }
+  }
+  catch {
+    if (active)
+      message.error(t('无法在此浏览器中恢复默认设置。', 'This browser could not restore the defaults.'))
+  }
+  finally {
+    saving.value = false
+  }
+}
+
 const languageOptions = computed(() => [
   { label: t('跟随系统', 'System language'), value: 'auto' },
   { label: '简体中文', value: 'zh-CN' },
   { label: 'English', value: 'en' },
 ])
 const catalogSources = computed(() => [
-  { label: t('跟随界面语言', 'Match display language'), value: 'language' },
-  { label: t('中国大陆', 'Mainland China'), value: 'mainland' },
-  { label: t('国际', 'Global'), value: 'global' },
+  { label: t('默认', 'Default'), value: 'global' },
   { label: t('自定义', 'Custom'), value: 'custom' },
 ])
 
 function setCatalogSource(source: string) {
-  if (source === 'language' || source === 'mainland' || source === 'global' || source === 'custom')
+  if (source === 'global' || source === 'custom')
     draft.catalogSource = source
 }
 
@@ -46,24 +93,14 @@ function choices(items: { name: string; enName: string }[]) {
   }))
 }
 
-const searchOptions = computed(() => [
-  { label: t('按访问地区选择', 'Automatic by region'), value: 'auto' },
-  ...choices(searchList),
-])
-
 function setLocale(value: string) {
   if (value === 'auto' || value === 'zh-CN' || value === 'en')
     draft.locale = value
 }
-
-const searchSwitches = computed(() => [
-  { key: 'autocomplete', label: t('搜索时显示联想词', 'Show search suggestions') },
-  { key: 'openInNewTab', label: t('在新标签页打开链接', 'Open links in a new tab') },
-] as const)
 </script>
 
 <template>
-  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')">
+  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')" :aria-busy="saving" :inert="saving">
     <div class="preference-groups">
       <section aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">
@@ -72,38 +109,36 @@ const searchSwitches = computed(() => [
         <SettingSelection :model-value="draft.locale" :title="t('界面语言', 'Interface language')" :options="languageOptions" @update:model-value="setLocale" />
         <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeList)" />
         <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="colorModeOptions" />
+      </section>
+
+      <section aria-labelledby="links-heading">
+        <h2 id="links-heading">
+          {{ t('书签与链接', 'Bookmarks & links') }}
+        </h2>
+        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
+        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
+          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
+        </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconStyleList)" />
         <label class="switch-row">
           <span>{{ t('显示首页横幅', 'Show the home banner') }}</span>
           <input v-model="draft.showBanner" type="checkbox" role="switch">
         </label>
-      </section>
-
-      <section aria-labelledby="search-heading">
-        <h2 id="search-heading">
-          {{ t('搜索与链接', 'Search & links') }}
-        </h2>
-        <SettingSelection v-model="draft.search" :title="t('默认搜索引擎', 'Default search engine')" :options="searchOptions" />
-        <label v-for="item in searchSwitches" :key="item.key" class="switch-row">
-          <span>{{ item.label }}</span>
-          <input v-model="draft[item.key]" type="checkbox" role="switch">
+        <label class="switch-row">
+          <span>{{ t('在新标签页打开链接', 'Open links in a new tab') }}</span>
+          <input v-model="draft.openInNewTab" type="checkbox" role="switch">
         </label>
       </section>
     </div>
 
-    <div class="preference-data">
-      <section aria-labelledby="catalog-heading">
-        <h3 id="catalog-heading">
-          {{ t('站点目录', 'Bookmark catalog') }}
-        </h3>
-        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
-        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
-          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
-        </p>
-      </section>
-      <BackupSettings />
-    </div>
-    <SettingsActions @save="save" />
+    <BackupSettings class="preference-backup" />
+    <SettingsActions :saving="saving" @save="save">
+      <template #context>
+        <button class="settings-context-action" type="button" @click="restoreDefaults">
+          <span i-carbon:reset aria-hidden="true" />{{ t('恢复默认', 'Restore defaults') }}
+        </button>
+      </template>
+    </SettingsActions>
   </section>
 </template>
 
@@ -116,23 +151,20 @@ const searchSwitches = computed(() => [
   font-size: 14px;
   line-height: 1.45;
 }
-.preference-groups,
-.preference-data {
+.preference-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px clamp(32px, 6vw, 88px);
 }
-.preference-groups > section { min-width: 0; }
+.preference-groups > section { min-width: 0; container-type: inline-size; }
 .preference-groups h2 {
   margin: 0 0 10px;
   font-size: 16px;
   font-weight: 650;
   letter-spacing: -.02em;
 }
-.preference-data h3 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
-.catalog-note { margin: 6px 0 0; color: var(--text-c-1); font-size: 14px; }
-.preference-data {
-  align-items: start;
+.catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
+.preference-backup {
   margin-top: 27px;
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -170,14 +202,12 @@ const searchSwitches = computed(() => [
 .switch-row input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 @media (max-width: 720px) {
-  .preference-groups,
-  .preference-data { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .preference-groups > section + section,
-  .preference-data > :last-child {
+  .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .preference-groups > section + section {
     padding-top: 20px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .preference-data { margin-top: 22px; padding-top: 20px; }
+  .preference-backup { margin-top: 22px; padding-top: 20px; }
 }
 @media (forced-colors: active) {
   .switch-row input { appearance: auto; }

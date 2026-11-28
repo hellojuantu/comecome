@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { useMessage } from 'naive-ui'
 import { readBackup, writeBackup } from '@/domain/backup'
-import type { Backup } from '@/domain/backup'
-import { copyPreset } from '@/domain/preset'
-import { normalizeSettings } from '@/stores/setting'
+import { normalizeSettings, useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
+import { useSiteStore } from '@/stores/site'
 
 const settingStore = useSettingStore()
-const message = useMessage()
 const siteStore = useSiteStore()
-const router = useRouter()
 const { t } = settingStore
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
@@ -21,17 +17,12 @@ onBeforeUnmount(() => {
   active = false
 })
 
-function snapshot() {
-  return writeBackup(siteStore.customCatalog, settingStore.settings)
+async function snapshot() {
+  const { catalog, settings } = await siteStore.readSavedState()
+  return writeBackup(catalog, settings)
 }
 
-function apply(data: Backup['data'], settings: Backup['settings']) {
-  siteStore.setCateIndex(0)
-  siteStore.setCustomCatalog(data ?? undefined)
-  settingStore.setSettings(settings)
-}
-
-function restore(json: string) {
+async function restore(json: string) {
   const backup = readBackup(json, normalizeSettings)
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
@@ -41,13 +32,21 @@ function restore(json: string) {
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
   if (active && window.confirm(prompt)) {
-    apply(backup.data, backup.settings)
+    await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
   }
 }
 
-function exportFile() {
-  const url = URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' }))
+async function exportFile() {
+  let json: string
+  try {
+    json = await snapshot()
+  }
+  catch {
+    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
+    return
+  }
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
   const link = document.createElement('a')
   link.download = `C2Tab_${new Date().toISOString().slice(0, 10)}.json`
   link.href = url
@@ -64,18 +63,10 @@ async function importFile() {
   fileInput.value.value = ''
   status.value = ''
   try {
-    restore(await file.text())
+    await restore(await file.text())
   }
   catch {
     status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
-  }
-}
-
-function reset() {
-  if (window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?'))) {
-    apply(null, copyPreset().settings)
-    message.success(t('已恢复默认设置。', 'Defaults restored.'))
-    router.push('/')
   }
 }
 
@@ -99,14 +90,14 @@ async function transfer(action: 'save' | 'load') {
   try {
     const credentials = { ...connection, url: connection.url.trim() }
     if (action === 'save') {
-      const saved = await saveCloudBackup(credentials, snapshot(), () =>
+      const saved = await saveCloudBackup(credentials, await snapshot(), () =>
         active && window.confirm(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
       status.value = saved ? t('已保存加密备份。', 'Encrypted backup saved.') : ''
     }
     else {
       const json = await loadCloudBackup(credentials)
       status.value = ''
-      restore(json)
+      await restore(json)
     }
   }
   catch (error) {
@@ -133,17 +124,14 @@ async function transfer(action: 'save' | 'load') {
         {{ t('导入 JSON', 'Import JSON') }}
       </button>
       <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-      <button class="reset" type="button" @click="reset">
-        {{ t('恢复默认', 'Restore defaults') }}
-      </button>
     </div>
     <details>
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
-      <p>{{ t('在另一台设备填写同一文件地址和口令即可恢复。文件会在浏览器中加密。', 'Restore on another device with the same file URL and passphrase. Your browser encrypts the file.') }}</p>
+      <p>{{ t('在浏览器中加密。恢复时使用同一文件地址和口令。', 'Encrypted in your browser. Use the same URL and passphrase to restore.') }}</p>
       <fieldset :disabled="pending" class="cloud-fields">
         <label class="wide">
           {{ t('WebDAV 文件地址', 'WebDAV file URL') }}
-          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/backups/c2tab.bin">
+          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/c2tab.bin">
         </label>
         <label>
           {{ t('账号（可选）', 'Account (optional)') }}
@@ -178,17 +166,16 @@ async function transfer(action: 'save' | 'load') {
 h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
 .backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 button, input { font: inherit; font-size: 14px; color: inherit; }
-button { border: 1px solid var(--setting-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
-button:hover:enabled { background: var(--setting-group-bg-c); }
+button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
+button:hover:enabled { background: var(--control-hover-c); }
 button:disabled { opacity: .5; cursor: default; }
-button.reset { border-color: transparent; color: var(--text-c-1); }
-details { margin-top: 16px; font-size: 14px; }
+details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
 details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }
 .cloud-fields { margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
 .cloud-fields label { display: grid; gap: 5px; }
 .cloud-fields .wide { grid-column: 1 / -1; }
-input { min-width: 0; padding: 8px 10px; border: 1px solid var(--setting-border-c); border-radius: 7px; background: var(--main-bg-c); }
-:where(input,button,summary):focus-visible { outline: 2px solid var(--primary-c); outline-offset: 2px; }
+input { min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border-c); border-radius: 7px; background: var(--main-bg-c); font-size: 1rem; }
+:where(input,button,summary):focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
 @media (max-width: 520px) { .cloud-fields { grid-template-columns: 1fr; } }
 </style>

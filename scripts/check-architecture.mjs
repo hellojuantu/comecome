@@ -52,7 +52,6 @@ function filesUnder(dir) {
   return found
 }
 
-const presetFile = join(src, 'domain/preset.ts')
 const failures = []
 for (const path of filesUnder(src)) {
   const text = readFileSync(path, 'utf8')
@@ -60,26 +59,10 @@ for (const path of filesUnder(src)) {
     if (text.includes(token))
       failures.push(`${path} still contains ${token}`)
   }
-  if (path !== presetFile && (text.includes('@/preset.json') || text.includes('preset.settings') || text.includes('preset.data')))
-    failures.push(`${path} reads the factory preset directly`)
   if (path.includes('/stores/') && text.includes('JSON.parse('))
     failures.push(`${path} parses stored JSON itself`)
   if (!path.endsWith('/stores/setting.ts') && (text.includes('route.name === \'setting\'') || text.includes('route.path === \'/setting\'')))
     failures.push(`${path} checks the setting route itself`)
-}
-
-const engineDir = join(src, 'utils/search-engine')
-const index = readFileSync(join(engineDir, 'index.js'), 'utf8')
-if (index.includes('function target'))
-  failures.push('search-engine/index.js still builds a search url')
-for (const name of readdirSync(engineDir)) {
-  if (name === 'index.js')
-    continue
-  if (!index.includes(`./${name.replace(/\.js$/, '')}`))
-    failures.push(`${name} is not imported by search-engine/index.js`)
-  const engineText = readFileSync(join(engineDir, name), 'utf8')
-  if (engineText.includes('function target'))
-    failures.push(`${name} still builds a search url`)
 }
 
 if (existsSync(join(src, 'pages/setting')))
@@ -108,10 +91,6 @@ if (!faviconView.includes('referrerpolicy="no-referrer"'))
 const faviconResolver = readFileSync(join(src, 'utils/favicon.ts'), 'utf8')
 if (faviconResolver.includes('iowen') || !faviconResolver.includes('https://0x3.com/icon'))
   failures.push('site icons must use 0x3 and not iowen')
-
-const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
-if (!groups.includes('settingStore.isEditingBookmarks && settingStore.isWhiteTheme'))
-  failures.push('group header chips must stay inside setting mode')
 
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
 if (!home.includes('"name": "setting"'))

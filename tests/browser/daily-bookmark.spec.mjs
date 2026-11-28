@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.use({ locale: 'en-US', timezoneId: 'Asia/Shanghai' })
 
-test('daily bookmarks follow the display language and local date with a custom catalog', async ({ page }) => {
+test('daily bookmarks use the same international picks in both languages and advance at local midnight with a custom catalog', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-27T15:59:00Z') })
   const custom = [{
     id: 1,
@@ -29,6 +29,6 @@ test('daily bookmarks follow the display language and local date with a custom c
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('link', { name: '今日书签 猫啃网' })).toHaveAttribute('href', 'https://www.maoken.com/')
+  await expect(page.getByRole('link', { name: '今日书签 The League' })).toHaveAttribute('href', 'https://www.theleagueofmoveabletype.com/')
   await expect(page.getByRole('link', { name: '我的收藏', exact: true })).toBeVisible()
 })

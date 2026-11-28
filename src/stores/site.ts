@@ -1,5 +1,4 @@
-import type { Category, Group, Site } from '@/types'
-import { filterCatalog, restoreCatalogMetadata } from '@/domain/catalog'
+import type { Category, Group, Settings, Site } from '@/types'
 import { copyPreset } from '@/domain/preset'
 import { parseStoredJson } from '@/domain/stored-json'
 import {
@@ -15,40 +14,57 @@ import {
   updateGroup,
   updateSite,
 } from '@/domain/site-tree'
+import { useSettingStore } from '@/stores/setting'
 
-function loadData(): Category[] | undefined {
-  return readSiteTree(parseStoredJson<unknown>(localStorage.getItem('cache')))
+const catalogKey = 'cache'
+const catalogLock = 'c2tab.catalog'
+
+function persistCatalog(raw: string | null) {
+  if (raw === null)
+    localStorage.removeItem(catalogKey)
+  else
+    localStorage.setItem(catalogKey, raw)
+}
+
+function loadData(raw: string | null): Category[] | undefined {
+  return readSiteTree(parseStoredJson<unknown>(raw))
 }
 
 export const useSiteStore = defineStore('site', () => {
   const settingStore = useSettingStore()
-  const factory = copyPreset().data
-  const builtIn = {
-    mainland: filterCatalog(factory, 'mainland'),
-    global: filterCatalog(factory, 'global'),
-  }
-  const cached = loadData()
-  const customCatalog = ref(cached && restoreCatalogMetadata(cached, factory))
-  if (customCatalog.value !== undefined)
-    settingStore.restoreLegacyCatalogSource()
-  const draft = ref<Category[]>()
-  const visibleData = computed(() => {
-    const source = settingStore.catalogSource
-    return source === 'custom'
-      ? customCatalog.value ?? builtIn[settingStore.languageCatalogSource]
-      : builtIn[source]
-  })
-  const data = computed(() => draft.value ?? visibleData.value)
+  const builtIn = copyPreset().data
+  let catalogCache = localStorage.getItem(catalogKey)
+  const customCatalog = ref(loadData(catalogCache))
+  const draft = ref<{
+    revision: string | null
+    initial: Category[]
+    data: Category[]
+    saving: boolean
+  }>()
+  const savingEdits = computed(() => draft.value?.saving ?? false)
+  const visibleData = computed(() => settingStore.settings.catalogSource === 'custom'
+    ? customCatalog.value ?? builtIn
+    : builtIn)
+  const data = computed(() => draft.value?.data ?? visibleData.value)
   const cateIndex = ref(0)
   const currentCateData = computed(() => data.value[cateIndex.value] ?? { groupList: [] })
 
   watch(() => settingStore.isEditingBookmarks, (editing) => {
-    draft.value = editing ? copySiteTree(customCatalog.value ?? visibleData.value) : undefined
+    if (!editing) {
+      draft.value = undefined
+      return
+    }
+    const revision = localStorage.getItem(catalogKey)
+    const initial = loadData(revision) ?? builtIn
+    draft.value = { revision, initial, data: copySiteTree(initial), saving: false }
   }, { immediate: true, flush: 'sync' })
 
-  watch(() => settingStore.catalogSource, () => {
-    cateIndex.value = 0
-  })
+  function selectHomeCategory(index: number) {
+    if (!draft.value)
+      cateIndex.value = index
+  }
+
+  watch(() => settingStore.settings.catalogSource, () => selectHomeCategory(0))
   watch(() => data.value.length, (length) => {
     cateIndex.value = Math.min(cateIndex.value, Math.max(0, length - 1))
   }, { flush: 'sync' })
@@ -82,34 +98,108 @@ export const useSiteStore = defineStore('site', () => {
   function deleteCate() {
     deleteCategory(data.value, cateIndex.value)
   }
-  function persistCustomCatalog(value?: Category[]) {
-    if (value === undefined)
-      localStorage.removeItem('cache')
-    else
-      localStorage.setItem('cache', JSON.stringify(value))
+  function publishCatalog(raw: string | null, value?: Category[]) {
+    catalogCache = raw
     customCatalog.value = value
   }
 
-  function setCustomCatalog(value?: Category[]) {
-    persistCustomCatalog(value && restoreCatalogMetadata(value, factory))
+  function readSavedState() {
+    return navigator.locks.request(catalogLock, { mode: 'shared' }, () => ({
+      catalog: loadData(localStorage.getItem(catalogKey)),
+      settings: settingStore.readSavedSettings(),
+    }))
   }
 
-  function startCustomCatalog() {
-    if (customCatalog.value !== undefined)
-      return
-
-    const saved = loadData()
-    if (saved)
-      customCatalog.value = restoreCatalogMetadata(saved, factory)
-    else
-      persistCustomCatalog(copySiteTree(visibleData.value))
+  async function writeCatalog(value: Category[] | undefined, preferences: Partial<Settings>, previous: string | null) {
+    const raw = value === undefined ? null : JSON.stringify(value)
+    await settingStore.setSettings(preferences, (writePreferences) => {
+      persistCatalog(raw)
+      try {
+        writePreferences()
+      }
+      catch (error) {
+        persistCatalog(previous)
+        throw error
+      }
+    })
+    publishCatalog(raw, value)
   }
 
-  function saveEdits() {
-    if (draft.value) {
-      persistCustomCatalog(draft.value)
-      settingStore.setSettings({ catalogSource: 'custom' })
+  function saveCustomCatalog(value: Category[], expectedRevision = catalogCache): Promise<boolean> {
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      if (previous !== expectedRevision)
+        return false
+      await writeCatalog(value, { catalogSource: 'custom' }, previous)
+      return true
+    })
+  }
+
+  function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      const catalog = loadData(previous) ?? []
+      let categoryIndex = catalog.findIndex(category => category.name === '快速收藏' && category.enName === 'Quick saves')
+      if (categoryIndex === -1) {
+        addCategory(catalog, { name: '快速收藏', enName: 'Quick saves', groupList: [] })
+        categoryIndex = catalog.length - 1
+      }
+      const groups = catalog[categoryIndex].groupList
+      let groupIndex = groups.findIndex(group => group.name === '链接' && group.enName === 'Links')
+      if (groupIndex === -1) {
+        addGroup(catalog, categoryIndex, { name: '链接', enName: 'Links', siteList: [] })
+        groupIndex = groups.length - 1
+      }
+      const invalidField = addSite(catalog, categoryIndex, groupIndex, site)
+      if (invalidField)
+        return invalidField
+
+      await writeCatalog(catalog, { catalogSource: 'custom' }, previous)
+      selectHomeCategory(categoryIndex)
+      return undefined
+    })
+  }
+
+  function restoreSavedState(value: Category[] | undefined, preferences: Settings): Promise<void> {
+    return navigator.locks.request(catalogLock, async () => {
+      await writeCatalog(value, preferences, localStorage.getItem(catalogKey))
+      selectHomeCategory(0)
+    })
+  }
+
+  function savePreferences(changes: Partial<Settings>): Promise<void> {
+    if ((changes.catalogSource ?? settingStore.readSavedSettings().catalogSource) !== 'custom')
+      return settingStore.setSettings(changes)
+
+    return navigator.locks.request(catalogLock, async () => {
+      const previous = localStorage.getItem(catalogKey)
+      const catalog = loadData(previous)
+      if (catalog === undefined) {
+        await writeCatalog(copySiteTree(builtIn), changes, previous)
+      }
+      else {
+        await settingStore.setSettings(changes)
+        publishCatalog(previous, catalog)
+      }
+    })
+  }
+
+  async function saveEdits(): Promise<boolean> {
+    const session = draft.value
+    if (!session || session.saving)
+      return false
+    session.saving = true
+    try {
+      return await saveCustomCatalog(copySiteTree(session.data), session.revision)
     }
+    finally {
+      session.saving = false
+    }
+  }
+
+  function hasUnsavedEdits(): boolean {
+    return draft.value !== undefined
+      && JSON.stringify(draft.value.data) !== JSON.stringify(draft.value.initial)
   }
 
   return {
@@ -128,8 +218,13 @@ export const useSiteStore = defineStore('site', () => {
     deleteGroup: deleteGroupAt,
     deleteCate,
     customCatalog,
-    startCustomCatalog,
-    setCustomCatalog,
+    savePreferences,
+    readSavedState,
+    restoreSavedState,
+    saveCustomCatalog,
+    addQuickBookmark,
+    savingEdits,
     saveEdits,
+    hasUnsavedEdits,
   }
 })

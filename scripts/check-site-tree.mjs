@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 import { addCategory, addGroup, addSite, deleteSite, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
 function sample() {
@@ -56,6 +57,30 @@ addCategory(created, { name: '设计', groupList: [] })
 assert.equal(typeof created[1].id, 'number')
 addCategory(created, { id: 9, name: '生活', groupList: [] })
 assert.equal(created[2].id, 9)
+
+const sameMillisecond = sample()
+const clock = mock.method(Date, 'now', () => 100)
+try {
+  addSite(sameMillisecond, 0, 0, { name: 'One', url: 'one.example' })
+  addSite(sameMillisecond, 0, 0, { name: 'Two', url: 'two.example' })
+  addGroup(sameMillisecond, 0, { name: 'New group', siteList: [] })
+  addCategory(sameMillisecond, { name: 'New category', groupList: [] })
+}
+finally {
+  clock.mock.restore()
+}
+const generated = [
+  ...sameMillisecond[0].groupList[0].siteList.slice(1).map(site => site.id),
+  sameMillisecond[0].groupList[2].id,
+  sameMillisecond[1].id,
+]
+assert.equal(new Set([1, 10, 100, 11, 110, ...generated]).size, 9)
+
+const children = []
+addCategory(children, { name: 'Imported', groupList: [{ id: 1, name: 'Docs', siteList: [{ id: 2, name: 'Manual', url: 'https://docs.example' }] }] })
+assert.ok(![1, 2].includes(children[0].id))
+addGroup(children, 0, { name: 'Reading', siteList: [{ id: 4, name: 'Article', url: 'https://article.example' }] })
+assert.ok(![1, 2, 4, children[0].id].includes(children[0].groupList[1].id))
 
 const removed = sample()
 deleteSite(removed, 0, 1, 0)

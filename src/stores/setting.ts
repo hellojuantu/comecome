@@ -1,13 +1,11 @@
 import { usePreferredLanguages } from '@vueuse/core'
 import { initialSettings } from '@/domain/preset'
-import { isLegacyCatalogSettings } from '@/domain/settings-merge'
 import { parseStoredJson } from '@/domain/stored-json'
-import type { BuiltInCatalogSource, Language, SettingItem, Settings } from '@/types'
-import { iconStyleList, mainlandSearchAttribute, searchList, siteStyleList, themeList } from '@/utils'
+import type { Language, SettingItem, Settings } from '@/types'
+import { iconStyleList, siteStyleList, themeList } from '@/utils'
 
 const settingData = {
   theme: themeList,
-  search: [{ enName: 'auto' }, ...searchList],
   iconStyle: iconStyleList,
   siteStyle: siteStyleList,
 }
@@ -33,14 +31,14 @@ export function normalizeSettings(raw: unknown): Settings {
 export const useSettingStore = defineStore('setting', () => {
   const route = useRoute()
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
+  const isBookmarkImport = computed(() => route.name === 'bookmark-import')
   const isAbout = computed(() => route.name === 'settings-about')
-  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isAbout.value)
-  const storedSettings = localStorage.getItem('settings')
-  const cachedSettings = parseStoredJson<unknown>(storedSettings)
-  const settings = reactive(normalizeSettings(cachedSettings))
-  const regionalEngine = document.documentElement.hasAttribute(mainlandSearchAttribute) ? 'Bing' : 'Google'
-  const defaultSearchEngine = computed(() => settings.search === 'auto' ? regionalEngine : settings.search)
-  const hadImplicitCatalogSource = storedSettings === null || isLegacyCatalogSettings(cachedSettings)
+  const isConnections = computed(() => route.name === 'settings-connections')
+  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value || isConnections.value)
+  function readSavedSettings(): Settings {
+    return normalizeSettings(parseStoredJson<unknown>(localStorage.getItem('settings')))
+  }
+  const settings = shallowRef(readSavedSettings())
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
     if (value !== 'auto')
@@ -49,10 +47,7 @@ export const useSettingStore = defineStore('setting', () => {
     return languages.value[0]?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
   }
 
-  const locale = computed(() => resolveLocale(settings.locale))
-
-  const languageCatalogSource = computed<BuiltInCatalogSource>(() => locale.value === 'zh-CN' ? 'mainland' : 'global')
-  const catalogSource = computed(() => settings.catalogSource === 'language' ? languageCatalogSource.value : settings.catalogSource)
+  const locale = computed(() => resolveLocale(settings.value.locale))
 
   function t(zh: string, en: string): string {
     return locale.value === 'zh-CN' ? zh : en
@@ -62,43 +57,41 @@ export const useSettingStore = defineStore('setting', () => {
     return t(item.name, item.enName ?? item.name)
   }
 
-  function setSettings(newSettings: Partial<Settings>) {
-    Object.assign(settings, normalizeSettings({ ...settings, ...newSettings }))
+  function setSettings(changes: Partial<Settings>, alongside?: (writePreferences: () => void) => void): Promise<void> {
+    return navigator.locks.request('c2tab.settings', () => {
+      const next = normalizeSettings({ ...readSavedSettings(), ...changes })
+      const writePreferences = () => localStorage.setItem('settings', JSON.stringify(next))
+      if (alongside)
+        alongside(writePreferences)
+      else
+        writePreferences()
+      settings.value = next
+    })
   }
-
-  function restoreLegacyCatalogSource() {
-    if (hadImplicitCatalogSource && settings.catalogSource === 'language')
-      setSettings({ catalogSource: 'custom' })
-  }
-
-  watch(settings, () => {
-    localStorage.setItem('settings', JSON.stringify(settings))
-  }, { deep: true })
 
   const isDragging = ref(false)
   function setIsDragging(status: boolean) {
     isDragging.value = status
   }
-  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.iconStyle).style)
-  const theme = computed(() => settingOption(settingData.theme, settings.theme))
-  const isWhiteTheme = computed(() => settings.theme === 'MoonWhite')
+  const iconStyle = computed(() => settingOption(settingData.iconStyle, settings.value.iconStyle).style)
+  const theme = computed(() => settingOption(settingData.theme, settings.value.theme))
+  const isWhiteTheme = computed(() => settings.value.theme === 'MoonWhite')
 
   return {
-    defaultSearchEngine,
     isWhiteTheme,
     theme,
     isSetting,
     isEditingBookmarks,
+    isBookmarkImport,
     isAbout,
-    catalogSource,
-    languageCatalogSource,
-    settings,
+    isConnections,
+    settings: readonly(settings),
     locale,
     t,
     bookmarkLabel,
     isDragging,
+    readSavedSettings,
     setSettings,
-    restoreLegacyCatalogSource,
     setIsDragging,
     iconStyle,
   }

@@ -36,11 +36,9 @@ body::-webkit-scrollbar {
 }
 .dragging {
   opacity: 1 !important;
-  .site__handle {
-    background-color: var(--site-hover-c);
-  }
+  .site__handle,
   .group__handle {
-    background-color: var(--site-hover-c);
+    background-color: var(--control-hover-c);
   }
 }
 

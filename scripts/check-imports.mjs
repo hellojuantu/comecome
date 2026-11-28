@@ -1,8 +1,15 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { parse } from 'vue/compiler-sfc'
 
-const root = new URL('..', import.meta.url).pathname
-const src = join(root, 'src')
+const src = resolve(process.argv[2] ?? fileURLToPath(new URL('../src/', import.meta.url)))
+const preset = join(src, 'preset.json')
+const presetOwner = join(src, 'domain/preset.ts')
+const selectOwner = join(src, 'components/AppSelect.vue')
+const dropdownTags = new Set(['select', 'n-select', 'nselect'])
+const sourceExtensions = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json', '.vue']
 const failures = []
 
 function filesUnder(dir) {
@@ -11,23 +18,23 @@ function filesUnder(dir) {
     const path = join(dir, name)
     if (statSync(path).isDirectory())
       found.push(...filesUnder(path))
-    else if (!path.endsWith('.d.ts'))
+    else if (sourceExtensions.some(ext => path.endsWith(ext)) && !path.endsWith('.d.ts'))
       found.push(path)
   }
   return found
 }
 
 function layerOf(file) {
-  const rel = relative(src, file)
-  if (rel.startsWith('types/'))
+  const [top] = relative(src, file).split(sep)
+  if (top === 'types')
     return 'types'
-  if (rel.startsWith('domain/') || rel === 'preset.json')
+  if (top === 'domain' || top === 'preset.json')
     return 'domain'
-  if (rel.startsWith('utils/'))
+  if (top === 'utils')
     return 'utils'
-  if (rel.startsWith('stores/'))
+  if (top === 'stores')
     return 'store'
-  if (rel.startsWith('composables/'))
+  if (top === 'composables')
     return 'composable'
   return 'ui'
 }
@@ -42,8 +49,6 @@ const allow = {
 }
 
 function resolveImport(fromFile, spec) {
-  if (/\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(spec))
-    return null
   let target
   if (spec.startsWith('@/'))
     target = join(src, spec.slice(2))
@@ -51,55 +56,55 @@ function resolveImport(fromFile, spec) {
     target = join(dirname(fromFile), spec)
   else
     return null
-  if (existsSync(target) && statSync(target).isFile())
-    return target
-  for (const ext of ['.ts', '.js', '.mjs', '.vue', '.json']) {
-    if (existsSync(target + ext))
-      return target + ext
-    const index = join(target, `index${ext}`)
-    if (existsSync(index))
-      return index
+  const rel = relative(src, target)
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    failures.push(`${relative(src, fromFile)} imports ${spec} outside src`)
+    return null
   }
+  if (/\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(spec))
+    return null
+  const candidates = [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
+  const file = candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile())
+  if (file)
+    return file
   failures.push(`${relative(src, fromFile)} imports missing ${spec}`)
   return null
 }
 
-function importSpecs(text) {
-  const specs = []
-  const re = /(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g
-  for (let match = re.exec(text); match; match = re.exec(text))
-    specs.push(match[1])
-  return specs
+function usesDropdown(node) {
+  return Boolean(node && (dropdownTags.has(node.tag?.toLowerCase()) || node.children?.some(usesDropdown)))
+}
+
+function scriptImports(text) {
+  return ts.preProcessFile(text, true, true).importedFiles.map(item => item.fileName)
+}
+
+function importSpecs(file) {
+  if (file.endsWith('.json'))
+    return []
+  const text = readFileSync(file, 'utf8')
+  if (!file.endsWith('.vue'))
+    return scriptImports(text)
+
+  const { descriptor } = parse(text, { filename: file })
+  if (file !== selectOwner && usesDropdown(descriptor.template?.ast))
+    failures.push(`${relative(src, file)} renders its own dropdown. Use AppSelect.vue.`)
+  return [descriptor.script, descriptor.scriptSetup].flatMap((script) => {
+    if (!script)
+      return []
+    return script.src ? [script.src] : scriptImports(script.content)
+  })
 }
 
 const files = filesUnder(src)
-const textOf = new Map(files.map(file => [file, readFileSync(file, 'utf8')]))
 const graph = new Map(files.map(file => [file, new Set()]))
 
 for (const file of files) {
-  for (const spec of importSpecs(textOf.get(file))) {
+  for (const spec of importSpecs(file)) {
     const target = resolveImport(file, spec)
+    if (target === preset && file !== presetOwner)
+      failures.push(`${relative(src, file)} imports preset.json directly. Use domain/preset.ts.`)
     if (target && graph.has(target))
-      graph.get(file).add(target)
-  }
-}
-
-const exportedBy = new Map()
-const exportRe = /export\s+(?:async\s+)?(?:function|const)\s+([A-Za-z0-9_]+)/g
-for (const file of files) {
-  if (layerOf(file) !== 'store' && layerOf(file) !== 'composable')
-    continue
-  for (let match = exportRe.exec(textOf.get(file)); match; match = exportRe.exec(textOf.get(file)))
-    exportedBy.set(match[1], file)
-  exportRe.lastIndex = 0
-}
-
-for (const file of files) {
-  const text = textOf.get(file)
-  for (const [name, target] of exportedBy) {
-    if (file === target)
-      continue
-    if (new RegExp(`\\b${name}\\b`).test(text))
       graph.get(file).add(target)
   }
 }

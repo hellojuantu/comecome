@@ -20,10 +20,6 @@ COLUMNS = 16
 # Published by these sites in their homepage's icon link.
 SITE_ICONS = {
     "ant.design": "https://gw.alipayobjects.com/zos/rmsportal/rlpTLlbMzTNYuZGGCVYM.png",
-    "mtime.com": "https://general.mtime.cn/favicon.ico",
-    "nlc.cn": "https://www.nlc.cn/template_resource/20186/img/favicon.ico",
-    "segmentfault.com": "https://static.segmentfault.com/main_site_next/prod/favicon.ico",
-    "tslang.cn": "https://www.tslang.cn/favicon-32x32.png",
 }
 
 

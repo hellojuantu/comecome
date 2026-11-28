@@ -14,11 +14,17 @@ A minimal start page for the AI era.
 ## Features
 
 - Edit bookmarks or drag them into a new order.
-- Choose a search engine or let C2Tab select Bing in mainland China and Google elsewhere.
+- ChatGPT is the default destination. Use the icon selector to switch to Claude, Perplexity, or Google. Press Enter to open the selected service with your question.
+- Type `@` to find a bookmark and attach its link to an AI question. For example, select `@Vercel` and ask how to deploy a static site. Type `/` to add a bookmark or open preferences.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
-- Browse built-in catalogs for mainland China and international sites. Both start with AI tools. By default, the catalog follows the display language. C2Tab keeps your custom catalog when you switch sources.
-- Discover one bookmark a day in your display language.
+- Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
+- Discover one bookmark a day.
+- Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
 - C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
+
+## Models and agents
+
+The launcher and bookmark tools work without an API key. For model-assisted bookmark organization, run the [local companion](docs/local-companion.md) with Ollama or your own OpenAI credentials. The companion also offers a beta desktop MCP integration for sharing a separate bookmark copy with an agent.
 
 ## Development
 

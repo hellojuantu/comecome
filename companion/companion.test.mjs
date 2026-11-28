@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { catalogLimit } from './contract.mjs'
+import { createModel } from './model.mjs'
+import { startCompanion } from './server.mjs'
+
+const sample = [{
+  id: 1,
+  name: 'Daily',
+  groupList: [{
+    id: 2,
+    name: 'Apps',
+    siteList: [
+      { id: 3, name: 'First', url: 'https://one.example', tags: ['dev'] },
+      { id: 3, name: 'Second', url: 'https://two.example' },
+    ],
+  }],
+}]
+
+async function fixture(t, model) {
+  const dir = await mkdtemp(join(tmpdir(), 'c2tab-test-'))
+  const root = join(dir, 'site')
+  await mkdir(root)
+  const file = join(dir, 'private.sqlite')
+  await writeFile(join(root, 'index.html'), '<title>C2Tab</title>')
+  const server = await startCompanion({ root, file, port: 0, model })
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true })
+  })
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const route = (path, init) => fetch(origin + path, init)
+  const api = (path, method, payload, headers = {}) => route(`/api/c2tab/${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', origin, ...headers },
+    body: JSON.stringify(payload),
+  })
+  return { route, api, file, root, origin }
+}
+
+test('HTTP serves the app and rejects foreign origins, hosts, invalid JSON and public data paths', async (t) => {
+  const { route, api, file, root, origin } = await fixture(t)
+  assert.equal(await (await route('/settings', { headers: { accept: 'text/html' } })).text(), '<title>C2Tab</title>')
+  assert.deepEqual(await (await route('/api/c2tab/status')).json(), { provider: null })
+  assert.equal((await api('model/organize', 'POST', { bookmarks: [] })).status, 503)
+  assert.equal((await api('model/workspace', 'POST', { prompt: 'test' })).status, 404)
+  assert.equal((await api('catalog', 'PUT', { catalog: sample }, { origin: 'http://evil.invalid' })).status, 403)
+  assert.equal((await route('/api/c2tab/catalog', { headers: { origin: 'null' } })).status, 403)
+  assert.equal((await route('/api/c2tab/catalog', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
+  const broken = await route('/api/c2tab/catalog', {
+    method: 'PUT', headers: { origin, 'content-type': 'application/json', 'if-match': '0' }, body: '{broken',
+  })
+  assert.equal(broken.status, 400)
+  const badHost = await new Promise((resolve, reject) => {
+    const req = request(new URL('/api/c2tab/catalog', origin), { headers: { host: 'evil.invalid' } }, resolve)
+    req.on('error', reject).end()
+  })
+  badHost.resume()
+  assert.equal(badHost.statusCode, 403)
+  assert.equal((await api('catalog', 'PUT', { catalog: [] })).status, 428)
+  assert.equal((await api('catalog', 'PUT', {}, { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await api('catalog', 'PUT', { catalog: sample, unexpected: true }, { 'if-match': '0' })).status, 400)
+  await symlink(file, join(root, 'catalog.sqlite'))
+  assert.equal((await route('/catalog.sqlite')).status, 404)
+  assert.equal((await stat(file)).mode & 0o077, 0)
+})
+
+async function stdio(t, file, write = false) {
+  const path = fileURLToPath(new URL('./mcp.mjs', import.meta.url))
+  const child = spawn(process.execPath, [path, '--file', file, ...(write ? ['--write'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] })
+  const closed = once(child, 'exit')
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  let seq = 0
+  const send = value => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...value })}\n`)
+  async function request(method, params) {
+    const id = ++seq
+    send({ id, method, params })
+    const { value } = await lines.next()
+    const response = JSON.parse(value)
+    assert.equal(response.id, id)
+    return response
+  }
+  t.after(async () => {
+    child.stdin.end()
+    assert.equal((await closed)[0], 0)
+  })
+  const init = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+  assert.equal(init.result.protocolVersion, '2025-11-25')
+  assert.equal((await request('tools/list')).error.code, -32002)
+  send({ method: 'notifications/initialized' })
+  return {
+    request,
+    call: (name, args) => request('tools/call', { name, arguments: args }),
+  }
+}
+
+test('the shared catalog round-trips accumulated browser tags', async (t) => {
+  const { api } = await fixture(t)
+  const catalog = structuredClone(sample)
+  const site = catalog[0].groupList[0].siteList[0]
+  site.tags = Array.from({ length: 72 }, (_, i) => `saved-tag-${i}`)
+  const write = (revision = '0') => api('catalog', 'PUT', { catalog }, { 'If-Match': revision })
+  const shared = await write()
+  assert.equal(shared.status, 200)
+  const snapshot = await shared.json()
+  assert.deepEqual(snapshot.catalog, catalog)
+  assert.deepEqual(await (await api('catalog', 'GET')).json(), snapshot)
+
+  site.unexpected = true
+  assert.equal((await write(snapshot.revision)).status, 400)
+  delete site.unexpected
+  site.tags = [17]
+  assert.equal((await write(snapshot.revision)).status, 400)
+  site.tags = []
+  site.name += 'x'.repeat(catalogLimit + 1 - JSON.stringify(catalog).length)
+  assert.equal((await write(snapshot.revision)).status, 413)
+  assert.deepEqual(await (await api('catalog', 'GET')).json(), snapshot)
+})
+
+test('browser and separate MCP processes share revisions, ordering and revocation', { timeout: 15_000 }, async (t) => {
+  const { api, file } = await fixture(t)
+  const initial = await (await api('catalog', 'GET')).json()
+  assert.deepEqual(initial, { revision: '0', catalog: null })
+  const reader = await stdio(t, file)
+  const writer = await stdio(t, file, true)
+  assert.deepEqual((await reader.request('tools/list')).result.tools.map(tool => tool.name), ['list_bookmarks', 'search_bookmarks'])
+  assert.equal((await reader.call('add_bookmark', {})).error.code, -32602)
+  assert.equal((await writer.call('add_bookmark', { title: 'X', url: 'x.com', categoryName: 'Daily', groupName: 'Apps', revision: '0' })).result.isError, true)
+  const write = (catalog, revision) => api('catalog', 'PUT', { catalog }, { 'If-Match': revision })
+  const shared = await (await write(sample, '"0"')).json()
+  assert.deepEqual(shared.catalog, sample)
+  const answer = response => JSON.parse(response.result.content[0].text)
+  const matches = answer(await reader.call('search_bookmarks', { query: 'dev' })).matches
+  assert.deepEqual(matches[0].position, { category: 0, group: 0, site: 0 })
+  const args = { categoryName: 'Work', groupName: 'Tools', title: 'Demo', url: 'example.org', revision: shared.revision }
+  assert.equal((await writer.call('add_bookmark', { ...args, url: 'javascript:alert(1)' })).result.isError, true)
+  const added = answer(await writer.call('add_bookmark', args))
+  assert.equal((await write([], shared.revision)).status, 412)
+  const move = {
+    revision: added.revision,
+    categoryName: 'Work',
+    groupName: 'Tools',
+    positions: [
+      { category: 0, group: 0, site: 1 }, { category: 0, group: 0, site: 0 },
+    ],
+  }
+  const moved = answer(await writer.call('organize_bookmarks', move))
+  const current = await (await api('catalog', 'GET')).json()
+  assert.deepEqual(current.catalog[1].groupList[0].siteList.map(site => site.name), ['Demo', 'Second', 'First'])
+  assert.equal(current.catalog[1].groupList[0].siteList[0].url, 'https://example.org')
+  assert.equal((await writer.call('organize_bookmarks', move)).result.isError, true)
+  const [browserWrite, agentWrite] = await Promise.all([
+    write(current.catalog, moved.revision),
+    writer.call('add_bookmark', { ...args, revision: moved.revision }),
+  ])
+  const wonByAgent = !agentWrite.result.isError
+  assert.equal(browserWrite.status, wonByAgent ? 412 : 200)
+  const latest = await (await api('catalog', 'GET')).json()
+  assert.equal(latest.revision, wonByAgent ? answer(agentWrite).revision : (await browserWrite.json()).revision)
+  const revoked = await (await write(null, latest.revision)).json()
+  assert.deepEqual(answer(await reader.call('list_bookmarks', {})), revoked)
+  assert.equal((await writer.call('add_bookmark', { ...args, revision: revoked.revision })).result.isError, true)
+})
+
+test('OpenAI sends only the requested selection and returns validated edits', async (t) => {
+  const rawUrl = 'https://example.org/notes/$&?view=personal#draft'
+  const input = { bookmarks: [{ id: 10, title: `Notes · ${rawUrl}`, url: rawUrl }] }
+  let sentBookmarks
+  const draft = { groups: [{ name: 'Tools', bookmarkIds: [10] }], edits: [{ id: 10, title: 'Short', tags: ['tool'] }] }
+  let calls = 0
+  const model = createModel('openai', { OPENAI_MODEL: 'test-model', OPENAI_API_KEY: 'test-secret' }, async (url, options) => {
+    calls++
+    assert.equal(url, 'https://api.openai.com/v1/responses')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.headers.Authorization, 'Bearer test-secret')
+    const payload = JSON.parse(options.body)
+    sentBookmarks = JSON.parse(payload.input).bookmarks
+    assert.equal(payload.model, 'test-model')
+    assert.equal(payload.store, false)
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(draft) }] }] })
+  })
+  const { api } = await fixture(t, model)
+  const organize = (payload, provider = 'openai') => api('model/organize', 'POST', payload, { 'X-C2Tab-Model-Provider': provider })
+  assert.deepEqual(await (await api('status', 'GET')).json(), { provider: 'openai' })
+  assert.equal((await api('model/organize', 'POST', input)).status, 409)
+  assert.equal((await organize(input, 'ollama')).status, 409)
+  assert.equal((await organize({ ...input, key: 'unexpected' })).status, 400)
+  assert.equal((await organize({ bookmarks: Array(51).fill(input.bookmarks[0]) })).status, 400)
+  assert.equal((await organize({ bookmarks: [{ id: 10, title: 'Private', url: 'https://user:pass@example.org/path' }] })).status, 400)
+  assert.equal(calls, 0)
+  assert.deepEqual(await (await organize(input)).json(), {
+    groups: draft.groups, titles: { 10: 'Short' }, tags: { 10: ['tool'] },
+  })
+  assert.deepEqual(sentBookmarks, [{ id: 10, title: 'Notes · https://example.org/notes/$&', url: 'https://example.org/notes/$&' }])
+  draft.groups[0].bookmarkIds = [99]
+  assert.equal((await organize(input)).status, 502)
+  assert.equal(calls, 2)
+})
+
+test('Ollama organizes the selected bookmarks with an installed local model', async (t) => {
+  const input = { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example/chapter?edition=1#page' }] }
+  const group = { name: 'Reading', bookmarkIds: [3] }
+  let remote = false
+  let bad = false
+  const requests = []
+  const model = createModel('ollama', { C2TAB_OLLAMA_MODEL: 'local-test' }, async (url, options) => {
+    requests.push(url)
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.headers.Authorization, undefined)
+    const body = JSON.parse(options.body)
+    if (url === 'http://127.0.0.1:11434/api/show') {
+      assert.deepEqual(body, { model: 'local-test' })
+      return Response.json(remote ? { remote_host: 'https://ollama.com' } : { model_info: { 'general.architecture': 'llama' } })
+    }
+    assert.equal(url, 'http://127.0.0.1:11434/api/chat')
+    assert.deepEqual(JSON.parse(body.messages[1].content), { bookmarks: [{ id: 3, title: 'Book', url: 'https://books.example/chapter' }] })
+    const groups = bad ? [{ ...group, bookmarkIds: [99] }] : [group]
+    return Response.json({ message: { content: JSON.stringify({ groups, edits: [] }) } })
+  })
+  const { api } = await fixture(t, model)
+  const act = () => api('model/organize', 'POST', input, { 'X-C2Tab-Model-Provider': 'ollama' })
+  assert.deepEqual(await (await act()).json(), { groups: [group], titles: {}, tags: {} })
+  remote = true
+  assert.equal((await act()).status, 502)
+  assert.equal(requests.length, 3)
+  remote = false
+  bad = true
+  assert.equal((await act()).status, 502)
+})

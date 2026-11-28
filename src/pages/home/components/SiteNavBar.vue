@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import CatalogList from './CatalogList.vue'
 import type { Category } from '@/types'
+import { useDrag } from '@/composables/draggable'
+import { useModalStore } from '@/stores/modal'
+import { useSettingStore } from '@/stores/setting'
+import { useSiteStore } from '@/stores/site'
 
 const modalStore = useModalStore()
 const siteStore = useSiteStore()
@@ -51,7 +55,6 @@ function handleDragEnd(event: { newIndex?: number }) {
             'hover:text-$primary-c': !settingStore.isWhiteTheme && !settingStore.isEditingBookmarks,
             'cate-underline': !settingStore.isEditingBookmarks,
             'cate-chip': settingStore.isEditingBookmarks,
-            'site--select': siteStore.cateIndex === i && settingStore.isEditingBookmarks,
           }"
           shrink-0 cursor-pointer transition-color duration-300
           @click="handleCateClick(i)"
@@ -108,20 +111,24 @@ nav {
 }
 
 .cate-chip {
-  border: 1px dashed var(--setting-border-c);
+  border: 1px dashed var(--control-border-c);
   border-radius: 4px;
   padding: 6px 14px;
 }
 
-.site--select {
-  background-color: var(--setting-group-bg-c);
+.cate-chip[aria-pressed="true"] {
+  background-color: var(--control-hover-c);
+}
+
+:is(.cate-chip, .add-chip):focus-visible {
+  outline: 2px solid var(--text-c);
 }
 
 .add-chip {
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  border: 1px dashed var(--setting-border-c);
+  border: 1px dashed var(--control-border-c);
   border-radius: 4px;
   background: transparent;
   color: var(--text-c);

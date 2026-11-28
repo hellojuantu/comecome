@@ -39,63 +39,6 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
-test('search engines display their packaged icon or initial', async ({ page }) => {
-  await page.goto('/')
-  const engine = page.getByRole('combobox', { name: 'Search engine', exact: true })
-  const picker = page.locator('.engine-picker')
-  await expect(picker.locator('img')).toHaveAttribute('src', '/svg/google.svg')
-  await engine.selectOption('DuckDuckGo')
-  await expect(picker.locator('img')).toHaveCount(0)
-  await expect(picker.locator('.engine-initial')).toHaveText('D')
-  await expect(page.getByRole('combobox', { name: 'Search with DuckDuckGo', exact: true })).toBeFocused()
-})
-
-for (const { mainland, locale, expected } of [
-  { mainland: true, locale: 'en-US', expected: 'Bing' },
-  { mainland: false, locale: 'zh-CN', expected: 'Google' },
-]) {
-  test.describe(`regional search with ${locale} in the ${mainland ? 'mainland' : 'global'} region`, () => {
-    test.use({ locale })
-    test('prefers a saved engine and restores the regional default', async ({ page }) => {
-      if (mainland) {
-        // Vite preview serves static HTML. Supply the attribute that Pages adds for mainland visitors.
-        await page.route('/', async (route) => {
-          const asset = await route.fetch()
-          const body = (await asset.text()).replace('<html ', '<html data-mainland-search ')
-          await route.fulfill({ response: asset, body })
-        })
-      }
-      await page.goto('/')
-      const picker = page.locator('.engine-picker select')
-      await expect(picker).toHaveValue(expected)
-      await picker.selectOption('DuckDuckGo')
-      await page.reload()
-      await expect(picker).toHaveValue(expected)
-
-      // A stored Bing value can come from a legacy installation or an explicit choice.
-      await page.evaluate(() => localStorage.setItem('settings', JSON.stringify({ search: 'Bing' })))
-      await page.reload()
-      await expect(picker).toHaveValue('Bing')
-      const settingsLink = page.getByRole('link', { name: locale === 'en-US' ? 'Settings' : '设置', exact: true })
-      await settingsLink.click()
-      const preference = page.getByLabel(locale === 'en-US' ? 'Default search engine' : '默认搜索引擎', { exact: true })
-      await expect(preference).toHaveValue('Bing')
-      const save = page.getByRole('button', { name: locale === 'en-US' ? 'Save' : '保存', exact: true })
-      await preference.selectOption('DuckDuckGo')
-      await save.click()
-      await page.reload()
-      await expect(picker).toHaveValue('DuckDuckGo')
-
-      await settingsLink.click()
-      await preference.selectOption('auto')
-      await save.click()
-      await page.reload()
-      await expect(picker).toHaveValue(expected)
-      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('settings')).search)).toBe('auto')
-    })
-  })
-}
-
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/setting')
@@ -160,6 +103,50 @@ test('bookmark editing rejects a URL that cannot be loaded again', async ({ page
   await expect(page.getByRole('link', { name: 'Custom X', exact: true })).toHaveAttribute('href', 'https://example.com:8443/path')
 })
 
+test('import has its own review and does not silently discard a bookmark draft', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
+  await page.getByRole('button', { name: 'X', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Unsaved X')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
+
+  const importLink = page.getByRole('link', { name: 'Import & organize' })
+  page.once('dialog', dialog => dialog.dismiss())
+  await importLink.click()
+  await expect(page).toHaveURL('/setting/bookmarks')
+  await expect(page.getByRole('button', { name: 'Unsaved X', exact: true })).toBeVisible()
+
+  page.once('dialog', dialog => dialog.accept())
+  await importLink.click()
+  await expect(page).toHaveURL('/setting/bookmarks/import')
+  await expect(page.getByRole('group', { name: 'Settings actions' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+  await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
+})
+
+test('a backup exported in an older tab includes the latest saved catalog and preferences', async ({ page, context }) => {
+  await page.goto('/setting')
+  const editor = await context.newPage()
+  await editor.goto('/setting/bookmarks')
+  await editor.getByRole('button', { name: 'X', exact: true }).click()
+  const edit = editor.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Saved in another tab')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
+  await editor.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('link', { name: 'Saved in another tab' })).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export JSON' }).click()
+  const data = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(data.settings.catalogSource).toBe('custom')
+  expect(data.data.flatMap(category => category.groupList).flatMap(group => group.siteList))
+    .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
+})
+
 test.describe('mobile bookmark editing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -167,9 +154,10 @@ test.describe('mobile bookmark editing', () => {
     await page.goto('/setting/bookmarks')
     const bookmarks = page.locator('.site-grid').first().getByRole('button')
     await expect(bookmarks).toHaveCount(6)
-    const originalOrder = await bookmarks.allTextContents()
-    const firstName = bookmarks.nth(0).locator('.site-name')
-    const secondName = bookmarks.nth(1).locator('.site-name')
+    const names = bookmarks.locator('.site-name')
+    const originalOrder = await names.allTextContents()
+    const firstName = names.nth(0)
+    const secondName = names.nth(1)
     await expect(firstName).toHaveCSS('user-select', 'none')
 
     const first = await firstName.boundingBox()
@@ -187,7 +175,7 @@ test.describe('mobile bookmark editing', () => {
       await page.waitForTimeout(45)
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(bookmarks).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
+    await expect(names).toHaveText([originalOrder[1], originalOrder[0], ...originalOrder.slice(2)])
   })
 
   test('bookmark dialog inputs keep a readable size on touch screens', async ({ page }) => {
@@ -201,6 +189,21 @@ test.describe('mobile bookmark editing', () => {
       await expect(input).toHaveCSS('font-size', '16px')
     }
   })
+})
+
+test('changing the interface language keeps the international catalog', async ({ page }) => {
+  await page.goto('/')
+  const bookmarks = page.locator('.site-grid a')
+  const internationalUrls = await bookmarks.evaluateAll(links => links.map(link => link.href))
+  expect(internationalUrls.length).toBeGreaterThan(0)
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  const source = page.getByLabel('Catalog source', { exact: true })
+  await expect(source).toHaveValue('global')
+  await expect(source.locator('option')).toHaveText(['Default', 'Custom'])
+  await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible()
+  expect(await bookmarks.evaluateAll(links => links.map(link => link.href))).toEqual(internationalUrls)
 })
 
 async function selectCatalog(page, source) {
@@ -238,28 +241,41 @@ test('a current backup with invalid preferences is rejected', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 })
 
-test('an older saved catalog is selected on upgrade', async ({ page }) => {
-  const cache = [{
-    id: 1,
-    name: 'Old bookmarks',
-    groupList: [{ id: 1, name: 'Pinned', siteList: [savedBookmark(1, 'Saved before upgrade')] }],
-  }]
-  await page.addInitScript((bookmarks) => {
-    if (sessionStorage.getItem('seeded'))
-      return
-    sessionStorage.setItem('seeded', 'true')
-    localStorage.setItem('settings', JSON.stringify({ theme: 'MoonWhite', search: 'Bing', iconStyle: 'Plain', siteStyle: 'auto' }))
-    localStorage.setItem('cache', JSON.stringify(bookmarks))
-  }, cache)
+test('import requires a version 2 JSON backup', async ({ page }) => {
+  await page.goto('/setting')
+  const { data, settings } = await exportBackup(page)
+  await importBackup(page, { data: data ?? [], settings })
+  await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
+})
 
-  await page.goto('/')
-  const oldBookmark = page.getByRole('link', { name: 'Saved before upgrade', exact: true })
-  await expect(oldBookmark).toBeVisible()
-  await selectCatalog(page, 'global')
-  await page.reload()
-  await expect(oldBookmark).toHaveCount(0)
-  await selectCatalog(page, 'custom')
-  await expect(oldBookmark).toBeVisible()
+test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => {
+  await page.goto('/setting')
+  const fileUrl = new URL('/backup.bin', page.url()).href
+  let file
+  await page.route(fileUrl, (route) => {
+    if (route.request().method() === 'PUT') {
+      file = route.request().postDataBuffer()
+      return route.fulfill({ status: 201 })
+    }
+    return file ? route.fulfill({ body: file }) : route.fulfill({ status: 404 })
+  })
+
+  await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+  await page.getByLabel('WebDAV file URL').fill(fileUrl)
+  await page.getByLabel('Encryption passphrase').fill('test passphrase')
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
+  const prefix = Buffer.from('C2Tab-v1\n')
+  expect(file.subarray(0, prefix.length)).toEqual(prefix)
+  expect(file.includes('"settings"')).toBe(false)
+
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  file[0] = 0
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
 })
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {
@@ -301,10 +317,6 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
   }
 
   await expectSavedOrder()
-  await selectCatalog(page, 'mainland')
-  await expect(page.getByRole('link', { name: 'DeepSeek', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'My bookmarks', exact: true })).toHaveCount(0)
-
   await selectCatalog(page, 'global')
   await page.reload()
   await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toBeVisible()

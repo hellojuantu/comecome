@@ -45,7 +45,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Verified dragging in Chrome for categories, groups, bookmarks within a group, and bookmarks between groups. Reloading before saving discarded the draft. Reloading after saving preserved the order. At this stage, editing one regional catalog preserved the other in the same user profile.
 - Verified that the first screen in each language showed 36 built-in icons from a 48,618-byte local icon atlas. Offline checks found a local icon for each of the 208 domains in the factory catalog.
 
-## Independent catalog sources
+## Earlier catalog sources
 
 - Made the display language the default catalog source. The International, Mainland China, and Custom choices each switch the entire catalog. Choosing Custom for the first time starts from the visible catalog. Editing or restoring a backup can update an existing custom catalog.
 - Preserved the `cache` storage key and migrated the previous **All sites** option to **Custom**. Backups can restore the custom catalog and the preferred source independently.
@@ -59,10 +59,36 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Removed the `4px` root font-size override. The bookmark dialog uses `0.5rem` spacing for inputs and `0.75rem` for buttons. With the default browser font size, these measure 8 and 12 pixels respectively.
 
-## Settings and saved data
+## Earlier settings changes
 
 - Preferences and bookmarks keep separate drafts under one Settings entry. A shared action bar stays at the same screen edge on both tabs. The bookmark dialog applies edits to the draft. The action bar saves or cancels the draft.
 - Touch dragging remains available on editor handles without selecting their labels. Bookmark dialog inputs use at least 16px on touch devices. The page still allows user zoom.
 - An existing valid catalog without a source setting keeps its historical behavior on upgrade. Explicitly configured sources take precedence. Catalogs no longer merge groups based on names, IDs, or URL overlap.
 - Bookmark URL and icon validation is shared by edits and reads. The current backup format rejects invalid preferences. The verified unversioned format still imports through its historical path.
 - The search picker shows packaged icons or an initial. Validated settings no longer silently pick the first registry entry. The [product comparison](navigation-study.md) records the browser checks and public homepage samples.
+
+## C2Tab launcher and workspace tools
+
+- Added a destination selector for ChatGPT, Claude, Gemini, Perplexity, and Google. The `@` commands route individual queries or search saved bookmarks. The homepage uses one international catalog.
+- Added bookmark import and review, workspaces, prompt templates, and a local companion for optional model and MCP access. The companion can run an installed Ollama model or use credentials the user sets.
+- Removed the old catalog migration and prerelease backup formats. The current JSON and encrypted backups use the current bookmark schema.
+- Added concurrency checks after browser review found that a stale editor could overwrite a record saved in another tab. Model requests also verify that the service still uses the provider shown before submission.
+- Grouped bookmark review changes by action so large imports and organization proposals start with the number of changes in each group. Aligned navigation, forms, and action placement across the tool pages.
+- Compared the prototype with browser tab groups, import flows, and provider-native saved instructions. Moved import and duplicate review into bookmark settings, retired the separate workspace and prompt pages, and kept the optional desktop integration under About. The home field offers slash actions through the same suggestions list as `@` shortcuts.
+- Migrated all dropdowns to one native component and added a source check for new private dropdowns. Browser screenshots verify that changing the destination repaints its icon in WebKit.
+- Added one bookmark ID allocator across editor, import, organizer and desktop agents. Kept cumulative tags readable by the companion under the same tree schema.
+- Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes. Both backup formats read the latest saved state.
+- Verified the production build in Chromium and WebKit at desktop and handset widths. Chromium covers the touch drag fixture. A separate WebKit run used a real HTTP WebDAV endpoint to check encrypted upload, restore, and rejection of corrupted data.
+- Refreshed PostCSS and its supporting dependencies in the npm lockfile. The production dependency audit reported two remaining Vue-related entries. The task list records the build failure from updating Vue in isolation.
+
+## Compiler and editor boundaries
+
+- Removed the extra Vue macro plugin and updated Vue. A clean npm install and production build passed. The production dependency audit reported no remaining entries.
+- Made imports of app components, stores, and composables explicit. The dependency check now reads TypeScript imports and Vue blocks. Its tests cover out-of-tree imports, cycles, preset ownership, and dropdown ownership.
+- Made the browser preview and the companion use the same model-input redaction rule. Verified the request body with an in-memory model transport.
+- Bound the bookmark editor's draft and save to the same opened session. Browser checks cover saves waiting for a lock, the browser history, and Quick saves arriving in the same tab.
+- Added a return link from Local connections to About using the same layout as bookmark import.
+- Moved Restore defaults to the left of the preferences action bar. The WebDAV form uses a compact width and the same neutral control colors as the bookmark editor. Browser tests cover compact layouts, palette changes, and reset confirmation.
+- Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
+- Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.
+- Let narrow settings sections stack their dropdown labels above full-width controls. The browser test measures native option text at six viewport widths.

@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { PropType } from 'vue'
 import { Fragment, defineAsyncComponent, defineComponent, h } from 'vue'
+import { useSettingStore } from '@/stores/setting'
 
 const EditableList = defineAsyncComponent(() => import('vuedraggable'))
 

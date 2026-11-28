@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useSettingStore } from '@/stores/setting'
+
+defineProps<{ saving?: boolean }>()
 defineEmits<{ (event: 'save'): void }>()
 
 const { t } = useSettingStore()
@@ -7,11 +10,14 @@ const { t } = useSettingStore()
 <template>
   <div class="settings-actions">
     <div class="settings-actions-bar" role="group" :aria-label="t('设置操作', 'Settings actions')">
+      <div v-if="$slots.context" class="context">
+        <slot name="context" />
+      </div>
       <RouterLink to="/">
         {{ t('取消', 'Cancel') }}
       </RouterLink>
-      <button type="button" @click="$emit('save')">
-        {{ t('保存', 'Save') }}
+      <button type="button" :disabled="saving" @click="$emit('save')">
+        {{ saving ? t('正在保存…', 'Saving…') : t('保存', 'Save') }}
       </button>
     </div>
   </div>
@@ -50,4 +56,6 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
+.context { margin-inline-end: auto; min-width: 0; }
+button:disabled { opacity: .6; cursor: default; }
 </style>

@@ -9,9 +9,6 @@ export {}
 
 declare module '@vue/runtime-core' {
   export interface GlobalComponents {
-    AppContainer: typeof import('./components/AppContainer.vue')['default']
-    AppProvider: typeof import('./components/AppProvider/index.vue')['default']
-    Blank: typeof import('./components/Blank.vue')['default']
     NButton: typeof import('naive-ui')['NButton']
     NConfigProvider: typeof import('naive-ui')['NConfigProvider']
     NInput: typeof import('naive-ui')['NInput']

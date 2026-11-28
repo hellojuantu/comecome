@@ -3,9 +3,9 @@ export interface Site {
   name: string
   enName?: string
   url: string
+  tags?: string[]
   favicon?: string
   bgColor?: string
-  region?: 'mainland' | 'global'
 }
 export interface Group {
   id: number
@@ -18,4 +18,10 @@ export interface Category {
   name: string
   enName?: string
   groupList: Group[]
+}
+
+export interface ModelBookmark {
+  id: number
+  title: string
+  url: string
 }

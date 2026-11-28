@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+
+const checker = fileURLToPath(new URL('./check-imports.mjs', import.meta.url))
+
+function check(t, files) {
+  const root = mkdtempSync(join(tmpdir(), 'c2tab import check '))
+  t.after(() => rmSync(root, { force: true, recursive: true }))
+  for (const [name, content] of Object.entries(files)) {
+    const file = join(root, name)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, content)
+  }
+  return spawnSync(process.execPath, [checker, join(root, 'src')], { encoding: 'utf8' })
+}
+
+test('comments, strings and displayed source do not create dependencies or controls', (t) => {
+  const result = check(t, {
+    'src/domain/sample.ts': '// import "./comment"\nexport const example = `import "./just-an-example"`',
+    'src/components/Example.vue': '<template><!-- <select /> --><p>Example</p></template><script setup>const sample = "<select>"</script>',
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('browser modules cannot import from companion, or bypass the preset owner', (t) => {
+  const result = check(t, {
+    'companion/model.mjs': 'export const model = 1',
+    'src/domain/outside.ts': 'import "../../companion/model.mjs"',
+    'src/preset.json': '{}',
+    'src/domain/preset.ts': 'export { default } from "../preset.json"',
+    'src/domain/shortcut.ts': 'const load = () => import(`../preset.json`)',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /outside\.ts imports .* outside src/)
+  assert.match(result.stderr, /shortcut\.ts imports preset\.json directly/)
+  assert.doesNotMatch(result.stderr, /preset\.ts imports preset\.json directly/)
+})
+
+test('the dependency graph sees type imports and Vue script dependencies', (t) => {
+  const result = check(t, {
+    'src/domain/a.ts': 'export { b } from "./b"',
+    'src/domain/b.ts': 'export type A = import("./a").A',
+    'src/domain/layer.ts': 'export { default } from "../components/Panel.vue"',
+    'src/components/Panel.vue': '<template><p>Panel</p></template><script lang="ts" src="./Panel"></script>',
+    'src/components/Panel.ts': 'import "./Panel.vue"',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /domain\/layer\.ts \(domain\) depends on components\/Panel\.vue \(ui\)/)
+  assert.match(result.stderr, /import cycle: .*domain\/a\.ts.*domain\/b\.ts/)
+  assert.match(result.stderr, /import cycle: .*components\/Panel\.ts.*components\/Panel\.vue/)
+})
+
+test('only AppSelect can render a native or Naive UI dropdown', (t) => {
+  const result = check(t, {
+    'src/components/AppSelect.vue': '<template><select /></template>',
+    'src/components/Private.vue': '<template><div><NSelect /></div></template>',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Private\.vue renders its own dropdown\. Use AppSelect\.vue\./)
+  assert.doesNotMatch(result.stderr, /AppSelect\.vue renders its own dropdown/)
+})

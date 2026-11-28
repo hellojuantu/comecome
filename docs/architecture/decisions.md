@@ -18,13 +18,23 @@ The site store owns the selected category because navigation reads it. The edit 
 
 Group headings appear as plain text on the homepage. A gray or theme-colored background marks an editable heading in settings.
 
-## Search engines
+## Search launcher
 
-`searchList` defines the engines available in the search picker. Each suggestion adapter must have a caller in `search-engine/index.js`. The project removed the unused Qiuwen Baike adapter because the picker had no entry for it.
+The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Perplexity, and Google. With ordinary text, Enter opens the selected destination or the highlighted suggestion. The launcher builds destination URLs at submission. Gemini stays in the AI bookmark group because its web composer opened empty in fresh Chromium sessions with either query parameter tested.
 
-The five suggestion providers return different data. Baidu reads `g[].q`, Bing reads `AS.Results`, Google and Wikipedia read array elements, and Sogou uses its own `window.sug` callback. Each adapter keeps its own parser. A shared request function would only wrap a single call and leave the parsing unchanged.
+An `@` at the caret searches the active bookmark directory locally. Selecting a result inserts a reference in the draft. The draft tracks only selected bookmark ranges, so email addresses and retyped names stay as text. On submission, the launcher replaces each reference with a Markdown link and sends the full question to the selected AI destination. Attaching a bookmark with Google selected switches to ChatGPT.
 
-Searches use the address and query parameter name in `searchList`. The adapters only supply suggestions. The project removed their unused `target()` methods, including the unused Bing `mkt` parameter. It also removed the `s` shortcut field. Only a commented-out shortcut handler had read it, and Wikipedia and Sogou shared the same value.
+The slash menu uses the same input and suggestions list. `/add` opens the same bookmark form used in the editor and saves to Quick saves after confirmation. `/settings` opens Preferences. Neither action sends text to a provider.
+
+`AppSelect` owns native dropdowns. The destination selector uses its icon slot and packaged provider images. Preferences and bookmark batch selection use text. The component supplies the caret, touch size, and focus indicator. The architecture check rejects private dropdown elements in Vue views.
+
+The optional local companion supports model-assisted bookmark organization. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
+
+## First-use navigation
+
+The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. About leads to the optional desktop MCP setup.
+
+The prototype's workspace form required users to re-enter links that already fit in bookmark groups. Browsers can reopen saved groups, and dedicated tools can capture existing tabs. The prototype's prompt library required users to copy text and paste it into a new session, while major AI platforms can already reuse instructions. The first release uses short actions in the launcher. Revisit broader task resumption or saved instructions after observing repeated cross-platform use. [Chrome tab groups](https://support.google.com/chrome/answer/2391819) · [Toby session capture](https://www.gettoby.com/save-session) · [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Gemini Skills](https://support.google.com/gemini/answer/18560919)
 
 ## Homepage shell
 
@@ -32,7 +42,7 @@ Only the homepage used `TheDoc`, which wrapped its content in three divs. The ho
 
 ## Settings store
 
-The Pinia store ID is `setting`. The store owns theme, search, icon, and color preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
+The Pinia store ID is `setting`. The store owns the theme, icon, color mode, language, and catalog preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
 
 ## Drag delay
 
@@ -56,11 +66,11 @@ The homepage owns the `/setting` child route, named `setting`. A separate page i
 
 ## Browser storage
 
-The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Settings handles file imports separately and reports an invalid file to the user.
+The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Preferences merge edited fields into the latest stored settings while holding the settings lock. Catalog writes take the catalog lock first and obtain the settings lock before writing either key. A failed preference write restores the previous catalog. Both backup formats read the saved state through the site store.
 
 ## New record IDs
 
-The site tree assigns IDs when it adds categories, groups, and sites. Imports and tests can supply an existing ID to preserve it. For new sites, the dialog supplies the name and link without generating an ID. Updating a name alone preserves the link.
+The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
 
 ## Site icons
 
@@ -82,6 +92,10 @@ The UnoCSS configuration keeps the two shortcuts used by the pages, `flex-center
 
 Pages use Vue single-file components and SCSS. With no JSX, TSX, or Less files, the project removed the corresponding plugins and the `less` dependency.
 
+The app uses the standard Vue single-file component macros. Removing the extra macro plugin let the current Vue renderer build with the existing Vite configuration. App code imports its own components, stores, and composables directly, so the dependency check can read the import statements that the build uses.
+
+The palette colors interactive accents on the home page. Bookmark editing and backup controls use neutral borders, surfaces, and focus indicators that follow light or dark appearance. Error and deletion states use their own colors.
+
 ## Homepage clock
 
 The clock displays hours and minutes. The project removed unused lunar and Gregorian calendar calculations and the day of the week. It also removed `solarlunar-es`, `default-passive-events`, and `uuid` from the dependencies and the npm lockfile because no module imported them.
@@ -100,7 +114,7 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 ## Catalogs, editing, and appearance
 
-- The built-in catalogs for mainland China and international users are read-only views. Settings selects which catalog to display. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
+- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
 - The preferences page holds the unsaved form. The settings store saves the preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
-- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. Backups and older local data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
+- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)

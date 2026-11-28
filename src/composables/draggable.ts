@@ -1,3 +1,5 @@
+import { useSettingStore } from '@/stores/setting'
+
 const isSmScreen = useMediaQuery('(min-width: 640px)')
 
 export function useDrag() {

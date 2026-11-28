@@ -1,6 +1,8 @@
 :root {
   --text-c: #374151;
   --text-c-1: #606060;
+  --control-border-c: color-mix(in srgb, var(--text-c) 58%, var(--main-bg-c));
+  --control-hover-c: color-mix(in srgb, var(--text-c) 10%, var(--main-bg-c));
 
   // ------ Dark theme
   --dark-bg-c: #1e1e20;

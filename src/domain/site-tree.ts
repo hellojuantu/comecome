@@ -3,12 +3,34 @@ import type { Category, Group, Site } from '../types/site'
 type NewRecord<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
 type BookmarkFieldError = 'url' | 'favicon'
 
+export function createSiteIdAllocator(categories: readonly Category[], children: { groupList?: Group[]; siteList?: Site[] } = {}) {
+  const used = new Set<number>()
+  const reserveSite = (site: Site) => used.add(site.id)
+  function reserveGroup(group: Group) {
+    used.add(group.id)
+    group.siteList.forEach(reserveSite)
+  }
+  for (const category of categories) {
+    used.add(category.id)
+    category.groupList.forEach(reserveGroup)
+  }
+  children.groupList?.forEach(reserveGroup)
+  children.siteList?.forEach(reserveSite)
+
+  let next = 1
+  return () => {
+    while (used.has(next))
+      next++
+    return next++
+  }
+}
+
 export function copySiteTree(categories: Category[]): Category[] {
   return categories.map(category => ({
     ...category,
     groupList: category.groupList.map(group => ({
       ...group,
-      siteList: group.siteList.map(site => ({ ...site })),
+      siteList: group.siteList.map(site => site.tags ? { ...site, tags: [...site.tags] } : { ...site }),
     })),
   }))
 }
@@ -38,7 +60,7 @@ export function addSite(categories: Category[], cateIndex: number, groupIndex: n
 
   categories[cateIndex].groupList[groupIndex].siteList.push({
     ...site,
-    id: site.id ?? Date.now(),
+    id: site.id ?? createSiteIdAllocator(categories)(),
     url,
   })
 }
@@ -57,11 +79,7 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
   if (!isBookmarkIcon(patch.favicon))
     return 'favicon'
 
-  const current = categories[cateIndex].groupList[groupIndex].siteList[siteIndex]
-  const renamed = patch.name !== undefined && patch.name !== current.name && patch.name !== current.enName
-  if (renamed || (patch.url !== undefined && patch.url !== current.url))
-    delete current.region
-  updateLabel(current, patch)
+  updateLabel(categories[cateIndex].groupList[groupIndex].siteList[siteIndex], patch)
 }
 
 export function deleteSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number) {
@@ -71,7 +89,7 @@ export function deleteSite(categories: Category[], cateIndex: number, groupIndex
 export function addGroup(categories: Category[], cateIndex: number, group: NewRecord<Group>) {
   categories[cateIndex].groupList.push({
     ...group,
-    id: group.id ?? Date.now(),
+    id: group.id ?? createSiteIdAllocator(categories, { siteList: group.siteList })(),
   })
 }
 
@@ -97,7 +115,7 @@ export function deleteGroup(categories: Category[], cateIndex: number, groupInde
 export function addCategory(categories: Category[], category: NewRecord<Category>) {
   categories.push({
     ...category,
-    id: category.id ?? Date.now(),
+    id: category.id ?? createSiteIdAllocator(categories, { groupList: category.groupList })(),
   })
 }
 
@@ -118,7 +136,7 @@ function isNamedRecord(value: unknown): value is Record<string, unknown> {
     && typeof value.name === 'string' && (value.enName === undefined || typeof value.enName === 'string')
 }
 
-function isWebUrl(value: unknown, base?: string): boolean {
+export function isWebUrl(value: unknown, base?: string): boolean {
   if (typeof value !== 'string')
     return false
   try {
@@ -136,9 +154,9 @@ function isBookmarkIcon(value: unknown): boolean {
 function isSite(value: unknown): value is Site {
   if (!isNamedRecord(value) || !isWebUrl(value.url))
     return false
-  const { favicon, bgColor, region } = value
+  const { favicon, bgColor, tags } = value
   return isBookmarkIcon(favicon) && (bgColor === undefined || typeof bgColor === 'string')
-    && (region === undefined || region === 'mainland' || region === 'global')
+    && (tags === undefined || (Array.isArray(tags) && tags.every(tag => typeof tag === 'string')))
 }
 
 function isGroup(value: unknown): value is Group {
