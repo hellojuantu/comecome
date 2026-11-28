@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const src = join(root, 'src')
+const pkg = readFileSync(join(root, 'package.json'), 'utf8')
+const viteConfig = readFileSync(join(root, 'vite.config.ts'), 'utf8')
 
 const forbidden = [
   'getRandomComplexNumber',
@@ -113,6 +115,9 @@ if (!settingStore.includes("defineStore('setting'"))
   failures.push('the settings store id must be setting')
 if (settingStore.includes('export const settingData'))
   failures.push('setting option lists stay inside the settings store')
+
+if (pkg.includes('"less"') || viteConfig.includes('plugin-vue-jsx') || viteConfig.includes("'tsx'"))
+  failures.push('less and vue jsx are unused')
 
 if (failures.length) {
   for (const line of failures)

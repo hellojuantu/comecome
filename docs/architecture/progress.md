@@ -28,6 +28,7 @@
 - 搜索回调里的 `resposnse` 和联想关闭函数的错误拼写已改掉。
 - 首页时钟只保留时分。没有 import 的 `solarlunar-es`、`default-passive-events` 和 `uuid` 已从依赖删除。
 - 分组标题的色底只在设置页出现。这条规则和代码已经一致。
+- 没有文件使用的 Vue JSX 插件和 `less` 已从构建里删除。
 
 ## 待确认
 
