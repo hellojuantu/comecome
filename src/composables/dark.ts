@@ -8,7 +8,7 @@ function currentSiteStyle() {
   return (settingStore.getSettingItem('siteStyle').value as DarkMode).enName
 }
 
-export function toggleSiteSytle() {
+export function toggleSiteStyle() {
   const siteStyle = currentSiteStyle()
   if (siteStyle == 'auto') {
     const colorScheme = usePreferredColorScheme()

@@ -6,7 +6,7 @@ import { iconStyleList, searchList, themeList, siteStyleList } from '@/utils'
 import ResetModal from './ResetModal.vue'
 import router from '@/router'
 import { copyPreset } from '@/domain/preset'
-import { toggleSiteSytle } from '@/composables/dark'
+import { toggleSiteStyle } from '@/composables/dark'
 
 const resetStore = useResetModalStore()
 const settingStore = useSettingStore()
@@ -103,7 +103,7 @@ function loadData(data: any) {
   siteStore.setData(data.data)
   settingStore.setSettings(data.settings)
   toggleTheme(data.settings.theme)
-  toggleSiteSytle()
+  toggleSiteStyle()
   siteStore.cateIndex = 0
   renderStore.refreshSiteGroupList()
 }
@@ -148,7 +148,7 @@ function loadData(data: any) {
         value-field="enName"
         :on-update-value="(enName: string) => {
           settingStore.setSettings({ siteStyle: enName })
-          toggleSiteSytle()
+          toggleSiteStyle()
         }"
       />
     </div>

@@ -4,13 +4,13 @@ import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
 import SiteContainer from './components/SiteContainer.vue'
 import MainSetting from './components/MainSetting.vue'
-import { toggleSiteSytle } from '@/composables/dark'
+import { toggleSiteStyle } from '@/composables/dark'
 
 defineOptions({
   name: 'HomePage',
 })
 
-toggleSiteSytle()
+toggleSiteStyle()
 
 const settingStore = useSettingStore()
 

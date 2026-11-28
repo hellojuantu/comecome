@@ -25,6 +25,7 @@ const forbidden = [
   '$notification',
   'toggleDark',
   'useSiteStyle',
+  'toggleSiteSytle',
 ]
 
 function filesUnder(dir) {

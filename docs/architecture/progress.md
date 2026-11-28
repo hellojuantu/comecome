@@ -19,7 +19,7 @@
 - 搜索地址只留在 `searchList`。引擎里没有调用方的 `target()` 和短码已删除。
 - 界面反馈只保留消息。加载条、对话框和通知的提供者已删除。
 - 首页外壳不再经过 `TheDoc`。窄屏 class 留在首页上。
-- 色彩模式只通过 `toggleSiteSytle` 写入 `isDark`。无调用方的切换函数已删除。
+- 色彩模式只通过 `toggleSiteStyle` 写入 `isDark`。旧拼写已替换。
 
 ## 待确认
 

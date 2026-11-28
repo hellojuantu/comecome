@@ -32,7 +32,7 @@
 
 ## 色彩模式
 
-深色开关只由 `toggleSiteSytle` 按当前色彩模式写入 `isDark`。没有调用方的 `toggleDark` 和 `useSiteStyle` 已删除。
+深色开关只由 `toggleSiteStyle` 按当前色彩模式写入 `isDark`。没有调用方的 `toggleDark` 和 `useSiteStyle` 已删除。旧拼写 `toggleSiteSytle` 不能再出现。
 
 ## 界面反馈
 
