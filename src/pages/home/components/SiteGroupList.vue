@@ -60,10 +60,6 @@ watch(() => siteStore.cateIndex, () => {
             <button
               v-if="settingStore.isEditingBookmarks"
               class="group__handle"
-              :class="{
-                'group__header--setting': settingStore.isEditingBookmarks && settingStore.isWhiteTheme,
-                'group__header--setting--colorful': !settingStore.isWhiteTheme,
-              }"
               type="button"
               @click="modalStore.showModal('update', 'group', i)"
             >
@@ -162,19 +158,14 @@ watch(() => siteStore.cateIndex, () => {
   overflow-wrap: anywhere;
 }
 
-.group__header--setting,
-.group__header--setting--colorful {
+.group__handle {
   padding: 3px 7px;
   margin: -3px 0;
   border-radius: 5px;
-  background: var(--setting-group-bg-c);
+  background: var(--control-hover-c);
   color: var(--text-c);
   font: inherit;
   cursor: pointer;
-}
-
-.group__header--setting--colorful {
-  color: var(--primary-c);
 }
 
 .group__content--all {
@@ -207,13 +198,20 @@ watch(() => siteStore.cateIndex, () => {
   cursor: pointer;
 }
 
-.site-link:hover,
-.site-link:focus-visible {
+.site-link:is(:hover, :focus-visible) {
   background: var(--site-hover-c);
 }
 
+.site--setting:is(:hover, :focus-visible) {
+  background: var(--control-hover-c);
+}
+
 .site--setting {
-  border: 1px dashed var(--setting-border-c);
+  border: 1px dashed var(--control-border-c);
+}
+
+:is(.group__handle, .site--setting, .add-chip):focus-visible {
+  outline: 2px solid var(--text-c);
 }
 
 .site-name {
@@ -269,7 +267,7 @@ watch(() => siteStore.cateIndex, () => {
 .add-chip {
   width: 36px;
   height: 36px;
-  border: 1px dashed var(--setting-border-c);
+  border: 1px dashed var(--control-border-c);
   border-radius: 5px;
   background: transparent;
   color: var(--text-c);

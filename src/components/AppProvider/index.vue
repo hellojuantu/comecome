@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { usePreferredDark } from '@vueuse/core'
 import {
+  commonDark,
+  commonLight,
   darkTheme,
   dateZhCN,
   zhCN,
@@ -32,12 +34,12 @@ defineOptions({
 })
 
 const themeOverrides = computed(() => {
-  const { primaryC, primaryLightC, primaryDarkC } = settingStore.theme
+  const { textColor1, textColor2, textColorBase } = isDark.value ? commonDark : commonLight
   return {
     common: {
-      primaryColor: primaryC,
-      primaryColorHover: primaryLightC,
-      primaryColorPressed: primaryDarkC,
+      primaryColor: textColor2,
+      primaryColorHover: textColor1,
+      primaryColorPressed: textColorBase,
     },
   }
 })

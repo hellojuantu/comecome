@@ -78,7 +78,7 @@ function submitOnEnter(event: KeyboardEvent) {
         <n-button v-if="modalStore.action === 'update'" type="error" @click="modalStore.handleDelete">
           {{ t('删除', 'Delete') }}
         </n-button>
-        <n-button type="primary" text-color="#ffffff" :loading="modalStore.saving" @click="modalStore.handleCommit">
+        <n-button type="primary" :loading="modalStore.saving" @click="modalStore.handleCommit">
           {{ modalStore.action === 'quick-add' ? t('保存', 'Save') : t('应用', 'Apply') }}
         </n-button>
       </div>

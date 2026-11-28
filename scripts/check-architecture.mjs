@@ -92,10 +92,6 @@ const faviconResolver = readFileSync(join(src, 'utils/favicon.ts'), 'utf8')
 if (faviconResolver.includes('iowen') || !faviconResolver.includes('https://0x3.com/icon'))
   failures.push('site icons must use 0x3 and not iowen')
 
-const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
-if (!groups.includes('settingStore.isEditingBookmarks && settingStore.isWhiteTheme'))
-  failures.push('group header chips must stay inside setting mode')
-
 const home = readFileSync(join(src, 'pages/home/index.vue'), 'utf8')
 if (!home.includes('"name": "setting"'))
   failures.push('the home page must keep the setting child route')

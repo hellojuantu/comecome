@@ -20,14 +20,9 @@ export interface SettingItem<T> {
 export interface Theme {
   primaryC: string
   primaryLightC: string
-  primaryDarkC: string
   siteHoverC: string
-  settingBorderC: string
-  settingGroupBgC: string
   bgC: string
   mainBgC: string
-  buttonC: string
-  categoryC: string
 }
 
 export interface IconStyle {
