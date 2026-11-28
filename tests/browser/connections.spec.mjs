@@ -167,8 +167,8 @@ test('sharing follows catalog creation, edits and reset in another tab', async (
   expect(writes[1]).toEqual(await saved())
 
   await editor.goto('/setting')
-  editor.once('dialog', dialog => dialog.accept())
   await editor.getByRole('button', { name: 'Restore defaults' }).click()
+  await editor.getByRole('dialog', { name: 'Restore defaults' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(editor).toHaveURL('/')
   page.once('dialog', dialog => dialog.accept())
   await share.click()

@@ -139,6 +139,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Compared the rendered Restore defaults button and Import & organize link at 320px and 1440px. The browser test checks typography, spacing, icon size and color, and hover color.
 - Reproduced uneven label alignment and compressed icons at 320px with enlarged text. Restore, Import & organize, and settings back links now share one component that preserves the icon dimensions and aligns wrapped labels to the start.
+- Removed native button appearance from the shared action and gave Restore defaults a left-facing arrow. Restore now uses the same dialog component as bookmark editing. Browser checks verify that both confirmation buttons fit at 320px and 1440px, Cancel receives focus first, and Escape returns focus to the trigger.
 
 ## Saved browser state
 

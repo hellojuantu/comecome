@@ -14,6 +14,7 @@ defineProps<{ to?: RouteLocationRaw }>()
 
 <style scoped>
 .context-action {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   gap: .45rem;

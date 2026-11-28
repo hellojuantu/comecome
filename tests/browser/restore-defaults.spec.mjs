@@ -13,6 +13,7 @@ for (const width of [320, 1440]) {
         const icon = element.querySelector('[aria-hidden="true"]')
         const iconStyle = getComputedStyle(icon)
         return {
+          appearance: style.appearance,
           color: style.color,
           background: style.backgroundColor,
           fontFamily: style.fontFamily,
@@ -82,7 +83,7 @@ test('restore and import keep their icons and align wrapped labels on a narrow s
 })
 
 for (const width of [1440, 320]) {
-  test(`at ${width}px restore is on the left of the preferences action bar`, async ({ page }) => {
+  test(`at ${width}px restore is left-aligned and both confirmation actions fit`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
     await page.goto('/setting')
     const footer = page.getByRole('group', { name: 'Settings actions' })
@@ -99,6 +100,15 @@ for (const width of [1440, 320]) {
     expect(left.x + left.width).toBeLessThan(middle.x)
     expect(middle.x + middle.width).toBeLessThan(right.x)
     expect(Math.abs((left.y + left.height / 2) - (right.y + right.height / 2))).toBeLessThan(2)
+
+    await reset.click()
+    const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
+    const dismiss = dialog.getByRole('button', { name: 'Cancel' })
+    await expect(dismiss).toBeFocused()
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('button', { name: 'Restore', exact: true })).toBeInViewport({ ratio: 1 })
+    await dismiss.click()
+    await expect(dialog).toBeHidden()
   })
 }
 
@@ -121,13 +131,17 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
 
   await page.goto('/setting')
   const reset = page.getByRole('button', { name: 'Restore defaults' })
-  const prompt = 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?'
-  page.once('dialog', async (dialog) => {
-    const text = dialog.message()
-    await dialog.dismiss()
-    expect(text).toBe(prompt)
-  })
+  const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
+  await reset.focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveAccessibleDescription('This deletes the custom catalog on this device and restores the default catalog source and preferences.')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(reset).toBeFocused()
   await reset.click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
   await expect(page).toHaveURL('/setting')
   await page.reload()
   await expect(page.getByLabel('Catalog source')).toHaveValue('custom')
@@ -136,8 +150,8 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(bookmark).toBeVisible()
 
   await page.goto('/setting')
-  page.once('dialog', dialog => dialog.accept())
   await reset.click()
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page).toHaveURL('/')
   await page.reload()
   await page.goto('/setting')

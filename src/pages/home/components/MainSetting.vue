@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useMessage } from 'naive-ui'
+import { NButton, NModal, useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
@@ -18,6 +18,7 @@ const { t } = settingStore
 const router = useRouter()
 const message = useMessage()
 const saving = ref(false)
+const confirmingRestore = ref(false)
 let active = true
 onBeforeUnmount(() => {
   active = false
@@ -50,7 +51,7 @@ async function save() {
 }
 
 async function restoreDefaults() {
-  if (saving.value || !window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?')))
+  if (saving.value)
     return
   saving.value = true
   try {
@@ -109,15 +110,39 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     <BackupSettings class="preference-backup" />
     <SettingsActions :saving="saving" @save="save">
       <template #context>
-        <SettingsContextAction @click="restoreDefaults">
+        <SettingsContextAction @click="confirmingRestore = true">
           <template #icon>
-            <span i-carbon:reset />
+            <span i-carbon:undo />
           </template>
           {{ t('恢复默认', 'Restore defaults') }}
         </SettingsContextAction>
       </template>
     </SettingsActions>
   </section>
+
+  <NModal
+    v-model:show="confirmingRestore"
+    preset="dialog"
+    :title="t('恢复默认', 'Restore defaults')"
+    :aria-label="t('恢复默认', 'Restore defaults')"
+    aria-describedby="restore-defaults-details"
+    :show-icon="false"
+    :closable="false"
+    :mask-closable="!saving"
+    :close-on-esc="!saving"
+  >
+    <p id="restore-defaults-details">
+      {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
+    </p>
+    <template #action>
+      <NButton :disabled="saving" @click="confirmingRestore = false">
+        {{ t('取消', 'Cancel') }}
+      </NButton>
+      <NButton type="error" :loading="saving" @click="restoreDefaults">
+        {{ t('恢复', 'Restore') }}
+      </NButton>
+    </template>
+  </NModal>
 </template>
 
 <style scoped>
