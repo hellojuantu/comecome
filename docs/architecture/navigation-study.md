@@ -16,7 +16,7 @@ The 0x3 bookmark label uses clipping with an inset edge shadow. ComeCome uses a 
 
 We made three visits to each public site with fresh Chromium processes and an empty cache, alternating the sites on the same machine at 1440 × 900. ComeCome made 33 requests and transferred about 339 KB. 0x3 made 61–62 requests and transferred about 699 KB. ComeCome uses a compressed, same-origin icon atlas. 0x3 made 45 separate icon requests in this sample. All six visits rendered visible search and bookmarks without request or page errors.
 
-The largest painted element on ComeCome was its daily image, which transferred about 133 KB. 0x3's was text. The sites show different content and the visits used public networks, so the timings are a local observation. [ComeCome live site](https://dock.xbarry.com/) · [0x3 live site](https://0x3.com/)
+The largest painted element on ComeCome was its daily image, which transferred about 133 KB. 0x3's was text. The sites show different content and the visits used public networks, so the timings are a local observation. [ComeCome live site](https://comecome-web.pages.dev/) · [0x3 live site](https://0x3.com/)
 
 ## Other start pages and bookmark tools
 
