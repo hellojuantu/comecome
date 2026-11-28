@@ -40,8 +40,9 @@ flowchart TD
 | Module | Responsibility |
 | --- | --- |
 | Pages and shared components | Display search and bookmarks, let users edit and reorder bookmarks, and provide controls for preferences, catalog selection, and backups. |
-| `stores/site.ts` | Exposes the active category, the selected catalog, and the editor draft. Calls the site tree functions and saves the custom catalog in the browser. |
-| `stores/setting.ts` | Normalizes saved preferences and resolves the display language, catalog source, and active view. |
+| `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
+| `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
+| `stores/saved-state.ts` | Owns browser storage, write locks, catalog revisions, and rollback. |
 | `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Calls the site store to change the tree. |
 | `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
 | `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
@@ -49,7 +50,7 @@ flowchart TD
 | `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Backup import validates the file before applying it. |
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
-| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse the browser export into folders, then prepare import or organization previews from bookmark data. |
+| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse exported folders and prepare import or organization previews. Import matches exact contents for same-name folders before pairing remaining folders in order. |
 | `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the limits on model bookmark batches, titles, and URLs. |
 | `pages/home/local-companion.ts` | Parses shared catalog snapshots and model suggestions before they reach the settings panels. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |

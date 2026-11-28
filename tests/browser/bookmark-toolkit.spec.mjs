@@ -110,6 +110,45 @@ test('imports a browser export only after review, retaining nested folders, tags
   expect(requests).toEqual([])
 })
 
+test('reordered folders with the same displayed name keep their original bookmarks', async ({ page }) => {
+  const flat = '<DT><H3>A › B</H3><DL><DT><A HREF="https://example.org/flat">Flat</A></DL>'
+  const nested = '<DT><H3>A</H3><DL><DT><H3>B</H3><DL><DT><A HREF="https://example.org/nested">Nested</A></DL></DL>'
+  const firstSibling = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/first">First</A></DL>'
+  const secondSibling = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/second">Second</A><DT><A HREF="https://example.org/other">Other</A></DL>'
+  const exportHtml = (...folders) => `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL>${folders.join('')}</DL>`
+
+  await openImport(page)
+  await upload(page, 'original.html', exportHtml(flat, nested, firstSibling, secondSibling))
+  await apply(page)
+  const original = await saved(page)
+  const groups = original[1].groupList
+  expect(groups.map(group => [group.name, group.siteList.map(site => site.name)])).toEqual([
+    ['A › B', ['Flat']],
+    ['A', []],
+    ['A › B', ['Nested']],
+    ['Reading', ['First']],
+    ['Reading', ['Second', 'Other']],
+  ])
+
+  const reorderedSecond = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/other">Other</A><DT><A HREF="https://example.org/second">Second</A></DL>'
+  await upload(page, 'reordered.html', exportHtml(nested, flat, reorderedSecond, firstSibling))
+  await expect(page.getByText('No new bookmarks or folders to import.')).toBeVisible({ timeout: 3000 })
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  expect(await saved(page)).toEqual(original)
+
+  const expandedNested = nested.replace('</DL>', '<DT><A HREF="https://example.org/new">New in B</A></DL>')
+  await upload(page, 'expanded.html', exportHtml(expandedNested, flat, reorderedSecond, firstSibling))
+  await page.getByRole('button', { name: 'Add bookmarks 1', exact: true }).click()
+  await expect(page.getByText('New in B', { exact: true })).toBeVisible()
+  expect(await saved(page)).toEqual(original)
+  await apply(page)
+  const updated = await saved(page)
+  expect(updated[0]).toEqual(original[0])
+  expect(updated[1].groupList.map(group => group.id)).toEqual(groups.map(group => group.id))
+  expect(updated[1].groupList.filter(group => group.id !== groups[2].id)).toEqual(groups.filter(group => group.id !== groups[2].id))
+  expect(updated[1].groupList[2].siteList).toEqual([...groups[2].siteList, expect.objectContaining({ name: 'New in B', url: 'https://example.org/new' })])
+})
+
 test('model proposals use explicit send, exact displayed fields and a separate apply', async ({ page }) => {
   let sends = 0
   await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))

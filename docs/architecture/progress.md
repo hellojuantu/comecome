@@ -144,3 +144,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Moved storage reads, write locks, revision checks, and rollback to the saved state store. The site store owns editor drafts and active categories. The settings store exposes preferences, appearance, locale, and route state.
 - Reproduced a queued preference save recreating the custom catalog after Restore defaults. The save now uses the catalog source read under the write locks. The two-tab regression checks that the theme changes and the restored catalog stays deleted.
+
+## Import folder matching
+
+- Reproduced duplicate additions after reordering same-name browser folders, including a literal `A › B` folder and a nested `A/B` folder. The import review reserves exact content matches before matching by occurrence. The browser regression reimports the reordered folders, then checks that a new bookmark goes into the intended existing group and preserves the other groups and their order.

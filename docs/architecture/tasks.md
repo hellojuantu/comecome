@@ -37,6 +37,7 @@
 - Consolidated preference choices, labels, defaults, and storage and backup validation in the domain settings module.
 - Shared the contextual settings control, including wrapping and icon size at enlarged text sizes.
 - Consolidated browser storage and lock ownership. The concurrent reset and theme save regression covers the custom catalog staying deleted.
+- Reserve exact folder content matches when a browser export reorders folders with the same displayed name. Keep the existing catalog and backup formats.
 
 ## Reviewed and closed
 
@@ -52,7 +53,7 @@
 
 ## Open work
 
-- Decide how browser bookmark imports should identify folders whose names contain the path separator. Reordering a flat folder named `A › B` and a nested `A/B` folder in an export currently adds duplicate bookmarks when imported again. A durable identity needs a decision about the catalog and backup contracts.
+- Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
 - Verify connection setup and tool use in a desktop AI app before promoting local connections from beta.

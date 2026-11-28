@@ -82,6 +82,10 @@ Writers take the catalog lock before the settings lock. The settings lock also c
 
 The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
 
+## Matching imported folders
+
+The import review reserves exact matches among folders with the same displayed name before pairing the remaining folders in catalog order. An exact match compares bookmark titles, URLs, tags, and repeat counts independent of bookmark order. This keeps existing group IDs and order even when a subsequent export reorders same-name folders or paths with the same flattened label. Browser exports can contain several folders with the same name and no source ID. If several change together, exact contents can match a different occurrence. The review shows the additions before saving them.
+
 ## Site icons
 
 The icon resolver tries the user-supplied icon, a bundled icon if available, `0x3.com`, and finally gstatic. Image requests omit the `Referer` header. The project removed `api.iowen.cn` after its certificate expired.

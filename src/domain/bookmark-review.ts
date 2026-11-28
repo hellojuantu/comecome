@@ -28,6 +28,29 @@ function importKey(site: Pick<Site, 'name' | 'url' | 'tags'>) {
   return JSON.stringify([site.name, site.url, [...site.tags ?? []].sort()])
 }
 
+function importFolderKey(group: Pick<Group, 'name' | 'enName'>) {
+  return JSON.stringify([group.name, group.enName])
+}
+
+function folderContentsKey(name: string, sites: BookmarkFolder['sites']) {
+  return JSON.stringify([name, sites.map(importKey).sort()])
+}
+
+function indexImportGroup(index: Map<string, Set<Group>>, key: string, group: Group) {
+  const groups = index.get(key)
+  if (groups)
+    groups.add(group)
+  else
+    index.set(key, new Set([group]))
+}
+
+function takeImportGroup(groups: Set<Group> | undefined) {
+  const group = groups?.values().next().value
+  if (group)
+    groups?.delete(group)
+  return group
+}
+
 export function previewImport(base: Category[], folders: BookmarkFolder[], label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
   const allocate = createSiteIdAllocator(catalog)
@@ -37,17 +60,26 @@ export function previewImport(base: Category[], folders: BookmarkFolder[], label
   if (!catalog.includes(category))
     catalog.push(category)
 
-  // Match repeated folder names by occurrence. A second import adds only new entries.
-  const available = new Map<string, Group[]>()
+  const available = new Map<string, Set<Group>>()
+  const byContents = new Map<string, Set<Group>>()
   for (const group of category.groupList) {
-    const key = JSON.stringify([group.name, group.enName])
-    const list = available.get(key) ?? []
-    list.push(group)
-    available.set(key, list)
+    const key = importFolderKey(group)
+    indexImportGroup(available, key, group)
+    indexImportGroup(byContents, folderContentsKey(key, group.siteList), group)
   }
-  for (const folder of folders) {
+  // Reserve exact matches before matching the remaining folders in order.
+  const pending = folders.map((folder) => {
     const folderName: Pick<Group, 'name' | 'enName'> = folder.path.length ? { name: folder.path.join(' › ') } : unfiledGroup
-    let group = available.get(JSON.stringify([folderName.name, folderName.enName]))?.shift()
+    const key = importFolderKey(folderName)
+    const matched = takeImportGroup(byContents.get(folderContentsKey(key, folder.sites)))
+    if (matched)
+      available.get(key)?.delete(matched)
+    return { folder, folderName, key, matched }
+  })
+  for (const { folder, folderName, key, matched } of pending) {
+    if (matched)
+      continue
+    let group = takeImportGroup(available.get(key))
     if (!group) {
       group = { id: allocate(), ...folderName, siteList: [] }
       category.groupList.push(group)
