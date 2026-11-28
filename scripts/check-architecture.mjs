@@ -100,6 +100,17 @@ const provider = readFileSync(join(src, 'components/AppProvider/index.vue'), 'ut
 if (!provider.includes('useMessage'))
   failures.push('toast messages must stay on the message provider')
 
+const container = readFileSync(join(src, 'components/AppContainer.vue'), 'utf8')
+if (!container.includes('w-1240') || !container.includes('max-w-full'))
+  failures.push('the page container must cap at 1240 and stay inside the window')
+
+const faviconView = readFileSync(join(src, 'pages/home/components/Favicon.vue'), 'utf8')
+if (!faviconView.includes('referrerpolicy="no-referrer"'))
+  failures.push('site icons must not send a referrer')
+const faviconResolver = readFileSync(join(src, 'utils/favicon.ts'), 'utf8')
+if (faviconResolver.includes('iowen') || !faviconResolver.includes('https://0x3.com/icon'))
+  failures.push('site icons must use 0x3 and not iowen')
+
 const groups = readFileSync(join(src, 'pages/home/components/SiteGroupList.vue'), 'utf8')
 if (!groups.includes("settingStore.isSetting && settingStore.isWhiteTheme"))
   failures.push('group header chips must stay inside setting mode')
