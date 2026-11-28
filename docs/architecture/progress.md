@@ -134,3 +134,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Moved validation of shared catalog snapshots and model suggestions into the browser HTTP client. Settings panels receive typed data. The companion still validates the original provider response.
 - Reproduced the stale catalog upload in two browser tabs. Sharing now reads the latest saved catalog after confirmation, including a catalog created after Local connections opened. The action reports when no saved catalog is available.
 - Used one source for the model bookmark title and URL limits. The browser's eligibility check and the service's request decoder accept values at the limit. A value one character over the limit is refused before reaching the provider.
+
+## Settings footer actions
+
+- Compared the rendered Restore defaults button and Import & organize link at 320px and 1440px. The browser test checks typography, spacing, icon size and color, and hover color.

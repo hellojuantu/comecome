@@ -1,5 +1,46 @@
 import { expect, test } from '@playwright/test'
 
+for (const width of [320, 1440]) {
+  test(`the restore and import actions share their visual treatment at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/setting')
+    const reset = page.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Restore defaults' })
+    await expect(reset).toBeVisible()
+
+    async function appearance(action) {
+      return action.evaluate((element) => {
+        const style = getComputedStyle(element)
+        const icon = element.querySelector('[aria-hidden="true"]')
+        const iconStyle = getComputedStyle(icon)
+        return {
+          color: style.color,
+          background: style.backgroundColor,
+          fontFamily: style.fontFamily,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight: style.lineHeight,
+          padding: style.padding,
+          gap: style.columnGap,
+          height: element.getBoundingClientRect().height,
+          iconWidth: icon.getBoundingClientRect().width,
+          iconHeight: icon.getBoundingClientRect().height,
+          iconColor: iconStyle.color,
+        }
+      })
+    }
+
+    const resetAppearance = await appearance(reset)
+    await reset.hover()
+    const resetHover = await reset.evaluate(element => getComputedStyle(element).color)
+    await page.goto('/setting/bookmarks')
+    const importAction = page.getByRole('group', { name: 'Settings actions' }).getByRole('link', { name: 'Import & organize' })
+    await expect(importAction).toBeVisible()
+    expect(await appearance(importAction)).toEqual(resetAppearance)
+    await importAction.hover()
+    expect(await importAction.evaluate(element => getComputedStyle(element).color)).toBe(resetHover)
+  })
+}
+
 for (const width of [1440, 320]) {
   test(`at ${width}px restore is on the left of the preferences action bar`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
