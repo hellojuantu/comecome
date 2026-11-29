@@ -31,9 +31,7 @@ export function useBookmarkTools() {
   }
 
   async function snapshot() {
-    await site.refreshSavedState()
-    const rawRevision = site.committedRevision
-    const catalog = site.customCatalog ?? null
+    const { rawRevision, catalog } = await site.readSavedCatalog()
     return { catalog, rawRevision, revision: await revisionToken(rawRevision) }
   }
 

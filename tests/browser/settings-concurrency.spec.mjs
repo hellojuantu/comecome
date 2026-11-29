@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites } from './support/browser-state.mjs'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 test('changing a preference in an older tab keeps newer changes to other fields', async ({ page, context }) => {
   const other = await context.newPage()
@@ -109,4 +109,37 @@ test('a failed pending change does not undo the next preference selected in the 
   await page.reload()
   await expect(icons).toHaveValue('Vivid')
   await expect(theme).toHaveValue(original)
+})
+
+test('Quick Add keeps an unreadable catalog intact, and Restore defaults still repairs it', async ({ page }) => {
+  await page.goto('/')
+  await writeBrowserState(page, { catalog: 'broken' })
+  const search = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
+  await search.fill('/add https://notes.example/new')
+  await search.press('Enter')
+  const modal = page.getByRole('dialog', { name: 'Add bookmark' })
+  await modal.getByPlaceholder('Name', { exact: true }).fill('New note')
+  await modal.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(modal.getByRole('alert')).toHaveText('Could not save. Try again.')
+  expect((await readBrowserState(page)).catalog).toBe('broken')
+  await page.goto('/setting')
+  await page.getByRole('button', { name: 'Restore defaults' }).click()
+  await page.getByRole('dialog', { name: 'Restore defaults' }).getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toBeNull()
+})
+
+test('a preference change leaves an unreadable custom catalog untouched', async ({ page }) => {
+  await page.goto('/setting')
+  await writeBrowserState(page, { catalog: 'broken', settings: JSON.stringify({ catalogSource: 'custom' }) })
+  await page.getByLabel('Theme palette').selectOption('VastOcean')
+  await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).theme).toBe('VastOcean')
+  expect((await readBrowserState(page)).catalog).toBe('broken')
+})
+
+test('a preference change preserves an unreadable preferences record', async ({ page }) => {
+  await page.goto('/setting')
+  await writeBrowserState(page, { settings: 'broken' })
+  await page.getByLabel('Theme palette').selectOption('VastOcean')
+  await expect(page.getByText('Your browser could not save these preferences.')).toBeVisible()
+  expect((await readBrowserState(page)).settings).toBe('broken')
 })

@@ -91,6 +91,19 @@ test.describe('native WebMCP', () => {
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(moved.catalog)
   })
 
+  test('tools report unreadable saved bookmarks as a storage error', async ({ page }) => {
+    await seed(page)
+    const { revision } = await call(page, 'list_bookmarks')
+    await writeBrowserState(page, { settings: '{bad' })
+    expect(await call(page, 'list_bookmarks')).toMatchObject({ ok: true, catalog: initial, revision })
+    await writeBrowserState(page, { catalog: 'null' })
+    const failed = { ok: false, error: { code: 'storage-unavailable' } }
+    expect(await call(page, 'list_bookmarks')).toMatchObject(failed)
+    expect(await call(page, 'search_bookmarks', { query: 'Work' })).toMatchObject(failed)
+    expect(await call(page, 'add_bookmark', addition(revision))).toMatchObject(failed)
+    expect((await readBrowserState(page)).catalog).toBe('null')
+  })
+
   test('stale and concurrent revisions cannot overwrite another writer', async ({ page, context }) => {
     await seed(page)
     const snapshot = await call(page, 'list_bookmarks')

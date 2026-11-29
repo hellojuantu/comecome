@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
 import type { Backup, BackupFormat } from '@/domain/backup'
-import { decodeBackupContents, prepareSyncCatalog } from '@/domain/backup'
+import { decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
 import type { DriveBackup } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -19,12 +19,26 @@ function decodeSettings(raw: string | null) {
   return normalizeSettings(parseStoredJson<unknown>(raw))
 }
 
-export function localBackupSnapshot(record: BrowserState, format: BackupFormat): Backup {
-  const data = record.catalog === null ? null : parseStoredJson<unknown>(record.catalog)
-  if (data === null && record.catalog !== null)
+function storedSettings(raw: string | null): unknown {
+  return raw === null ? normalizeSettings() : parseStoredJson<unknown>(raw)
+}
+
+function storedCatalog(raw: string | null): unknown {
+  if (raw === null)
+    return null
+  const data = parseStoredJson<unknown>(raw)
+  if (data === null)
     throw new Error('Invalid stored catalog')
-  const settings = record.settings === null ? normalizeSettings() : parseStoredJson<unknown>(record.settings)
-  return decodeBackupContents(data, settings, format)
+  return data
+}
+
+export function localBackupSnapshot(record: BrowserState, format: BackupFormat): Backup {
+  return decodeBackupContents(storedCatalog(record.catalog), storedSettings(record.settings), format)
+}
+
+export async function readSavedCatalog() {
+  const { catalog: rawRevision } = await readBrowserState()
+  return { catalog: decodeBackupCatalog(storedCatalog(rawRevision)), rawRevision }
 }
 
 export async function readSavedBackup(): Promise<Backup> {
@@ -92,25 +106,29 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     }
   }
 
-  function customState(catalog: Category[], current: BrowserState): BrowserState {
+  function customState(current: BrowserState, catalog: Category[], settings: Settings): BrowserState {
     return {
       ...current,
       catalog: JSON.stringify(catalog),
-      settings: JSON.stringify({ ...decodeSettings(current.settings), catalogSource: 'custom' }),
+      settings: JSON.stringify({ ...settings, catalogSource: 'custom' }),
     }
   }
 
   function saveCustomCatalog(catalog: Category[], expectedRevision = revision.value) {
-    return write(current => current.catalog === expectedRevision
-      ? { result: true, next: customState(catalog, current) }
-      : { result: false })
+    return write((current) => {
+      if (current.catalog !== expectedRevision)
+        return { result: false }
+      const backup = localBackupSnapshot(current, 'manual')
+      return { result: true, next: customState(current, catalog, backup.settings) }
+    })
   }
 
   function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
     return write((current) => {
-      const catalog = decodeCatalog(current.catalog) ?? []
+      const backup = localBackupSnapshot(current, 'manual')
+      const catalog = backup.data ?? []
       const result = addQuickSite(catalog, site)
-      return { result, next: typeof result === 'number' ? customState(catalog, current) : undefined }
+      return { result, next: typeof result === 'number' ? customState(current, catalog, backup.settings) : undefined }
     })
   }
 
@@ -123,8 +141,9 @@ export const useSavedStateStore = defineStore('saved-state', () => {
 
   function savePreferences(changes: Partial<Settings>) {
     return write((current) => {
-      const next = normalizeSettings({ ...decodeSettings(current.settings), ...changes })
-      const seedCustom = next.catalogSource === 'custom' && decodeCatalog(current.catalog) === undefined
+      const settings = readBackupSettings(storedSettings(current.settings))
+      const next = normalizeSettings({ ...settings, ...changes })
+      const seedCustom = next.catalogSource === 'custom' && current.catalog === null
       return {
         result: undefined,
         next: { ...current, catalog: seedCustom ? JSON.stringify(copyBuiltInCatalog()) : current.catalog, settings: JSON.stringify(next) },
