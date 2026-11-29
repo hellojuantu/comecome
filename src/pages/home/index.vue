@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AsyncComponentLoader, Component } from 'vue'
 import { computed, defineAsyncComponent } from 'vue'
 import { useMessage } from 'naive-ui'
 import { RouterLink, onBeforeRouteUpdate, useRouter } from 'vue-router'
@@ -7,6 +8,7 @@ import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
 import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
+import SettingsLoading from './components/SettingsLoading.vue'
 import SettingsActions from './components/SettingsActions.vue'
 import SettingsContextAction from './components/SettingsContextAction.vue'
 import './components/toolkit.css'
@@ -16,10 +18,14 @@ import { useSiteStore } from '@/stores/site'
 
 defineOptions({ name: 'HomePage' })
 
-const AboutPage = defineAsyncComponent(() => import('./components/AboutPage.vue'))
-const MainSetting = defineAsyncComponent(() => import('./components/MainSetting.vue'))
-const BookmarkToolkit = defineAsyncComponent(() => import('./components/BookmarkToolkit.vue'))
-const CompanionToolkit = defineAsyncComponent(() => import('./components/CompanionToolkit.vue'))
+function settingsPanel(loader: AsyncComponentLoader<Component>) {
+  return defineAsyncComponent({ loader, loadingComponent: SettingsLoading, delay: 150 })
+}
+
+const AboutPage = settingsPanel(() => import('./components/AboutPage.vue'))
+const MainSetting = settingsPanel(() => import('./components/MainSetting.vue'))
+const BookmarkToolkit = settingsPanel(() => import('./components/BookmarkToolkit.vue'))
+const CompanionToolkit = settingsPanel(() => import('./components/CompanionToolkit.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()

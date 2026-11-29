@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { providers } from '../src/types/launcher.ts'
 import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '../src/domain/settings.ts'
 
 const factory = {
   theme: 'MoonWhite',
   locale: 'auto',
+  defaultProvider: 'chatgpt',
   catalogSource: 'global',
   openInNewTab: true,
   showBanner: true,
@@ -28,6 +30,10 @@ assert.equal(updated.openInNewTab, false)
 assert.equal(updated.showBanner, false)
 assert.deepEqual(normalizeSettings({ openInNewTab: 'false', showBanner: null }), factory)
 assert.deepEqual(normalizeSettings([]), factory)
+
+for (const defaultProvider of providers)
+  assert.equal(normalizeSettings({ defaultProvider }).defaultProvider, defaultProvider)
+assert.equal(normalizeSettings({ defaultProvider: 'github' }).defaultProvider, factory.defaultProvider)
 
 const choices = {
   theme: themeChoices,

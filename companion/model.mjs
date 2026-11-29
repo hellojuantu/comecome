@@ -1,4 +1,4 @@
-import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, toModelBookmark } from '../src/domain/model-bookmark.ts'
+import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, readModelSuggestionTags, readModelSuggestionText, toModelBookmark } from '../src/domain/model-bookmark.ts'
 import { isLocalModelProvider, localModelProviders } from '../src/types/companion.ts'
 import { InputError, array, fields, id, integer, label, list, object, readJson, string, webUrl } from './contract.mjs'
 
@@ -31,7 +31,7 @@ const organize = {
       const bookmarkIds = list(group.bookmarkIds, 1, allowed.size)
       if (!bookmarkIds.every(id => remaining.delete(id)))
         throw new InputError('Unexpected bookmark ID.')
-      return { name: label(group.name, 128), bookmarkIds }
+      return { name: readModelSuggestionText('group', group.name), bookmarkIds }
     })
     if (remaining.size)
       throw new InputError('Some bookmark IDs are missing.')
@@ -42,8 +42,8 @@ const organize = {
       if (!allowed.delete(edit.id))
         throw new InputError('Unexpected edit ID.')
       if (edit.title !== null)
-        titles[edit.id] = label(edit.title)
-      const suggestions = list(edit.tags, 0, 8).map(tag => label(tag, 64))
+        titles[edit.id] = readModelSuggestionText('title', edit.title)
+      const suggestions = readModelSuggestionTags(edit.tags)
       if (suggestions.length)
         tags[edit.id] = suggestions
     }

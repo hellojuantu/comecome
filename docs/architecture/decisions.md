@@ -22,7 +22,7 @@ Group headings appear as plain text on the homepage. A gray or theme-colored bac
 
 ## Search launcher
 
-The browser ranks bookmark matches and destination suggestions as the user types. ChatGPT is the default destination. The field selector also offers Claude, Perplexity, and Google. With ordinary text, Enter opens the selected destination or the highlighted suggestion. The launcher builds destination URLs at submission. Gemini stays in the AI bookmark group because its web composer opened empty in fresh Chromium sessions with either query parameter tested.
+The browser ranks bookmark matches and destination suggestions as the user types. The launcher starts with the destination saved in Preferences, initially ChatGPT. Its selector can switch between ChatGPT, Claude, Perplexity, and Google for the current visit. With ordinary text, Enter opens the selected destination or the highlighted suggestion. The launcher builds destination URLs at submission. Gemini stays in the AI bookmark group because its web composer opened empty in fresh Chromium sessions with either query parameter tested.
 
 An `@` at the caret searches the active bookmark directory locally. Selecting a result inserts a reference in the draft. The draft tracks only selected bookmark ranges, so email addresses and retyped names stay as text. On submission, the launcher replaces each reference with a Markdown link and sends the full question to the selected AI destination. Attaching a bookmark with Google selected switches to ChatGPT.
 

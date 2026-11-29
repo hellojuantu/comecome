@@ -1,5 +1,6 @@
-export const providers = ['chatgpt', 'claude', 'perplexity', 'google'] as const
-export type Provider = typeof providers[number]
+import { providers } from '../types/launcher'
+import type { Provider } from '../types/launcher'
+
 type Tool = Provider | 'github'
 
 const actions = ['add', 'settings'] as const
@@ -50,6 +51,8 @@ export const destinations = {
   google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
   github: { label: 'GitHub', home: 'https://github.com/', query: 'search?type=Repositories' },
 } satisfies Record<Tool, { label: string; home: string; query: string }>
+
+export const providerOptions = providers.map(value => ({ value, label: destinations[value].label }))
 
 export function toolAction(tool: Tool, term: string) {
   const destination = destinations[tool]

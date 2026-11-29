@@ -6,6 +6,7 @@ import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import SettingsContextAction from './SettingsContextAction.vue'
+import { providerOptions } from '@/domain/search-launcher'
 import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
 import type { SettingChoice } from '@/domain/settings'
 import type { Settings } from '@/types'
@@ -91,6 +92,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
         <h2 id="links-heading">
           {{ t('书签与链接', 'Bookmarks & links') }}
         </h2>
+        <SettingSelection v-model="draft.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" />
         <SettingSelection v-model="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" />
         <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}

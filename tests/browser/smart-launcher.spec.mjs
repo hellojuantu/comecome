@@ -51,7 +51,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   await expect(picker).toHaveValue('chatgpt')
   await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
   const icon = page.getByRole('search').locator('.provider-icon')
-  await expect(icon).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#chatgpt\.com$/)
+  await expect(icon).toHaveAttribute('src', '/site/chatgpt.com.svg')
   await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
   const chatgptIcon = await icon.screenshot()
   await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
@@ -59,7 +59,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   await expect(input).toBeFocused()
   await expect(page.getByRole('listbox')).toBeHidden()
   await picker.selectOption('claude')
-  await expect(icon).toHaveAttribute('src', /\/icons-home\.svg\?v=[^#]+#claude\.ai$/)
+  await expect(icon).toHaveAttribute('src', '/site/claude.ai.svg')
   await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
   expect((await icon.screenshot()).equals(chatgptIcon)).toBe(false)
   await expect(input).toHaveAccessibleName('Ask Claude')
@@ -71,6 +71,50 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   expect(clipboard).toEqual([])
   await page.reload()
   await expect(picker).toHaveValue('chatgpt')
+})
+
+test('Preferences saves the default destination and a homepage switch lasts for one visit', async ({ page }) => {
+  await page.goto('/setting')
+  const preference = page.getByLabel('Default AI or search engine')
+  const destination = page.getByRole('combobox', { name: 'Destination', exact: true })
+  await expect(preference).toHaveValue('chatgpt')
+  const labels = await preference.locator('option').allTextContents()
+  await preference.selectOption('claude')
+  await page.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(destination).toHaveValue('chatgpt')
+  await expect(destination.locator('option')).toHaveText(labels)
+
+  await page.goto('/setting')
+  await expect(preference).toHaveValue('chatgpt')
+  await preference.selectOption('claude')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(destination).toHaveValue('claude')
+  await expect(page.getByPlaceholder('Ask Claude')).toBeVisible()
+  await destination.selectOption('google')
+  await expect(page.getByPlaceholder('Search Google')).toBeVisible()
+  await page.reload()
+  await expect(destination).toHaveValue('claude')
+
+  await page.goto('/setting')
+  await expect(preference).toHaveValue('claude')
+  await page.getByRole('button', { name: 'Restore defaults' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(destination).toHaveValue('chatgpt')
+})
+
+test('the platform icon keeps its resting surface without a hover tooltip', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('search')
+  const picker = search.getByRole('combobox', { name: 'Destination' })
+  const face = search.locator('.selection-face')
+
+  await picker.selectOption('perplexity')
+  await expect(search.getByRole('combobox', { name: 'Ask Perplexity' })).toBeFocused()
+  await page.mouse.move(0, 0)
+  const rest = await face.evaluate(element => getComputedStyle(element).backgroundColor)
+  await picker.hover()
+  await expect(face).toHaveCSS('background-color', rest)
+  await expect(search.locator('.app-select [title], .app-select[title]')).toHaveCount(0)
 })
 
 for (const [id, label, action, host, path] of [
@@ -356,6 +400,17 @@ test('add hands the bookmark form an empty string or the full URL', () => {
 test.describe('mobile actions', () => {
   const { userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone SE']
   test.use({ userAgent, deviceScaleFactor, hasTouch, isMobile, viewport: { width: 320, height: 680 } })
+
+  test('choosing a destination returns the touch highlight to rest while typing', async ({ page }) => {
+    await page.goto('/')
+    const picker = page.getByRole('combobox', { name: 'Destination' })
+    const face = page.getByRole('search').locator('.selection-face')
+    const rest = await face.evaluate(element => getComputedStyle(element).backgroundColor)
+    await picker.tap()
+    await picker.selectOption('claude')
+    await expect(page.getByRole('combobox', { name: 'Ask Claude' })).toBeFocused()
+    await expect(face).toHaveCSS('background-color', rest)
+  })
 
   test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
     const { input, outbound, clipboard } = await launch({ page, context })
