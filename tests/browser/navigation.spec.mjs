@@ -565,11 +565,6 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
   const search = page.getByRole('combobox', { name: 'Ask ChatGPT' })
   const result = page.getByRole('listbox').getByRole('option').filter({ hasText: 'Notes' })
   await page.goto('/')
-  await search.fill('Notes')
-  await result.click()
-  await expect(page).toHaveURL(destination)
-
-  await page.goto('/')
   await search.fill('Explain @Not')
   await result.click()
   await search.press('Enter')

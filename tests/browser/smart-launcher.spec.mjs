@@ -221,16 +221,17 @@ for (const locale of ['en', 'zh-CN']) {
   })
 }
 
-test('a technical question offers GitHub and a keyboard choice opens the matching repositories', async ({ page, context }) => {
-  const { input } = await launch({ page, context })
-  const choices = page.getByRole('listbox').getByRole('option')
-  const term = 'Java 25 virtual thread 最佳实践'
-  await input.fill(term)
-  await expect(choices).toHaveText(['GitHub'])
+test('Google receives a typed prefix without opening a matching built-in bookmark', async ({ page, context }) => {
+  const { input, picker, outbound } = await launch({ page, context }, { catalogSource: 'global' })
+  await picker.selectOption('google')
+  await input.fill('typ')
+  await expect(input).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('listbox')).toBeHidden()
   await input.press('ArrowDown')
-  await expect(choices.first()).toHaveAttribute('aria-selected', 'true')
+  expect(outbound).toEqual([])
   await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
+  await expect(page).toHaveURL('https://www.google.com/search?q=typ')
+  expect(context.pages()).toEqual([page])
 })
 
 test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
@@ -328,39 +329,17 @@ test('removing one of two same-title mentions keeps only the selected URL', asyn
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[Guide](https://beta.example/guide)')
 })
 
-for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
+for (const term of ['How do I organize bookmarks in Firefox?', 'find my saved Private Atlas', 'Java 25 virtual thread 最佳实践', 'research papers on virtual threads', '动']) {
   test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
     const { input, picker, outbound } = await launch({ page, context })
     await picker.selectOption('claude')
     await input.fill(term)
+    await expect(page.getByRole('listbox')).toBeHidden()
     expect(outbound).toEqual([])
     await input.press('Enter')
     await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === term)
   })
 }
-
-test('asking for a personal bookmark keeps even an unmatched query local', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  await input.fill('find my saved private project not in the catalog')
-  await input.press('Enter')
-  await expect(page.getByRole('status')).toContainText('No matching bookmarks')
-  await expect(page).toHaveURL('/')
-  expect(outbound).toEqual([])
-  await input.fill('find my saved Private Atlas')
-  await input.press('Enter')
-  await expect(page).toHaveURL('https://project.example/atlas')
-})
-
-test('natural bookmark queries search the saved catalog privately', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  const choices = page.getByRole('listbox').getByRole('option')
-  await input.fill('帮我找那个部署静态网站的工具')
-  await expect(choices).toHaveCount(1)
-  await expect(choices.first()).toContainText('Vercel')
-  await input.fill('Private Atlas')
-  await expect(choices.filter({ hasText: 'Private Atlas' })).toContainText('Work · Projects')
-  expect(outbound).toEqual([])
-})
 
 test('the submit button sends the question in the current tab', async ({ page, context }) => {
   const { input } = await launch({ page, context }, { openInNewTab: true })
