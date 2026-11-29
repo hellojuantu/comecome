@@ -1,9 +1,8 @@
 <script lang="ts">
-import type { PropType } from 'vue'
-import { Fragment, defineAsyncComponent, defineComponent, h, toRaw } from 'vue'
-import { useSettingStore } from '@/stores/setting'
+import type { Component, InjectionKey, PropType } from 'vue'
+import { Fragment, defineComponent, h, inject, toRaw } from 'vue'
 
-const EditableList = defineAsyncComponent(() => import('vuedraggable'))
+export const editableListKey: InjectionKey<Component> = Symbol('editable catalog list')
 
 export default defineComponent({
   inheritAttrs: false,
@@ -14,7 +13,7 @@ export default defineComponent({
     },
   },
   setup(props, { attrs, slots }) {
-    const settingStore = useSettingStore()
+    const EditableList = inject(editableListKey, null)
     const renderKeys = new WeakMap<object, number>()
     let nextKey = 0
 
@@ -34,7 +33,7 @@ export default defineComponent({
       if (!renderItem)
         throw new Error('CatalogList requires an item slot')
 
-      return settingStore.isEditingBookmarks
+      return EditableList
         ? h(EditableList, { ...attrs, list: props.list, itemKey: getItemKey }, slots)
         : h('div', { class: attrs.class, style: attrs.style }, props.list.map((element, index) =>
           h(Fragment, { key: getItemKey(element) }, renderItem({ element, index }))))

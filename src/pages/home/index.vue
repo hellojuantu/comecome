@@ -9,7 +9,6 @@ import MainSearch from './components/MainSearch.vue'
 import DailyBookmark from './components/DailyBookmark.vue'
 import SiteContainer from './components/SiteContainer.vue'
 import SettingsLoading from './components/SettingsLoading.vue'
-import SettingsActions from './components/SettingsActions.vue'
 import SettingsContextAction from './components/SettingsContextAction.vue'
 import './components/toolkit.css'
 import { useModalStore } from '@/stores/modal'
@@ -23,6 +22,7 @@ function settingsPanel(loader: AsyncComponentLoader<Component>) {
 }
 
 const AboutPage = settingsPanel(() => import('./components/AboutPage.vue'))
+const BookmarkEditor = settingsPanel(() => import('./components/BookmarkEditor.vue'))
 const MainSetting = settingsPanel(() => import('./components/MainSetting.vue'))
 const BookmarkToolkit = settingsPanel(() => import('./components/BookmarkToolkit.vue'))
 const CompanionToolkit = settingsPanel(() => import('./components/CompanionToolkit.vue'))
@@ -64,25 +64,6 @@ onBeforeRouteUpdate(async (to, from) => {
     }
   }
 })
-
-async function saveBookmarks() {
-  if (siteStore.savingEdits)
-    return
-  const draft = siteStore.data
-  try {
-    const saved = await siteStore.saveEdits()
-    if (draft !== siteStore.data)
-      return
-    if (saved)
-      await router.push('/')
-    else
-      message.warning(t('书签已更新。请刷新后再编辑。', 'Bookmarks changed. Reload before editing again.'))
-  }
-  catch {
-    if (draft === siteStore.data)
-      message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
-  }
-}
 </script>
 
 <template>
@@ -119,19 +100,10 @@ async function saveBookmarks() {
       <component :is="settingsSubpage.component" />
     </div>
     <AboutPage v-else-if="settingStore.isAbout" />
-    <MainSetting v-else-if="settingStore.isSetting && !settingStore.isEditingBookmarks" />
+    <BookmarkEditor v-else-if="settingStore.isEditingBookmarks" />
+    <MainSetting v-else-if="settingStore.isSetting" />
     <div v-else :aria-busy="siteStore.savingEdits" :inert="siteStore.savingEdits">
       <SiteContainer />
-      <SettingsActions v-if="settingStore.isEditingBookmarks" :saving="siteStore.savingEdits" @save="saveBookmarks">
-        <template #context>
-          <SettingsContextAction to="/setting/bookmarks/import">
-            <template #icon>
-              <span i-carbon:upload />
-            </template>
-            {{ t('导入与整理', 'Import & organize') }}
-          </SettingsContextAction>
-        </template>
-      </SettingsActions>
     </div>
     <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
   </main>
