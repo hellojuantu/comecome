@@ -1,18 +1,23 @@
-export interface DriveRevision {
+import type { DriveBackup } from '@/utils/google-drive'
+
+export interface PendingUpload {
   id: string
   etag: string
-  digest: string
-  updatedAt?: number
+  local: string
+  base: string
+  writeId: string
 }
 
 export interface BrowserState {
   catalog: string | null
   settings: string | null
+  driveClient?: string
   driveUsed?: boolean
-  driveRevision?: DriveRevision | null
+  driveRevision?: DriveBackup | null
+  drivePending?: PendingUpload | null
 }
 
-type FileVersion = Pick<DriveRevision, 'id' | 'etag'> | null | undefined
+type FileVersion = Pick<DriveBackup, 'id' | 'etag'> | null | undefined
 
 export function sameDriveRevision(a: FileVersion, b: FileVersion) {
   return a?.id === b?.id && a?.etag === b?.etag
@@ -44,6 +49,8 @@ function readRecord(value: unknown): BrowserState {
     || !('settings' in value) || !isStoredString(value.settings))
     throw new Error('Invalid browser state')
   const record: BrowserState = { catalog: value.catalog, settings: value.settings }
+  if ('driveClient' in value && typeof value.driveClient === 'string')
+    record.driveClient = value.driveClient
   if ('driveUsed' in value && value.driveUsed === true)
     record.driveUsed = true
   if (record.driveUsed && 'driveRevision' in value) {
@@ -51,11 +58,21 @@ function readRecord(value: unknown): BrowserState {
     if (revision && typeof revision === 'object'
       && 'id' in revision && typeof revision.id === 'string'
       && 'etag' in revision && typeof revision.etag === 'string'
-      && 'digest' in revision && typeof revision.digest === 'string' && /^[0-9a-f]{64}$/.test(revision.digest)) {
-      record.driveRevision = { id: revision.id, etag: revision.etag, digest: revision.digest }
+      && 'json' in revision && typeof revision.json === 'string') {
+      record.driveRevision = { id: revision.id, etag: revision.etag, json: revision.json }
       if ('updatedAt' in revision && typeof revision.updatedAt === 'number' && Number.isFinite(new Date(revision.updatedAt).getTime()))
         record.driveRevision.updatedAt = revision.updatedAt
     }
+  }
+  if (record.driveUsed && 'drivePending' in value) {
+    const pending = value.drivePending
+    if (pending && typeof pending === 'object'
+      && 'id' in pending && typeof pending.id === 'string'
+      && 'etag' in pending && typeof pending.etag === 'string'
+      && 'base' in pending && typeof pending.base === 'string'
+      && 'writeId' in pending && typeof pending.writeId === 'string'
+      && 'local' in pending && typeof pending.local === 'string')
+      record.drivePending = { id: pending.id, etag: pending.etag, base: pending.base, local: pending.local, writeId: pending.writeId }
   }
   return record
 }

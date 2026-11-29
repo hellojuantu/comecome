@@ -111,6 +111,22 @@ export interface DriveBackup {
   updatedAt?: number
 }
 
+// Other devices carry these stamps forward, so a writer can identify its accepted PUT
+// even when a later revision is already visible after a lost response.
+export function readDriveWrites(json: string): Record<string, string> | undefined {
+  const { syncWrites } = JSON.parse(json)
+  if (syncWrites === undefined)
+    return undefined
+  if (!syncWrites || typeof syncWrites !== 'object' || Array.isArray(syncWrites)
+    || Object.values(syncWrites).some(value => typeof value !== 'string'))
+    throw new DriveError('invalid')
+  return syncWrites
+}
+
+export function withDriveWrites(json: string, syncWrites: Record<string, string>): string {
+  return JSON.stringify({ ...JSON.parse(json), syncWrites })
+}
+
 async function request(token: string, url: URL | string, options: RequestInit = {}) {
   const headers = new Headers(options.headers)
   headers.set('Authorization', `Bearer ${token}`)
@@ -137,16 +153,17 @@ function metadata(item: { id?: unknown; etag?: unknown; modifiedDate?: unknown }
   return { id: item.id, etag: item.etag, updatedAt: Number.isFinite(time) ? time : undefined }
 }
 
-// Drive v2 exposes the file ETag used by conditional updates.
-export async function readDriveBackup(token: string, cached?: Pick<DriveBackup, 'id' | 'etag' | 'json'>): Promise<DriveBackup | null> {
+// Drive allows multiple files with the same name. All clients choose the same oldest file,
+// including when two devices create the empty synchronization file at the same time.
+export async function readDriveBackup(token: string, cached?: DriveBackup) {
   const url = new URL(files)
   url.search = new URLSearchParams({
     spaces: 'appDataFolder',
     q: `trashed = false and title = '${filename}'`,
-    fields: 'items(id,etag,modifiedDate),nextPageToken',
-    orderBy: 'modifiedDate desc',
-    maxResults: '1',
+    fields: 'items(id,etag,createdDate,modifiedDate),nextPageToken',
+    orderBy: 'createdDate',
   }).toString()
+  const candidates: { id: string; etag: string; created: string; updatedAt?: number }[] = []
   let page = ''
   do {
     if (page)
@@ -154,49 +171,48 @@ export async function readDriveBackup(token: string, cached?: Pick<DriveBackup, 
     const list = await (await request(token, url)).json()
     if (!Array.isArray(list.items))
       throw new DriveError('invalid')
-    if (list.items.length) {
-      const before = metadata(list.items[0])
-      if (cached && cached.id === before.id && cached.etag === before.etag)
-        return { ...before, json: cached.json }
-      const file = `${files}/${encodeURIComponent(before.id)}`
-      const json = await (await request(token, `${file}?alt=media`)).text()
-      const after = metadata(await (await request(token, `${file}?${metadataFields}`)).json())
-      if (before.id !== after.id || before.etag !== after.etag)
-        throw new DriveError('conflict')
-      return { ...after, json }
-    }
+    for (const item of list.items)
+      candidates.push({ ...metadata(item), created: typeof item.createdDate === 'string' ? item.createdDate : '' })
     page = list.nextPageToken
   } while (page)
-  return null
+  candidates.sort((a, b) => a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  const primary = candidates[0]
+  if (!primary)
+    return { file: null, previousExists: false }
+  const { id, etag } = primary
+  if (cached?.id === id && cached.etag === etag)
+    return { file: { ...cached, updatedAt: primary.updatedAt ?? cached.updatedAt }, previousExists: true }
+
+  const file = `${files}/${encodeURIComponent(id)}`
+  const json = await (await request(token, `${file}?alt=media`)).text()
+  const after = metadata(await (await request(token, `${file}?${metadataFields}`)).json())
+  if (id !== after.id || etag !== after.etag)
+    throw new DriveError('conflict')
+  return { file: { ...after, json }, previousExists: candidates.some(item => item.id === cached?.id) }
 }
 
-export async function saveDriveBackup(token: string, json: string, previous: DriveBackup | null): Promise<DriveBackup> {
-  let response: Response
-  if (previous) {
-    response = await request(token, `${uploads}/${encodeURIComponent(previous.id)}?uploadType=media&${metadataFields}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'If-Match': previous.etag },
-      body: json,
-    })
-  }
-  else {
-    const existing = await readDriveBackup(token)
-    if (existing) {
-      if (existing.json === json)
-        return existing
-      throw new DriveError('conflict')
-    }
-    const boundary = `c2tab-${crypto.randomUUID()}`
-    const info = JSON.stringify({ title: filename, mimeType: 'application/json', parents: [{ id: 'appDataFolder' }] })
-    const body = [info, json].map(part => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${part}\r\n`).join('')
-    response = await request(token, `${uploads}?uploadType=multipart&${metadataFields}`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body: `${body}--${boundary}--\r\n`,
-    })
-  }
+// Creation publishes only the empty baseline. The caller re-lists before putting user data.
+export async function createDriveBackup(token: string, emptyJson: string): Promise<DriveBackup> {
+  const boundary = `c2tab-${crypto.randomUUID()}`
+  const info = JSON.stringify({ title: filename, mimeType: 'application/json', parents: [{ id: 'appDataFolder' }] })
+  const body = [info, emptyJson].map(part => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${part}\r\n`).join('')
+  const response = await request(token, `${uploads}?uploadType=multipart&${metadataFields}`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body: `${body}--${boundary}--\r\n`,
+  })
   const file = metadata(await response.json())
-  if (previous && file.id !== previous.id)
+  return { ...file, json: emptyJson, updatedAt: file.updatedAt ?? Date.now() }
+}
+
+export async function saveDriveBackup(token: string, json: string, previous: DriveBackup): Promise<DriveBackup> {
+  const response = await request(token, `${uploads}/${encodeURIComponent(previous.id)}?uploadType=media&${metadataFields}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'If-Match': previous.etag },
+    body: json,
+  })
+  const file = metadata(await response.json())
+  if (file.id !== previous.id)
     throw new DriveError('conflict')
   return { ...file, json, updatedAt: file.updatedAt ?? Date.now() }
 }

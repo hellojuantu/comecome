@@ -1,11 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
-import type { BrowserState, DriveRevision, StateChange } from './browser-state'
+import type { BrowserState, PendingUpload, StateChange } from './browser-state'
+import type { Backup } from '@/domain/backup'
+import { prepareSyncCatalog } from '@/domain/backup'
+import type { DriveBackup } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
 import { normalizeSettings } from '@/domain/settings'
-import { addCategory, addGroup, addSite, readSiteTree } from '@/domain/site-tree'
+import { addCategory, addGroup, addSite, builtInDestinationIds, createSiteIdAllocator, readSiteTree } from '@/domain/site-tree'
 import { parseStoredJson } from '@/domain/stored-json'
 
 function decodeCatalog(raw: string | null) {
@@ -21,28 +24,24 @@ export async function readSavedState() {
   return { record, catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
 }
 
-type DriveConnection = Pick<BrowserState, 'driveUsed' | 'driveRevision'>
-
-export interface DriveRestore {
-  expected: BrowserState
-  revision: DriveRevision
-}
-
-function sameDriveConnection(current: DriveConnection, expected: DriveConnection) {
-  return Boolean(current.driveUsed) === Boolean(expected.driveUsed)
+export function matchesSnapshot(current: BrowserState, expected: BrowserState) {
+  return current.catalog === expected.catalog && current.settings === expected.settings
+    && Boolean(current.driveUsed) === Boolean(expected.driveUsed)
     && sameDriveRevision(current.driveRevision, expected.driveRevision)
+    && current.drivePending?.writeId === expected.drivePending?.writeId
 }
 
 function addQuickSite(catalog: Category[], site: Pick<Site, 'name' | 'url'>) {
+  const newId = createSiteIdAllocator(catalog)
   let categoryIndex = catalog.findIndex(category => category.name === '快速收藏' && category.enName === 'Quick saves')
   if (categoryIndex === -1) {
-    addCategory(catalog, { name: '快速收藏', enName: 'Quick saves', groupList: [] })
+    addCategory(catalog, { id: newId(builtInDestinationIds.quickSaves), name: '快速收藏', enName: 'Quick saves', groupList: [] })
     categoryIndex = catalog.length - 1
   }
   const groups = catalog[categoryIndex].groupList
   let groupIndex = groups.findIndex(group => group.name === '链接' && group.enName === 'Links')
   if (groupIndex === -1) {
-    addGroup(catalog, categoryIndex, { name: '链接', enName: 'Links', siteList: [] })
+    addGroup(catalog, categoryIndex, { id: newId(builtInDestinationIds.quickLinks), name: '链接', enName: 'Links', siteList: [] })
     groupIndex = groups.length - 1
   }
   return addSite(catalog, categoryIndex, groupIndex, site) ?? categoryIndex
@@ -64,7 +63,19 @@ export const useSavedStateStore = defineStore('saved-state', () => {
   async function write<T>(change: (current: BrowserState) => StateChange<T>): Promise<T> {
     pendingWrites++
     try {
-      const committed = await changeBrowserState(change)
+      const committed = await changeBrowserState((current) => {
+        const mutation = change(current)
+        const next = mutation.next
+        if (next?.catalog && (next.driveUsed ?? current.driveUsed) && (!current.driveUsed || next.catalog !== current.catalog)) {
+          const catalog = decodeCatalog(next.catalog)
+          if (!catalog)
+            throw new Error('Invalid catalog for synchronization')
+          const prepared = prepareSyncCatalog(catalog)
+          if (prepared !== catalog)
+            next.catalog = JSON.stringify(prepared)
+        }
+        return mutation
+      })
       if (committed.next)
         record.value = committed.next
       return committed.result
@@ -95,22 +106,11 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function restoreSavedState(catalog: Category[] | undefined, preferences: Settings, drive?: DriveRestore) {
-    return write((current) => {
-      if (drive && (current.catalog !== drive.expected.catalog || current.settings !== drive.expected.settings
-        || !sameDriveConnection(current, drive.expected)
-        || current.driveRevision?.digest !== drive.expected.driveRevision?.digest
-        || current.driveRevision?.updatedAt !== drive.expected.driveRevision?.updatedAt))
-        return { result: false }
-      return {
-        result: true,
-        next: {
-          catalog: catalog === undefined ? null : JSON.stringify(catalog),
-          settings: JSON.stringify(normalizeSettings(preferences)),
-          ...(drive && { driveUsed: true, driveRevision: drive.revision }),
-        },
-      }
-    })
+  function restoreSavedState(catalog: Category[] | undefined, preferences: Settings) {
+    return write(() => ({
+      result: undefined,
+      next: { catalog: catalog ? JSON.stringify(catalog) : null, settings: JSON.stringify(normalizeSettings(preferences)) },
+    }))
   }
 
   function savePreferences(changes: Partial<Settings>) {
@@ -124,14 +124,43 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function rememberDrive(used: boolean, revision?: DriveRevision, expected?: DriveConnection) {
-    const driveRevision = revision ? { id: revision.id, etag: revision.etag, updatedAt: revision.updatedAt, digest: revision.digest } : null
+  function prepareUpload(expected: BrowserState, pending: PendingUpload) {
     return write((current) => {
-      if (expected && !sameDriveConnection(current, expected))
-        return { result: false }
-      return { result: true, next: { ...current, driveUsed: used, driveRevision } }
+      if (!matchesSnapshot(current, expected))
+        return { result: undefined }
+      if (current.drivePending?.writeId === pending.writeId)
+        return { result: current }
+      const next = { ...current, drivePending: pending }
+      return { result: next, next }
     })
   }
 
-  return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), rememberDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
+  function completeSync(expected: BrowserState, backup: Backup, file: DriveBackup | null) {
+    return write((current) => {
+      if (!matchesSnapshot(current, expected))
+        return { result: false }
+      const catalog = backup.data === null ? null : JSON.stringify(backup.data)
+      const settings = JSON.stringify(backup.settings)
+      if (!current.drivePending && current.catalog === catalog && current.settings === settings
+        && sameDriveRevision(current.driveRevision, file) && current.driveRevision?.updatedAt === file?.updatedAt)
+        return { result: true }
+      return { result: true, next: { ...current, catalog, settings, driveRevision: file, drivePending: null } }
+    })
+  }
+
+  function enableDrive() {
+    return write(current => (current.driveUsed && current.driveClient)
+      ? { result: undefined }
+      : { result: undefined, next: { ...current, driveUsed: true, driveClient: current.driveClient ?? crypto.randomUUID() } })
+  }
+
+  function disconnectDrive(expected?: BrowserState) {
+    return write((current) => {
+      if (expected && !matchesSnapshot(current, expected))
+        return { result: false }
+      return { result: true, next: { ...current, driveUsed: false, driveRevision: null, drivePending: null } }
+    })
+  }
+
+  return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), prepareUpload, completeSync, enableDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
 })
