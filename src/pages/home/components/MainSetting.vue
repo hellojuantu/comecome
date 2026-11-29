@@ -147,6 +147,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 
 <style scoped>
 .preferences {
+  --preference-row-height: 52px;
   --preference-columns: minmax(0, 1fr) max(13.5rem, 48%);
   width: min(100%, 1050px);
   margin: 0 auto;
@@ -158,7 +159,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 .preference-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px clamp(32px, 6vw, 88px);
+  gap: 36px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
 .preferences :deep(h2) {
@@ -183,7 +184,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   grid-template-columns: var(--preference-columns);
   align-items: center;
   gap: 14px;
-  min-height: 44px;
+  min-height: var(--preference-row-height);
 }
 @container (max-width: 21rem) {
   .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }

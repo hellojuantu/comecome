@@ -24,7 +24,7 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: T): void }>()
   grid-template-columns: var(--preference-columns);
   align-items: center;
   gap: 14px;
-  min-height: 44px;
+  min-height: var(--preference-row-height);
   font-size: 14px;
 }
 @container (max-width: 21rem) {
