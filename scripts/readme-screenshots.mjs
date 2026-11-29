@@ -12,8 +12,8 @@ async function connectedHome(page, origin) {
     json: { access_token: 'test-drive-token', expires_in: 3600 },
   }))
   await page.goto(`${origin}/setting`)
-  await page.getByRole('button', { name: 'Connect Google Drive' }).click()
-  await page.getByRole('button', { name: 'Disconnect Google Drive' }).waitFor()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).waitFor()
   await page.goto(origin)
   await page.getByRole('button', { name: 'Synced', exact: true }).waitFor()
   await page.getByText('Daily bookmark', { exact: true }).waitFor()

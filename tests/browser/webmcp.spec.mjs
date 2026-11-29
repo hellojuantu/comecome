@@ -62,7 +62,7 @@ test.describe('native WebMCP', () => {
     expect(added.revision).not.toBe(empty.revision)
     await expect(page.getByRole('link', { name: 'New bookmark', exact: true })).toHaveAttribute('href', 'https://new.example/path')
     const found = await call(page, 'search_bookmarks', { query: 'INBOX' })
-    expect(found.matches).toEqual([{ position: { category: 0, group: 0, site: 0 }, site: { id: 3, name: 'New bookmark', url: 'https://new.example/path' } }])
+    expect(found.matches).toEqual([{ position: { category: 0, group: 0, site: 0 }, site: { id: added.catalog[0].groupList[0].siteList[0].id, name: 'New bookmark', url: 'https://new.example/path' } }])
 
     await page.reload()
     await ready(page)

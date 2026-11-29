@@ -11,3 +11,4 @@
 | Keep screenshots embedded in the README current with the rendered UI. Regenerate them with `npm run screenshots:update`. | `npm run check:screenshots` renders the documented pages in pinned Chromium and compares the resulting images in CI. |
 | Keep Drive bookmark and preference reconciliation in the domain merge. | `npm run check:architecture` checks simultaneous edits, moves and deletes. Browser tests check conditional uploads and recovery after a lost response. |
 | Share bookmark commands and schemas across browser WebMCP and companion stdio. | `npm run check:companion` compares the public stdio tool schemas with the shared definitions and exercises revision-checked edits. |
+| Keep Preferences rows to labels and controls. Put short Drive actions side by side, including while sync is paused. | The browser test for a replaced Drive file checks the visible labels, the absence of inline explanatory text, and the row layout at 320, 390 and 1024 pixels. |
