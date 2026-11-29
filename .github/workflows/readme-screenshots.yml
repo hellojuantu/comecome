@@ -13,9 +13,9 @@ on:
       - vite.config.ts
       - 'scripts/readme-screenshots.*'
       - tests/support/http-server.mjs
-      - tests/browser/support/browser-state.mjs
       - tests/browser/support/google-drive.mjs
-      - 'companion/**'
+      - companion/local-site.mjs
+      - companion/contract.mjs
       - .github/workflows/readme-screenshots.yml
   pull_request:
     paths: *capture-inputs
