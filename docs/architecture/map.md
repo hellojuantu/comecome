@@ -83,7 +83,7 @@ See [architecture decisions](decisions.md) for reasons behind these contracts an
 
 The launcher sends text to the selected destination on submission. Selecting an `@` result adds a bookmark reference to the local draft. The selected AI receives the links when the user submits. Google supplies ordinary autocomplete in a sandboxed iframe.
 
-The home grid tries a supplied bookmark icon, a bundled asset, then 0x3 and Google's favicon service. Its requests omit the referrer. When the candidates fail, the link shows its initial. Browser tests inspect the request received by a real HTTP server.
+The home grid tries a supplied bookmark icon, a bundled asset, then 0x3 and Google's favicon service. Its requests omit the referrer. When the candidates fail, the link shows its initial. Browser tests inspect the request received by a real HTTP server. The `@` menu reuses the image already loaded by a mounted grid bookmark. When that image is unavailable, it uses a bundled icon or a bookmark glyph. Opening or filtering the menu sends no remote icon requests.
 
 The browser calls Drive directly for file content. The Pages Function handles offline authorization with deployment bindings for the OAuth credentials and cookie encryption key. Its tests use a synthetic authorization session. UI components report storage and network errors and offer retry where supported. Startup has its own error page for a failed IndexedDB read.
 

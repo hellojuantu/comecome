@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { FunctionDirective } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { onClickOutside, useEventListener } from '@vueuse/core'
+import { loadedFaviconsKey } from '../loaded-favicons'
 import AppSelect from '@/components/AppSelect.vue'
 import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 }>()
 const settings = useSettingStore()
 const sites = useSiteStore()
+const gridIcons = inject(loadedFaviconsKey)
 const { t } = settings
 const searchPanel = ref<HTMLElement>()
 const input = ref<HTMLInputElement>()
@@ -79,7 +82,7 @@ watch(autocompleteTerm, (term, _, onCleanup) => {
 
 type Option =
   | { kind: 'query'; label: string }
-  | { kind: 'mention'; label: string; url: string; detail: string; icon?: string }
+  | { kind: 'mention'; label: string; url: string; detail: string; icon?: string | HTMLImageElement }
   | { kind: 'addBookmark'; label: string; detail: string; url: string }
   | { kind: 'openSettings'; label: string; detail: string }
 
@@ -90,12 +93,14 @@ const options = computed<Option[]>(() => {
   if (activeMention.value) {
     return searchBookmarkMentions(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => {
       const host = siteHost(href)
+      const bundled = host ? bundledFaviconFiles.get(host) : undefined
+      const loaded = gridIcons?.get(site)
       return {
         kind: 'mention',
         label: settings.bookmarkLabel(site),
         url: href,
         detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), host].filter(Boolean).join(' · '),
-        icon: host ? bundledFaviconFiles.get(host) : undefined,
+        icon: (loaded && loaded.getAttribute('src') !== bundled) ? loaded : bundled,
       }
     })
   }
@@ -112,6 +117,16 @@ const options = computed<Option[]>(() => {
     ? googleSuggestions.value.map(label => ({ kind: 'query', label }))
     : []
 })
+// Draw the grid's decoded image so a local search cannot cause a remote request.
+const vGridIcon: FunctionDirective<HTMLCanvasElement, HTMLImageElement> = (canvas, { value: image, oldValue }) => {
+  if (image === oldValue)
+    return
+  const scale = (18 * window.devicePixelRatio) / Math.max(image.naturalWidth, image.naturalHeight)
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+}
+
 const selected = computed(() => options.value[selectedIndex.value])
 const submitLabel = computed(() => {
   const search = parsed.value
@@ -312,7 +327,8 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           @mousedown.prevent @click="choose(item)"
         >
           <span v-if="item.kind !== 'query'" class="option-icon" aria-hidden="true">
-            <img v-if="item.kind === 'mention' && item.icon" :src="item.icon" alt="" loading="lazy" width="18" height="18">
+            <img v-if="item.kind === 'mention' && typeof item.icon === 'string'" :src="item.icon" alt="" loading="lazy" width="18" height="18">
+            <canvas v-else-if="item.kind === 'mention' && typeof item.icon === 'object'" v-grid-icon="item.icon" />
             <span v-else-if="item.kind === 'mention'" i-carbon:bookmark />
             <span v-else-if="item.kind === 'addBookmark'" i-carbon:bookmark-add />
             <span v-else i-carbon:settings />
@@ -350,7 +366,7 @@ html.dark .launcher-menu { background: color-mix(in srgb, var(--main-bg-c) 93%, 
 .launcher-menu li:hover { background: var(--control-hover-c); }
 .launcher-menu li[aria-selected="true"] { background: var(--control-focus-c); }
 .option-icon { flex: 0 0 18px; display: grid; place-items: center; font-size: 18px; }
-.option-icon img { object-fit: contain; }
+.option-icon img, .option-icon canvas { width: 18px; height: 18px; object-fit: contain; }
 .launcher-menu .option-name { flex: 0 0 auto; max-width: calc(100% - 44px); }
 .launcher-menu small { min-width: 0; font-size: .925em; color: color-mix(in srgb, var(--text-c-1) 90%, var(--main-bg-c)); }
 @media (forced-colors: active) {

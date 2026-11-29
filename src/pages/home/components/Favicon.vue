@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, shallowRef, watch, watchEffect } from 'vue'
+import { loadedFaviconsKey } from '../loaded-favicons'
 import type { Site } from '@/types'
 import { faviconCandidates, faviconColor } from '@/utils/favicon'
 import { useSettingStore } from '@/stores/setting'
@@ -8,18 +9,34 @@ const props = defineProps<{ site: Site }>()
 const settingStore = useSettingStore()
 const candidates = computed(() => faviconCandidates(props.site.url, props.site.favicon))
 const attempt = ref(0)
-const loaded = ref(false)
+const loaded = shallowRef<HTMLImageElement>()
+const gridIcons = inject(loadedFaviconsKey)
 const src = computed(() => candidates.value[attempt.value])
 const initial = computed(() => Array.from(props.site.name.trim().toLocaleUpperCase())[0] ?? '•')
 const color = computed(() => props.site.bgColor || faviconColor(props.site.url || props.site.name))
 
 watch(candidates, () => {
   attempt.value = 0
-  loaded.value = false
+})
+watch(src, () => {
+  loaded.value = undefined
 })
 
+watchEffect((onCleanup) => {
+  const site = props.site
+  const image = loaded.value
+  if (image && gridIcons) {
+    gridIcons.set(site, image)
+    onCleanup(() => gridIcons.delete(site))
+  }
+})
+
+function imageLoaded(event: Event) {
+  if (event.currentTarget instanceof HTMLImageElement && event.currentTarget.getAttribute('src') === src.value)
+    loaded.value = event.currentTarget
+}
+
 function tryNext() {
-  loaded.value = false
   attempt.value += 1
 }
 </script>
@@ -39,7 +56,7 @@ function tryNext() {
       loading="lazy"
       decoding="async"
       :class="{ 'site-image-ready': loaded }"
-      @load="loaded = true"
+      @load="imageLoaded"
       @error="tryNext"
     >
   </span>
