@@ -204,3 +204,9 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Installed from the lockfile and checked lint, types, architecture, and the production build. All seven companion tests and all 107 Chromium tests passed. On Mini, 106 WebKit tests passed, and the Chromium-only CDP drag test skipped.
 - Verified the read-only MCP connection in Claude Code 2.1.311 from a temporary configuration. A local model fixture requested `search_bookmarks` and received the matching bookmark, position, and catalog revision over the real client connection. The fixture used synthetic bookmarks and made no external model requests.
+
+## Browser storage transactions
+
+- The release check recorded two queued imports both reporting success in Ubuntu WebKit. A separate two-tab probe showed that callbacks holding the Web Lock can still see stale `localStorage` values.
+- Moved the catalog and preferences into one IndexedDB record. Import and editor saves compare the expected revision inside the same transaction that writes the record. An aborted write preserves both fields.
+- The browser tests queue two imports with and without a saved catalog, then check the sole winner from a third tab. A startup test aborts the initial read and retries from the error screen.

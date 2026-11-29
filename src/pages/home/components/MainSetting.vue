@@ -23,7 +23,7 @@ let active = true
 onBeforeUnmount(() => {
   active = false
 })
-let baseline = settingStore.readSavedSettings()
+let baseline = { ...settingStore.settings }
 const draft = reactive({ ...baseline })
 watch(() => settingStore.settings, (saved) => {
   baseline = { ...saved }

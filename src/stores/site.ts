@@ -14,7 +14,7 @@ import {
   updateGroup,
   updateSite,
 } from '@/domain/site-tree'
-import { readSavedCatalog, readSavedState, useSavedStateStore } from '@/stores/saved-state'
+import { readSavedState, useSavedStateStore } from '@/stores/saved-state'
 import { useSettingStore } from '@/stores/setting'
 
 export const useSiteStore = defineStore('site', () => {
@@ -40,9 +40,8 @@ export const useSiteStore = defineStore('site', () => {
       draft.value = undefined
       return
     }
-    const { revision, catalog } = readSavedCatalog()
-    const initial = catalog ?? builtIn
-    draft.value = { revision, initial, data: copySiteTree(initial), saving: false }
+    const initial = saved.customCatalog ?? builtIn
+    draft.value = { revision: saved.revision, initial, data: copySiteTree(initial), saving: false }
   }, { immediate: true, flush: 'sync' })
 
   function selectHomeCategory(index: number) {
@@ -134,6 +133,7 @@ export const useSiteStore = defineStore('site', () => {
     customCatalog: computed(() => saved.customCatalog),
     savePreferences: saved.savePreferences,
     readSavedState,
+    refreshSavedState: saved.refresh,
     restoreSavedState,
     saveCustomCatalog: saved.saveCustomCatalog,
     addQuickBookmark,

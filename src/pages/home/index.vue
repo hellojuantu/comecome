@@ -44,9 +44,19 @@ const settingsSubpage = computed(() => {
   return undefined
 })
 
-onBeforeRouteUpdate((to, from) => {
-  if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits())
-    return window.confirm(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?'))
+onBeforeRouteUpdate(async (to, from) => {
+  if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits()
+    && !window.confirm(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?')))
+    return false
+  if (to.name !== from.name && ['setting', 'edit-bookmarks', 'bookmark-import'].includes(String(to.name))) {
+    try {
+      await siteStore.refreshSavedState()
+    }
+    catch {
+      message.error(t('无法读取此设备上的书签和设置。', 'Could not read the bookmarks and settings on this device.'))
+      return false
+    }
+  }
 })
 
 async function saveBookmarks() {

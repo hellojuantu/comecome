@@ -32,7 +32,7 @@ The slash menu uses the same input and suggestions list. `/add` opens the same b
 
 The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares consecutive batches of up to 50 bookmarks and 512 KiB of UTF-8 JSON after redaction. The companion enforces both limits. The range picker sends one batch after the user confirms it, and returns to the first range if the current range disappears after an edit.
 
-The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the browser's current saved catalog after confirmation. It uses the catalog lock and checks the SQLite revision when writing the shared copy.
+The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the current saved browser catalog after confirmation and checks the SQLite revision when writing the shared copy.
 
 ## MCP tool permissions
 
@@ -78,9 +78,9 @@ The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router help
 
 ## Browser storage
 
-`src/stores/saved-state.ts` owns the `cache` and `settings` keys, the saved catalog and settings, and the write locks. It parses stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty so the app can use its factory defaults.
+The saved state module stores the custom catalog and preferences together in IndexedDB. A missing record uses the defaults. The first save writes the record. The module parses saved JSON through `src/domain/stored-json.ts`.
 
-Writers take the catalog lock before the settings lock. The settings lock also coordinates with open tabs that loaded the previous release. Preference saves merge the changed fields into the latest settings before deciding whether to create a custom catalog. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. Restore replaces the saved state and rolls back the catalog if the preference write fails. Backups and Local connections read the latest snapshot under a shared catalog lock. ESLint checks direct access to browser storage outside its owner.
+Linux WebKit could give a second tab stale `localStorage` values after a Web Lock changed owners. IndexedDB now reads, compares, and writes the saved state within one transaction. Preference saves merge changed fields into the current record. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. An aborted restore leaves both the catalog and preferences intact. Backups and Local connections read a committed snapshot.
 
 ## New record IDs
 
@@ -136,7 +136,7 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 ## Catalogs, editing, and appearance
 
-- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
+- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The custom catalog survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
 - The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Storage, backups, and shared catalogs retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
 - The preferences page holds the unsaved form. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.

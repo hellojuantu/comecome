@@ -43,7 +43,8 @@ flowchart TD
 | `pages/home/components/CatalogList.vue` | Supplies record keys for category, group, and bookmark lists on the start page and in the drag editor. |
 | `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
 | `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
-| `stores/saved-state.ts` | Owns browser storage, write locks, catalog revisions, and rollback. |
+| `stores/saved-state.ts` | Owns committed settings and catalogs, catalog revision checks, and writes that merge current data. |
+| `stores/browser-state.ts` | Owns the IndexedDB record and transaction boundaries. |
 | `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Each open dialog owns its visibility, validation errors, and pending save. Calls the site store to change the tree. |
 | `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
 | `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
@@ -66,12 +67,12 @@ Application components, stores, and composables declare their imports. `scripts/
 | --- | --- | --- |
 | Built-in bookmarks | `src/preset.json` and `domain/preset.ts` | The site store receives a fresh catalog copy. |
 | Preference choices and defaults | `domain/settings.ts` | The editor, saved settings, and backup import use one set of choices. |
-| Custom catalog | Saved state store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. The site store records the original tree and revision at the start of an edit. Saved state compares the revision under the write locks. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
-| Saved preferences | Saved state store and the `settings` key in `localStorage` | Saving a preference draft merges its changed fields into the latest stored settings under the same locks used for catalog writes. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
+| Custom catalog | Saved state store and the browser's IndexedDB record | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. The site store records the original tree and revision at the start of an edit. Saved state compares the revision in the same transaction that writes the catalog. Backup restore can replace the catalog after confirmation. Browser storage and backup import share a tree decoder. |
+| Saved preferences | Saved state store and the same IndexedDB record | Saving a preference draft merges its changed fields into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Shared catalog | SQLite file selected by the user | Sharing reads the latest saved browser catalog under the catalog lock. Browser and MCP writes check the SQLite revision. Users preview agent changes before applying them. |
+| Shared catalog | SQLite file selected by the user | Sharing reads the latest committed browser catalog. Browser and MCP writes check the SQLite revision. Users preview agent changes before applying them. |
 
 ## External services and errors
 

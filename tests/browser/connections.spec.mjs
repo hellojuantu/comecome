@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startCompanion } from '../../companion/server.mjs'
+import { readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 function catalog(name) {
   return [{
@@ -10,6 +11,10 @@ function catalog(name) {
     name: 'Research',
     groupList: [{ id: 2, name: 'Saved', siteList: [{ id: 3, name, url: 'https://example.org/' }] }],
   }]
+}
+
+async function savedCatalog(page) {
+  return JSON.parse((await readBrowserState(page)).catalog)
 }
 
 test('local connections returns to About from the link and from a direct visit', async ({ page }) => {
@@ -63,20 +68,19 @@ test('sharing and applying an agent catalog each require an action', async ({ pa
     await page.getByRole('button', { name: 'Read shared catalog' }).click()
     await expect(page.getByText('Agent source')).toBeVisible()
     await expect(page.getByText(/replace your entire custom catalog/)).toBeVisible()
-    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
     page.once('dialog', dialog => dialog.dismiss())
     await page.getByRole('button', { name: 'Replace custom catalog' }).click()
-    expect(await saved()).toEqual(browserCatalog)
+    expect(await savedCatalog(page)).toEqual(browserCatalog)
     page.once('dialog', dialog => dialog.accept())
     await page.getByRole('button', { name: 'Replace custom catalog' }).click()
     await expect(page.getByRole('status')).toHaveText('Custom catalog updated.')
-    expect(await saved()).toEqual(agentCatalog)
+    expect(await savedCatalog(page)).toEqual(agentCatalog)
 
     page.once('dialog', dialog => dialog.accept())
     await page.getByRole('button', { name: 'Delete shared copy' }).click()
     await expect(page.getByRole('status')).toHaveText('Shared copy deleted.')
     expect((await readShared()).catalog).toBeNull()
-    expect(await saved()).toEqual(agentCatalog)
+    expect(await savedCatalog(page)).toEqual(agentCatalog)
   }
   finally {
     await new Promise(resolve => server.close(resolve))
@@ -147,10 +151,9 @@ test('sharing follows catalog creation, edits and reset in another tab', async (
   await add.getByPlaceholder('Name', { exact: true }).fill('First name')
   await add.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(editor.getByRole('link', { name: 'First name', exact: true })).toBeVisible()
-  const saved = () => editor.evaluate(() => JSON.parse(localStorage.getItem('cache')))
   await share.click()
   await expect(page.getByRole('status')).toHaveText('The custom catalog is shared with the local companion.')
-  expect(writes).toEqual([await saved()])
+  expect(writes).toEqual([await savedCatalog(editor)])
 
   await editor.goto('/setting/bookmarks')
   await editor.getByRole('button', { name: 'First name', exact: true }).click()
@@ -164,7 +167,7 @@ test('sharing follows catalog creation, edits and reset in another tab', async (
   await share.click()
   await expect(page.getByRole('status')).toHaveText('The custom catalog is shared with the local companion.')
   expect(writes).toHaveLength(2)
-  expect(writes[1]).toEqual(await saved())
+  expect(writes[1]).toEqual(await savedCatalog(editor))
 
   await editor.goto('/setting')
   await editor.getByRole('button', { name: 'Restore defaults' }).click()
@@ -179,7 +182,7 @@ test('sharing follows catalog creation, edits and reset in another tab', async (
 test('invalid companion snapshots cannot be previewed or applied', async ({ page }) => {
   await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: null } }))
   await page.goto('/')
-  await page.evaluate(initial => localStorage.setItem('cache', JSON.stringify(initial)), catalog('Browser source'))
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog('Browser source')) })
   await page.goto('/setting/connections')
   const read = page.getByRole('button', { name: 'Read shared catalog' })
   const status = page.getByRole('status')

@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+import { readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 function category(id, name, siteIds) {
   return {
@@ -37,15 +38,12 @@ async function checkCategorySwitches(page) {
 
 async function openExistingCatalog(page, path) {
   await page.goto('/')
-  await page.evaluate(({ catalog, settings }) => {
-    localStorage.setItem('cache', JSON.stringify(catalog))
-    localStorage.setItem('settings', JSON.stringify(settings))
-  }, { catalog, settings })
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog), settings: JSON.stringify(settings) })
   await page.goto(path)
 }
 
 async function savedCatalog(page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
+  return JSON.parse((await readBrowserState(page)).catalog)
 }
 
 test('switching categories preserves every link and its order in an existing catalog with duplicate IDs', async ({ page }) => {

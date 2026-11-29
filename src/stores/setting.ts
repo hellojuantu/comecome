@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePreferredLanguages } from '@vueuse/core'
 import { iconChoices, settingChoice, themeChoices } from '@/domain/settings'
-import { readSavedSettings, useSavedStateStore } from '@/stores/saved-state'
+import { useSavedStateStore } from '@/stores/saved-state'
 import type { Language, Settings } from '@/types'
 
 export const useSettingStore = defineStore('setting', () => {
@@ -53,7 +53,6 @@ export const useSettingStore = defineStore('setting', () => {
     t,
     bookmarkLabel,
     isDragging,
-    readSavedSettings,
     setIsDragging,
     iconStyle,
   }

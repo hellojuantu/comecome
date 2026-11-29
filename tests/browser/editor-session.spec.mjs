@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { failNextStorageWrite } from './support/fail-storage-write.mjs'
-import { holdWrite } from './support/hold-write.mjs'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites } from './support/browser-state.mjs'
 
 const editorPath = '/setting/bookmarks'
 
@@ -12,21 +11,16 @@ async function rename(page, from, to) {
   await expect(dialog).toBeHidden()
 }
 
-async function waitForQueuedSave(page) {
-  await expect.poll(() => page.evaluate(async () =>
-    (await navigator.locks.query()).pending.some(lock => lock.name === 'c2tab.catalog'),
-  )).toBe(true)
-}
-
 test('a queued editor save stops further editing until the saved draft opens on home', async ({ page }) => {
   await page.goto(editorPath)
   await rename(page, 'X', 'Saved X')
   const bookmark = page.getByRole('button', { name: 'Saved X', exact: true })
   await bookmark.scrollIntoViewIfNeeded()
   const bounds = await bookmark.boundingBox()
-  const release = await holdWrite(page, 'c2tab.catalog')
+  const release = await holdWrite(page)
+  const writes = await watchWrites(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await waitForQueuedSave(page)
+  await expect.poll(writes).toBe(1)
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
   await expect(page.getByRole('dialog', { name: 'Edit bookmark' })).toHaveCount(0)
   await release()
@@ -54,15 +48,16 @@ for (const existing of [false, true]) {
     await launcher.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Add bookmark' })
     await dialog.getByPlaceholder('Name', { exact: true }).fill('Queued link')
-    const release = await holdWrite(page, 'c2tab.catalog')
+    const release = await holdWrite(page)
+    const writes = await watchWrites(page)
     await dialog.getByRole('button', { name: 'Save' }).click()
-    await waitForQueuedSave(page)
+    await expect.poll(writes).toBe(1)
     await page.goBack()
     if (existing)
       await page.getByRole('button', { name: 'Projects', exact: true }).click()
     await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
     await release()
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('Queued link')
+    await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Queued link')
     await rename(page, 'X', 'Draft X')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(/Reload before editing again/)).toBeVisible()
@@ -83,16 +78,17 @@ test('finishing a save after history navigation leaves the reopened editor in pl
   await page.goto('/setting')
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
   await rename(page, 'X', 'First session')
-  const release = await holdWrite(page, 'c2tab.catalog')
+  const release = await holdWrite(page)
+  const writes = await watchWrites(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await waitForQueuedSave(page)
+  await expect.poll(writes).toBe(1)
   await page.goBack()
   await expect(page).toHaveURL('/setting')
   await page.goForward()
   await expect(page).toHaveURL(editorPath)
   await rename(page, 'X', 'Second session')
   await release()
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('First session')
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('First session')
   await expect(page.getByRole('button', { name: 'Second session', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/Reload before editing again/)).toBeVisible()
@@ -103,7 +99,7 @@ test('finishing a save after history navigation leaves the reopened editor in pl
 test('a failed editor save keeps the draft editable for retry', async ({ page }) => {
   await page.goto(editorPath)
   await rename(page, 'X', 'First edit')
-  await failNextStorageWrite(page, 'cache')
+  await failNextStorageWrite(page)
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await save.click()
   await expect(page.getByText('This browser could not save your bookmarks.')).toBeVisible()

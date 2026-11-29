@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
-import { failNextStorageWrite } from './support/fail-storage-write.mjs'
+import { failNextStorageWrite, readBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
@@ -131,7 +131,7 @@ test('import has its own review and does not silently discard a bookmark draft',
   await expect(page.getByRole('group', { name: 'Settings actions' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to bookmarks' }).click()
   await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
+  expect((await readBrowserState(page)).catalog).toBeNull()
 })
 
 test('a backup exported in an older tab includes the latest saved catalog and preferences', async ({ page, context }) => {
@@ -227,8 +227,8 @@ test.describe('mobile bookmark editing', () => {
 test('changing the interface language keeps the international catalog', async ({ page }) => {
   await page.goto('/')
   const bookmarks = page.locator('.site-grid a')
+  await expect(bookmarks.first()).toBeVisible()
   const internationalUrls = await bookmarks.evaluateAll(links => links.map(link => link.href))
-  expect(internationalUrls.length).toBeGreaterThan(0)
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   const source = page.getByLabel('Catalog source', { exact: true })
   await expect(source).toHaveValue('global')
@@ -272,7 +272,7 @@ test('a valid JSON backup can be retried after the browser fails to save it', as
   await importBackup(page, backup)
   expect(await exportBackup(page)).toEqual(original)
 
-  await failNextStorageWrite(page, 'settings')
+  await failNextStorageWrite(page)
   page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
   await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
@@ -307,13 +307,14 @@ test('cloud backup reports a failure to read the saved browser data', async ({ p
   await page.getByLabel('WebDAV file URL').fill(new URL('/backup.bin', page.url()).href)
   await page.getByLabel('Encryption passphrase').fill('test passphrase')
   await page.evaluate(() => {
-    const read = Storage.prototype.getItem
-    Storage.prototype.getItem = function (key) {
-      if (key === 'cache') {
-        Storage.prototype.getItem = read
-        throw new DOMException('Storage unavailable', 'SecurityError')
+    const read = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      const request = read.call(this, key)
+      if (this.name === 'state' && this.transaction.db.name === 'c2tab' && key === 'current') {
+        IDBObjectStore.prototype.get = read
+        this.transaction.abort()
       }
-      return read.call(this, key)
+      return request
     }
   })
   await page.getByRole('button', { name: 'Save to cloud' }).click()
@@ -380,7 +381,7 @@ webDavTest('WebDAV saves and restores an encrypted C2Tab backup', async ({ page,
   await importBackup(page, newState)
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
-  await failNextStorageWrite(page, 'settings')
+  await failNextStorageWrite(page)
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Load from cloud' }).click()
   await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')

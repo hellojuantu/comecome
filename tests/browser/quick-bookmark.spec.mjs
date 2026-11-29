@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { holdWrite } from './support/hold-write.mjs'
+import { holdWrite, readBrowserState, watchWrites } from './support/browser-state.mjs'
 
 test('the home /add dialog validates and saves one bookmark without leaving the page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -70,8 +70,10 @@ test('a queued quick save leaves the next bookmark dialog editable after history
   await launcher.fill('/add https://example.org/first')
   await launcher.press('Enter')
   await name.fill('First')
-  const release = await holdWrite(page, 'c2tab.catalog')
+  const release = await holdWrite(page)
+  const writes = await watchWrites(page)
   await save.click()
+  await expect.poll(writes).toBe(1)
   await expect(name).toBeDisabled()
   await page.goBack()
   await expect(page).toHaveURL('/setting')
@@ -82,7 +84,7 @@ test('a queued quick save leaves the next bookmark dialog editable after history
   await name.fill('Second')
 
   await release()
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('https://example.org/first')
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('https://example.org/first')
   await expect(name).toHaveValue('Second')
   await save.click()
   await expect(editor).toBeHidden()
