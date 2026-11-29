@@ -72,8 +72,10 @@ async function exchange(env, fields) {
       ...fields,
     }).toString(),
     signal: AbortSignal.timeout(10000),
-    redirect: 'error',
+    redirect: 'manual',
   })
+  if (result.status >= 300 && result.status < 400)
+    throw new GrantError('unexpected_redirect')
   const data = await result.json()
   if (!result.ok) {
     if (data.error === 'invalid_grant')

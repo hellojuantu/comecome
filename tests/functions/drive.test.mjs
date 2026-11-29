@@ -28,6 +28,7 @@ test('offline code flow binds consent to this browser, renews the next day, and 
   let response = { access_token: 'first-access', expires_in: 3600, refresh_token: 'private-refresh' }
   const exchange = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, tokenUrl)
+    assert.equal(options.redirect, 'manual')
     assert.equal(options.headers['Content-Type'], 'application/x-www-form-urlencoded')
     const form = new URLSearchParams(options.body)
     assert.equal(form.get('client_secret'), env.GOOGLE_DRIVE_CLIENT_SECRET)
