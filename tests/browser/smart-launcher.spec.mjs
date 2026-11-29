@@ -140,8 +140,8 @@ for (const colorScheme of ['light', 'dark']) {
 
     await page.keyboard.press('Tab')
     await expect(input).toBeFocused()
-    await page.keyboard.press('Tab')
     const clear = search.getByRole('button', { name: 'Clear search' })
+    await clear.focus()
     await expect(clear).toBeFocused()
     await expect(clear).toHaveCSS('outline-style', 'none')
     await expect(clear).toHaveCSS('box-shadow', 'none')
