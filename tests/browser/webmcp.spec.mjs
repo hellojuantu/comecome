@@ -133,17 +133,20 @@ test.describe('native WebMCP', () => {
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(ambiguous)
   })
 
-  test('AI writes preserve an unsaved bookmark editor draft', async ({ page }) => {
+  test('an AI write with an old revision cannot overwrite an automatically saved edit', async ({ page }) => {
     await seed(page)
     const snapshot = await call(page, 'list_bookmarks')
     await page.goto('/setting/bookmarks')
     await page.getByRole('button', { name: 'First', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Edit bookmark', exact: true })
-    await dialog.getByPlaceholder('Name', { exact: true }).fill('Unsaved title')
+    await dialog.getByPlaceholder('Name', { exact: true }).fill('Edited title')
     await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
-    expect((await call(page, 'add_bookmark', addition(snapshot.revision))).error.code).toBe('editing')
-    await expect(page.getByRole('button', { name: 'Unsaved title', exact: true })).toBeVisible()
-    expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(initial)
+    await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Edited title')
+    await page.getByRole('link', { name: 'Back to home' }).click()
+    const rejected = await call(page, 'add_bookmark', addition(snapshot.revision))
+    expect(rejected.error.code).toBe('conflict')
+    await expect(page.getByRole('link', { name: 'Edited title', exact: true })).toBeVisible()
+    expect((await readBrowserState(page)).catalog).not.toContain('New bookmark')
   })
 
   test('a failed storage write reports failure and leaves the saved catalog intact', async ({ page }) => {

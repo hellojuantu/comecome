@@ -7,6 +7,7 @@ import type { Backup } from '@/domain/backup'
 import type { DriveBackup } from '@/utils/google-drive'
 import { DriveError, authorizeDrive, readDriveBackup, saveDriveBackup } from '@/utils/google-drive'
 
+export type DriveProblem = DriveError['code'] | 'storage'
 type Phase = 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
 interface Session {
   token: string
@@ -18,10 +19,11 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   const site = useSiteStore()
   const preferences = useSettingStore()
   const phase = ref<Phase>('disconnected')
-  const problem = ref<DriveError['code'] | 'storage'>()
+  const problem = ref<DriveProblem>()
   const lastSaved = ref<Date>()
   let session: Session | undefined
   let expiredFile: Pick<DriveBackup, 'id' | 'etag'> | undefined
+  let notifyProblem: ((problem: DriveProblem) => void) | undefined
   let dirty = false
 
   async function snapshot() {
@@ -32,6 +34,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   function disconnect() {
     session = undefined
     expiredFile = undefined
+    notifyProblem = undefined
     dirty = false
     phase.value = 'disconnected'
     problem.value = undefined
@@ -49,6 +52,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       session = undefined
       phase.value = 'reconnect'
     }
+    notifyProblem?.(problem.value)
   }
 
   async function save() {
@@ -85,9 +89,10 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     }
   }
 
-  async function connect(confirmRestore: (backup: Backup) => boolean) {
+  async function connect(confirmRestore: (backup: Backup) => boolean, onProblem: (problem: DriveProblem) => void) {
     if (phase.value !== 'disconnected' && phase.value !== 'reconnect')
       return
+    notifyProblem = onProblem
     phase.value = 'connecting'
     problem.value = undefined
     lastSaved.value = undefined

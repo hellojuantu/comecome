@@ -27,7 +27,7 @@ export function useBookmarkTools() {
 
   function requireIdleEditor() {
     if (site.hasUnsavedEdits() || site.savingEdits)
-      throw new BookmarkToolError('editing', 'Save or cancel the current bookmark edits before making AI changes.')
+      throw new BookmarkToolError('editing', 'A bookmark edit is in progress. Try again after it finishes.')
   }
 
   async function snapshot() {

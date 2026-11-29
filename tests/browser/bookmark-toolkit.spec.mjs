@@ -461,7 +461,10 @@ test('a bookmark editor opened before an import cannot overwrite the imported ca
   const committed = await saved(page)
   expect(committed).not.toEqual(archive)
 
-  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await editor.getByRole('button', { name: 'My link', exact: true }).click()
+  const edit = editor.getByRole('dialog', { name: 'Edit bookmark' })
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Former catalog')
+  await edit.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(editor.getByText('Bookmarks changed. Reload before editing again.')).toBeVisible()
   await expect(editor).toHaveURL('/setting/bookmarks')
   expect(await saved(page)).toEqual(committed)

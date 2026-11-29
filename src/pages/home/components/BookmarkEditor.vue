@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { provide } from 'vue'
+import { provide, watch } from 'vue'
 import { useMessage } from 'naive-ui'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import Draggable from 'vuedraggable'
 import { editableListKey } from './CatalogList.vue'
 import SettingsActions from './SettingsActions.vue'
@@ -12,43 +12,49 @@ import { useSiteStore } from '@/stores/site'
 
 provide(editableListKey, Draggable)
 
-const { t } = useSettingStore()
+const settings = useSettingStore()
+const { t } = settings
 const siteStore = useSiteStore()
 const message = useMessage()
-const router = useRouter()
+let pending: Promise<void> | undefined
 
-async function saveBookmarks() {
-  if (siteStore.savingEdits)
-    return
-  const draft = siteStore.data
+async function persist() {
   try {
-    const saved = await siteStore.saveEdits()
-    if (draft !== siteStore.data)
-      return
-    if (saved)
-      await router.push('/')
-    else
+    if (!await siteStore.saveEdits())
       message.warning(t('书签已更新。请刷新后再编辑。', 'Bookmarks changed. Reload before editing again.'))
   }
   catch {
-    if (draft === siteStore.data)
-      message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
+    message.error(t('无法在此浏览器中保存书签。', 'This browser could not save your bookmarks.'))
   }
 }
+
+function saveChanges() {
+  if (!pending && siteStore.hasUnsavedEdits()) {
+    pending = persist().finally(() => {
+      pending = undefined
+    })
+  }
+  return pending
+}
+
+watch(() => settings.isDragging ? undefined : siteStore.data, (catalog) => {
+  if (catalog)
+    saveChanges()
+}, { deep: true })
+onBeforeRouteLeave(() => saveChanges())
+onBeforeRouteUpdate(() => saveChanges())
 </script>
 
 <template>
   <div :aria-busy="siteStore.savingEdits" :inert="siteStore.savingEdits">
     <SiteContainer />
-    <SettingsActions :saving="siteStore.savingEdits" @save="saveBookmarks">
-      <template #context>
-        <SettingsContextAction to="/setting/bookmarks/import">
-          <template #icon>
-            <span i-carbon:upload />
-          </template>
-          {{ t('导入与整理', 'Import & organize') }}
-        </SettingsContextAction>
-      </template>
+    <SettingsActions>
+      <SettingsContextAction to="/setting/bookmarks/import">
+        <template #icon>
+          <span i-carbon:upload />
+        </template>
+        {{ t('导入与整理', 'Import & organize') }}
+      </SettingsContextAction>
     </SettingsActions>
   </div>
 </template>

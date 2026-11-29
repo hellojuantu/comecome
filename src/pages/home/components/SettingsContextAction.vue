@@ -28,6 +28,7 @@ defineProps<{ to?: RouteLocationRaw }>()
   color: var(--text-c-1);
   font: inherit;
   font-size: .875rem;
+  line-height: 1.45;
   text-align: start;
 }
 

@@ -79,7 +79,7 @@ test('editing a bookmark with a shared ID updates only the chosen entry', async 
   await expect(editor.getByPlaceholder('URL', { exact: true })).toHaveValue(sites[2].url)
   await editor.getByPlaceholder('Name', { exact: true }).fill('Updated link')
   await editor.getByRole('button', { name: 'Apply' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home' }).click()
   await expect(page).toHaveURL('/')
   const expected = structuredClone(catalog)
   expected[1].groupList[0].siteList[2].name = 'Updated link'

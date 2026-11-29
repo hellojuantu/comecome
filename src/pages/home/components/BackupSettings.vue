@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { useMessage } from 'naive-ui'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -8,21 +9,43 @@ import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
 import { useDriveBackupStore } from '@/stores/drive-backup'
+import type { DriveProblem } from '@/stores/drive-backup'
 import { driveConfigured } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
 const drive = useDriveBackupStore()
-const driveError = computed(() => {
-  switch (drive.problem) {
-    case 'config': return t('此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.')
-    case 'network': return t('无法连接 Google Drive。', 'Could not reach Google Drive.')
-    case 'conflict': return t('云端备份已更改，请重新连接后检查。', 'The Drive backup changed. Reconnect to review it.')
-    case 'invalid': return t('云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.')
-    case 'storage': return t('无法读取或保存本机数据。', 'Could not read or save your local data.')
-    default: return ''
-  }
+const message = useMessage()
+const driveMessages: Record<Exclude<DriveProblem, 'conflict'>, [string, string]> = {
+  auth: ['未获得 Google Drive 授权。', 'Google Drive authorization is required.'],
+  config: ['此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.'],
+  network: ['无法连接 Google Drive。', 'Could not reach Google Drive.'],
+  invalid: ['云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.'],
+  storage: ['无法读取或保存本机数据。', 'Could not read or save your local data.'],
+}
+
+function reportDriveProblem(problem: DriveProblem) {
+  if (problem !== 'conflict')
+    message.error(t(...driveMessages[problem]))
+}
+
+const connectLabel = computed(() => {
+  if (drive.phase === 'connecting')
+    return t('正在连接…', 'Connecting…')
+  if (drive.problem === 'conflict')
+    return t('检查云端备份', 'Review cloud backup')
+  if (drive.phase === 'reconnect')
+    return t('重新连接 Google Drive', 'Reconnect Google Drive')
+  return t('连接 Google Drive', 'Connect Google Drive')
+})
+
+const backupStatus = computed(() => {
+  if (drive.phase !== 'connected')
+    return undefined
+  if (drive.lastSaved)
+    return `${t('已备份', 'Backed up')} · ${drive.lastSaved.toLocaleTimeString(settingStore.locale, { hour: '2-digit', minute: '2-digit' })}`
+  return t('已连接，备份为最新。', 'Connected. Your backup is up to date.')
 })
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
@@ -142,39 +165,23 @@ async function transfer(action: 'save' | 'load') {
   <section class="backup" :aria-label="t('数据备份', 'Backups')">
     <h2>{{ t('数据备份', 'Backups') }}</h2>
     <div class="preference-row">
-      <div>
-        <h3>{{ t('云端备份', 'Cloud backup') }}</h3>
-        <p v-if="!driveConfigured" class="preference-note">
-          {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
-        </p>
-        <p v-else-if="driveError || drive.phase === 'saving' || drive.phase === 'connected'" class="preference-note" role="status">
-          <template v-if="drive.phase === 'saving'">
-            {{ t('正在备份…', 'Backing up…') }}
-          </template>
-          <template v-else-if="driveError">
-            {{ driveError }}
-          </template>
-          <template v-else-if="drive.lastSaved">
-            {{ t('已备份', 'Backed up') }} · {{ drive.lastSaved.toLocaleTimeString(settingStore.locale, { hour: '2-digit', minute: '2-digit' }) }}
-          </template>
-          <template v-else>
-            {{ t('已连接，备份为最新。', 'Connected. Your backup is up to date.') }}
-          </template>
-        </p>
-      </div>
-      <div v-if="driveConfigured" class="preference-actions">
+      <h3>{{ t('云端备份', 'Cloud backup') }}</h3>
+      <div class="preference-actions">
+        <button v-if="!driveConfigured" type="button" disabled :title="t(...driveMessages.config)">
+          {{ t('Google Drive 未配置', 'Google Drive unavailable') }}
+        </button>
         <button
-          v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
-          type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
+          v-else-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
+          type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore, reportDriveProblem)"
         >
-          {{ drive.phase === 'reconnect' ? t('重新连接 Google Drive', 'Reconnect Google Drive') : t('连接 Google Drive', 'Connect Google Drive') }}
+          {{ connectLabel }}
         </button>
         <template v-else>
           <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
             {{ t('重试备份', 'Retry backup') }}
           </button>
-          <button type="button" :disabled="drive.phase === 'saving'" @click="drive.disconnect">
-            {{ t('断开 Google Drive', 'Disconnect Google Drive') }}
+          <button type="button" :disabled="drive.phase === 'saving'" :title="backupStatus" @click="drive.disconnect">
+            {{ drive.phase === 'saving' ? t('正在备份…', 'Backing up…') : t('断开 Google Drive', 'Disconnect Google Drive') }}
           </button>
         </template>
       </div>
