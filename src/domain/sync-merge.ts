@@ -14,6 +14,9 @@ export interface SyncConflict {
 export type SyncChoices = Readonly<Record<string, 'local' | 'cloud'>>
 
 type Named = Pick<Category, 'id' | 'name' | 'enName'>
+const folderFields = { name: true, enName: true } satisfies Record<Exclude<keyof Category | keyof Group, 'id' | 'groupList' | 'siteList'>, true>
+const bookmarkFields = { ...folderFields, url: true, favicon: true, bgColor: true, tags: true } satisfies Record<Exclude<keyof Site, 'id'>, true>
+
 type Entry = { parent: string } & (
   | { kind: 'category' | 'group'; item: Named }
   | { kind: 'bookmark'; item: Site }
@@ -229,9 +232,9 @@ function mergeAgainst(bases: readonly Backup[], local: Backup, cloud: Backup, ch
     const label = () => location(histories[0].tree, key) || location(left, key)
     const parent = fieldValue(key, 'parent', label, originals.map(entry => entry?.parent), l.parent, r.parent,
       side => side === 'local' ? location(left, l.parent) : location(right, r.parent))
-    function mergeFields<T extends Named, K extends keyof T & SyncConflictField>(old: (T | undefined)[], a: T, c: T, fields: readonly K[]) {
+    function mergeFields<T extends Named, K extends keyof T & SyncConflictField>(old: (T | undefined)[], a: T, c: T, fields: Record<K, true>) {
       const merged = { ...a }
-      for (const field of fields) {
+      for (const field in fields) {
         const value = fieldValue(key, field, label, old.map(item => item?.[field]), a[field], c[field])
         if (value === undefined)
           delete merged[field]
@@ -242,9 +245,9 @@ function mergeAgainst(bases: readonly Backup[], local: Backup, cloud: Backup, ch
     }
     if (l.kind === 'bookmark' && r.kind === 'bookmark') {
       const old = originals.map(entry => entry?.kind === 'bookmark' ? entry.item : undefined)
-      return { kind: 'bookmark', parent, item: mergeFields(old, l.item, r.item, ['name', 'enName', 'url', 'favicon', 'bgColor', 'tags']) }
+      return { kind: 'bookmark', parent, item: mergeFields(old, l.item, r.item, bookmarkFields) }
     }
-    const item = mergeFields(originals.map(entry => entry?.item), l.item, r.item, ['name', 'enName'])
+    const item = mergeFields(originals.map(entry => entry?.item), l.item, r.item, folderFields)
     return { kind: r.kind === 'category' ? 'category' : 'group', item, parent }
   }
 
