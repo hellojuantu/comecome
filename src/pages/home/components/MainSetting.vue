@@ -91,9 +91,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
         </h2>
         <SettingSelection :model-value="preferences.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" @update:model-value="save({ defaultProvider: $event })" />
         <SettingSelection :model-value="preferences.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" @update:model-value="save({ catalogSource: $event })" />
-        <p v-if="preferences.catalogSource === 'custom'" class="catalog-note">
-          {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
-        </p>
         <SettingSelection :model-value="preferences.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" @update:model-value="save({ iconStyle: $event })" />
       </section>
       <BackupSettings class="preference-tools" />
@@ -162,7 +159,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   font-weight: 650;
   letter-spacing: -.02em;
 }
-.catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .preference-groups > section + section {
