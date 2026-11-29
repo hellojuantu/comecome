@@ -23,7 +23,7 @@ test('preferences leave room for every native select option', async ({ page }) =
 })
 
 test.describe('touch preferences', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 820 } })
 
   test('preference controls keep a compact surface inside a full touch target', async ({ page }) => {
     await page.goto('/setting')
@@ -34,7 +34,8 @@ test.describe('touch preferences', () => {
       ...await page.locator('.preference-actions button:visible').all(),
     ]
     for (const control of controls) {
-      await control.scrollIntoViewIfNeeded()
+      // A button inside the viewport can still be behind the fixed settings footer.
+      await control.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
       const size = await control.evaluate((element) => {
         const box = element.getBoundingClientRect()
         const style = getComputedStyle(element)
