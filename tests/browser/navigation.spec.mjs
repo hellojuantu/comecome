@@ -348,7 +348,7 @@ test('import requires a version 2 JSON backup', async ({ page }) => {
 })
 
 test('cloud backup reports a failure to read the saved browser data', async ({ page }) => {
-  await page.goto('/setting')
+  await page.goto('/setting?backup=webdav')
   await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
   await page.getByLabel('WebDAV file URL').fill(new URL('/backup.bin', page.url()).href)
   await page.getByLabel('Encryption passphrase').fill('test passphrase')
@@ -369,7 +369,7 @@ test('cloud backup reports a failure to read the saved browser data', async ({ p
 
 const webDavTest = test.extend({
   dav: async ({ page }, use) => {
-    await page.goto('/setting')
+    await page.goto('/setting?backup=webdav')
     const origin = new URL(page.url()).origin
     const resource = { file: undefined, etag: undefined, writes: [] }
     const server = await startTestServer(async (req, res) => {

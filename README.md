@@ -21,7 +21,7 @@ A minimal start page for the AI era.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day with a rotating landscape photo.
 - Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
-- By default, C2Tab stores your bookmarks and preferences in your browser. Connect [Google Drive](docs/google-drive-backup.md) to back up changes while the tab is connected. You can also export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
+- By default, C2Tab stores your bookmarks and preferences in your browser. Connect [Google Drive](docs/google-drive-backup.md) to back up changes while the tab is connected. You can also export or import JSON backups.
 
 ## Models and agents
 

@@ -4,6 +4,8 @@ for (const width of [1440, 320]) {
   test(`the expanded WebDAV form fits the settings layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/setting')
+    await expect(page.getByText('Encrypted cloud backup · WebDAV')).toHaveCount(0)
+    await page.goto('/setting?backup=webdav')
 
     const backup = page.getByRole('region', { name: 'Backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
@@ -30,7 +32,7 @@ test('backup controls follow appearance without taking on the palette accent', a
     await page.getByLabel('Appearance', { exact: true }).selectOption(appearance)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page).toHaveURL('/')
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.goto('/setting?backup=webdav')
 
     const backup = page.getByRole('region', { name: 'Backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()

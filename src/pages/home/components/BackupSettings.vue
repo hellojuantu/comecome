@@ -204,7 +204,7 @@ async function transfer(action: 'save' | 'load') {
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
       </div>
     </div>
-    <details>
+    <details v-if="settingStore.showLegacyWebDav">
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
       <p>{{ t('在浏览器中加密。恢复时使用同一文件地址和口令。', 'Encrypted in your browser. Use the same URL and passphrase to restore.') }}</p>
       <fieldset :disabled="pending" class="cloud-fields">
