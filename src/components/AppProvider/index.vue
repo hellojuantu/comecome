@@ -44,6 +44,11 @@ const themeOverrides = computed(() => {
       primaryColorHover: textColor1,
       primaryColorPressed: textColorBase,
     },
+    Input: {
+      boxShadowFocus: 'none',
+      boxShadowFocusError: 'none',
+      boxShadowFocusWarning: 'none',
+    },
   }
 })
 </script>

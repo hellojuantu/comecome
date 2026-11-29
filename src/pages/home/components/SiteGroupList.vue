@@ -213,8 +213,8 @@ watch(() => siteStore.cateIndex, () => {
   border: 1px dashed var(--control-border-c);
 }
 
-:is(.group__handle, .site--setting, .add-chip):focus-visible {
-  outline: 2px solid var(--text-c);
+:is(.group__handle, .add-chip):focus-visible {
+  background: var(--control-focus-c);
 }
 
 .site-name {

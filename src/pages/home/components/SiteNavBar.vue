@@ -120,7 +120,7 @@ nav {
 }
 
 :is(.cate-chip, .add-chip):focus-visible {
-  outline: 2px solid var(--text-c);
+  background: var(--control-focus-c);
 }
 
 .add-chip {

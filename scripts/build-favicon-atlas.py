@@ -17,6 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = 32
 COLUMNS = 16
+# Leave transparent pixels around each view so scaling cannot sample its neighbor.
+GUTTER = 1
 # Published by these sites in their homepage's icon link.
 SITE_ICONS = {
     "ant.design": "https://gw.alipayobjects.com/zos/rmsportal/rlpTLlbMzTNYuZGGCVYM.png",
@@ -69,10 +71,12 @@ def initial_icon(host):
 
 
 def write_sheet(name, available):
-    sheet = Image.new("RGBA", (COLUMNS * SIZE, math.ceil(len(available) / COLUMNS) * SIZE))
+    stride = SIZE + 2 * GUTTER
+    sheet = Image.new("RGBA", (COLUMNS * stride, math.ceil(len(available) / COLUMNS) * stride))
     views = []
     for index, (host, icon) in enumerate(available):
-        x, y = index % COLUMNS * SIZE, index // COLUMNS * SIZE
+        x = index % COLUMNS * stride + GUTTER
+        y = index // COLUMNS * stride + GUTTER
         sheet.alpha_composite(icon, (x + (SIZE - icon.width) // 2, y + (SIZE - icon.height) // 2))
         views.append(f'<view id={quoteattr(host)} viewBox="{x} {y} {SIZE} {SIZE}"/>')
     pixels = io.BytesIO()

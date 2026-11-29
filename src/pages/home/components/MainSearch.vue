@@ -5,6 +5,7 @@ import AppSelect from '@/components/AppSelect.vue'
 import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
 import { searchBookmarks } from '@/domain/bookmark-search'
+import { canMentionBookmark } from '@/domain/preset'
 import type { Provider } from '@/domain/search-launcher'
 import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
@@ -21,6 +22,7 @@ const sites = useSiteStore()
 const { t } = settings
 const searchPanel = ref<HTMLElement>()
 const input = ref<HTMLInputElement>()
+const suggestionList = ref<HTMLUListElement>()
 const query = ref('')
 const mentions = ref<BookmarkMention[]>([])
 const caret = ref<number>()
@@ -54,7 +56,7 @@ type Option =
 
 function bookmarkOptions(term: string, kind: 'mention' | 'link'): Option[] {
   const catalog = kind === 'mention' ? sites.visibleData : (sites.customCatalog ?? sites.visibleData)
-  return searchBookmarks(catalog, term, settings.locale, kind === 'mention').map(({ site, category, group, href }) => ({
+  return searchBookmarks(catalog, term, settings.locale, kind === 'mention' ? canMentionBookmark : undefined).map(({ site, category, group, href }) => ({
     kind,
     label: settings.bookmarkLabel(site),
     url: href,
@@ -110,8 +112,6 @@ const submitLabel = computed(() => {
 const hint = computed(() => {
   if (!active.value || composing.value || options.value.length)
     return ''
-  if (!query.value.trim())
-    return t('输入 @ 引用书签，输入 / 查看操作。', 'Type @ to mention a bookmark or / for actions.')
   const search = parsed.value
   if (activeMention.value || (!mentions.value.length && search.kind === 'text' && search.intent === 'bookmarks'))
     return t('没有找到匹配的书签。', 'No matching bookmarks.')
@@ -122,6 +122,8 @@ const hint = computed(() => {
 
 watch([query, provider, activeMention], () => {
   selectedIndex.value = activeMention.value ? 0 : -1
+  if (activeMention.value)
+    nextTick(() => suggestionList.value?.scrollTo(0, 0))
 }, { flush: 'sync' })
 
 function syncCaret() {
@@ -278,7 +280,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     <div ref="searchPanel" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
       <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" :title="platform.label" @focus="dismiss" @change="input?.focus()">
         <template #display>
-          <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="20" height="20">
+          <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="28" height="28">
         </template>
       </AppSelect>
       <input
@@ -297,7 +299,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <button type="button" class="search-action" :aria-label="submitLabel" @click="submit">
         <span i-carbon:search aria-hidden="true" />
       </button>
-      <ul v-show="options.length" id="web-suggestions" class="suggestions" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
+      <ul v-show="options.length" id="web-suggestions" ref="suggestionList" class="suggestions" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
         <li
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"
           @mousedown.prevent @click="choose(item)"
@@ -315,10 +317,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 <style scoped>
 .search-wrap { display: flex; justify-content: center; margin: 26px auto; }
 .web-search { position: relative; display: flex; align-items: center; width: min(100%, 460px); min-height: 48px; padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 19%, transparent); border-radius: 14px; background: var(--main-bg-c); color: var(--text-c); }
-.web-search:focus-within { border-color: var(--primary-c); }
+.web-search:has(.web-query:focus-visible) { background: color-mix(in srgb, var(--text-c) 4%, var(--main-bg-c)); }
 .search-action { position: relative; display: grid; place-items: center; flex: 0 0 38px; height: 38px; color: inherit; border-radius: 8px; }
 .provider-icon { object-fit: contain; }
-.search-action:focus-visible { outline: 2px solid var(--primary-c); }
+.search-action:focus-visible { background: var(--control-focus-c); }
 .web-query { flex: 1; min-width: 0; height: 40px; padding: 0 .625rem; background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .web-query::placeholder { color: var(--text-c-1); opacity: .8; }
 .search-action { font-size: 19px; background: transparent; cursor: pointer; }

@@ -9,7 +9,6 @@
 
 * {
   -webkit-tap-highlight-color: rgba(255, 255, 255, 0);
-  -webkit-focus-ring-color: rgba(0, 0, 0, 0);
   -webkit-touch-callout: none;
 }
 
@@ -37,8 +36,24 @@ a {
   text-decoration: none;
 }
 
-input {
-  outline: none;
+:focus {
+  outline: none !important;
+}
+
+:focus-visible {
+  box-shadow: none !important;
+}
+
+:where(a[href], button, summary):focus-visible {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
 }
 
 img {

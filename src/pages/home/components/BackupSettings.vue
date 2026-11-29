@@ -185,6 +185,6 @@ details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; li
 .cloud-fields label { display: grid; gap: 5px; }
 .cloud-fields .wide { grid-column: 1 / -1; }
 input { min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border-c); border-radius: 7px; background: var(--main-bg-c); font-size: 1rem; }
-:where(input,button,summary):focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
+input:focus { border-color: var(--text-c); }
 @media (max-width: 520px) { .cloud-fields { grid-template-columns: 1fr; } }
 </style>

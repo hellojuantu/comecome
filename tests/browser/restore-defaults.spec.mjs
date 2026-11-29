@@ -133,6 +133,8 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   const reset = page.getByRole('button', { name: 'Restore defaults' })
   const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
   await reset.focus()
+  await expect(reset).toHaveCSS('outline-style', 'none')
+  await expect(reset).toHaveCSS('text-decoration-line', 'underline')
   await page.keyboard.press('Enter')
   await expect(dialog).toBeVisible()
   await expect(dialog).toHaveAccessibleDescription('This deletes the custom catalog on this device and restores the default catalog source and preferences.')

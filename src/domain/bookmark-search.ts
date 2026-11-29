@@ -75,9 +75,9 @@ function scoreBookmark({ site, category, group }: BookmarkSearchResult, url: URL
   return score / terms.length
 }
 
-export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language, browseWhenEmpty = false): BookmarkSearchResult[] {
+export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language, includeMention?: (url: URL) => boolean): BookmarkSearchResult[] {
   const phrase = normalize(query.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, ''))
-  if (!phrase && (!browseWhenEmpty || query.trim()))
+  if (!phrase && (!includeMention || query.trim()))
     return []
 
   const words = new Intl.Segmenter(locale, { granularity: 'word' }).segment(phrase)
@@ -87,14 +87,15 @@ export function searchBookmarks(catalog: readonly Category[], query: string, loc
     for (const group of category.groupList) {
       for (const site of group.siteList) {
         const url = new URL(site.url)
+        if (includeMention && !includeMention(url))
+          continue
         const result = { site, category, group, href: url.href }
         const score = phrase ? scoreBookmark(result, url, phrase, terms, locale) : 1
         if (score > (ranked.get(url.href)?.score ?? 0))
           ranked.set(url.href, { result, score })
-        if (!phrase && ranked.size === 5)
-          return [...ranked.values()].map(item => item.result)
       }
     }
   }
-  return [...ranked.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(item => item.result)
+  const matches = [...ranked.values()].sort((a, b) => b.score - a.score)
+  return (includeMention ? matches : matches.slice(0, 5)).map(item => item.result)
 }

@@ -233,7 +233,6 @@ async function apply() {
 .landing { display: grid; justify-items: start; gap: .75rem; }
 .tool-actions { margin-top: .5rem; }
 .tool-button [aria-hidden] { margin-inline-end: .45rem; }
-.tool-header h2:focus { outline: none; }
 .model { width: 100%; margin-top: .8rem; border-top: 1px solid var(--tool-line); padding: 1rem 0; }
 .model summary { width: fit-content; color: var(--text-c-1); cursor: pointer; }
 .model p, .model label, .model ul { margin: .8rem 0; }

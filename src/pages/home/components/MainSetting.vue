@@ -202,7 +202,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 }
 .switch-row input:checked { background: var(--text-c); }
 .switch-row input:checked::before { left: 17px; }
-.switch-row input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.switch-row:has(input:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
 
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }

@@ -72,8 +72,7 @@ select {
 }
 select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
 select:focus-visible, select:focus-visible + .selection-face {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+  background: var(--control-focus-c);
 }
 select:disabled { cursor: default; opacity: .6; }
 .compact {

@@ -32,7 +32,6 @@ defineProps<{ to?: RouteLocationRaw }>()
 }
 
 .context-action:hover { color: var(--text-c); }
-.context-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .context-icon { display: grid; flex: none; }
 .context-label { min-width: 0; overflow-wrap: anywhere; }
 </style>
