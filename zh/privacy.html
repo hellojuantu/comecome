@@ -25,7 +25,7 @@
       <h2>保存在这台设备上的内容</h2>
       <p>C2Tab 在浏览器的 IndexedDB 中保存书签名称、网址、分组、标签、图标设置，以及语言、搜索服务等偏好。你选择文件导入时，网页会读取该文件。清除 c2tab.com 的网站数据会删除浏览器里的副本。如需保留，请先导出 JSON 备份。</p>
       <h2>可选的 Google Drive 同步</h2>
-      <p>点击「连接 Google Drive」会打开 Google 授权页面，请你允许 C2Tab 访问它自己的应用数据文件夹（<code>drive.appdata</code>）。浏览器直接读写该文件夹中的 JSON 文件，让已连接的设备同步自定义书签和偏好设置。授权范围仅限 C2Tab 的应用数据。</p>
+      <p>点击「连接 Google Drive」会打开 Google 授权页面，请你允许 C2Tab 访问它自己的应用数据文件夹（<code>drive.appdata</code>）。浏览器直接读写该文件夹中的 JSON 文件，让已连接的设备同步自定义书签和偏好设置。同步文件还会为每台写入过数据的设备保存一个随机写入标记，供 C2Tab 在连接中断后判断上传是否成功。授权范围仅限 C2Tab 的应用数据。</p>
       <p>在支持自动重连的站点上，C2Tab 的授权服务会向 Google 兑换授权码。浏览器通过加密的 HttpOnly Cookie 保存续期凭证，最长 180 天。当你使用 C2Tab 时，授权服务会读取它来续期。短期访问令牌只保存在页面内存里。书签和偏好设置由浏览器直接与 Google Drive 交换。纯静态部署需要在重新打开网页后再次连接。</p>
       <p>C2Tab 会在已连接的设备之间自动同步彼此独立的修改，包括删除操作。修改发生冲突时，你可以选择保留哪个版本。Drive 同步文件为 JSON 格式，没有单独的 C2Tab 口令。在偏好设置中断开 Google Drive，可停止同步并清除此浏览器的连接。要撤销账号授权，请在 <a href="https://myaccount.google.com/connections">Google 账号的第三方连接</a>中移除 C2Tab。清空浏览器或断开连接后，云端同步文件可能仍在。要删除它，请在 Google Drive 的「设置 → 管理应用 → C2Tab」中删除隐藏的应用数据。导出文件及其他设备上的副本需要分别删除。</p>
       <p>C2Tab 将从 Google Drive 获取的数据用于你请求的同步功能。我们不会出售这些数据，也不会用它们投放广告或训练通用 AI 模型。我们按照 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>及其有限使用要求使用和传输从 Google API 获取的信息。</p>

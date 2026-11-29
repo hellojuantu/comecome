@@ -58,9 +58,22 @@ type Conflict = (typeof drive.conflicts)[number]
 type Side = 'local' | 'cloud'
 const sides = ['local', 'cloud'] as const
 const choices = ref<Record<string, Side>>({})
+const applying = ref(false)
 const conflictsHeading = ref<HTMLHeadingElement>()
 const reviewing = computed(() => drive.conflicts.length > 0 && (drive.problem === 'conflict' || drive.phase === 'saving'))
 const canApply = computed(() => drive.conflicts.length > 0 && drive.conflicts.every(item => choices.value[item.key]))
+
+async function applyChoices() {
+  if (!canApply.value || applying.value)
+    return
+  applying.value = true
+  try {
+    await drive.resolveConflicts({ ...choices.value })
+  }
+  finally {
+    applying.value = false
+  }
+}
 
 watch(() => drive.conflicts, () => {
   choices.value = {}
@@ -104,10 +117,9 @@ function sideValue(conflict: Conflict, side: Side) {
       : t('保留本机数据并断开同步', 'Disconnect sync and keep the data on this device')
   }
   if (conflict.field === 'file-replaced') {
-    const action = side === 'local'
+    return side === 'local'
       ? t('用本机版本更新 Drive 文件', 'Update the Drive file with this device’s version')
-      : t('使用当前 Drive 文件', 'Use the current Drive file')
-    return value ? `${action}\n${value}` : action
+      : t('采用 Drive 文件中的书签和偏好设置', 'Use the bookmarks and preferences in the Drive file')
   }
   if (isPreferenceField(conflict.field)) {
     const chosen = preferenceFields[conflict.field].options.find(item => item.value === value)
@@ -152,16 +164,22 @@ function sideValue(conflict: Conflict, side: Side) {
       {{ t('处理同步冲突', 'Resolve sync conflicts') }}
     </h3>
     <p>{{ t('为每一项选择要保留的版本。', 'Choose which version to keep for each item.') }}</p>
-    <form @submit.prevent="drive.resolveConflicts({ ...choices })">
-      <fieldset v-for="conflict in drive.conflicts" :key="conflict.key">
+    <form @submit.prevent="applyChoices">
+      <fieldset v-for="conflict in drive.conflicts" :key="conflict.key" :disabled="applying">
         <legend>{{ conflictTitle(conflict) }}</legend>
-        <label v-for="side in sides" :key="side">
-          <input v-model="choices[conflict.key]" type="radio" :name="conflict.key" :value="side">
-          <span>
-            <strong>{{ side === 'local' ? t('本机', 'This device') : 'Google Drive' }}</strong>
-            <span class="value">{{ sideValue(conflict, side) }}</span>
-          </span>
-        </label>
+        <div v-for="side in sides" :key="side">
+          <label>
+            <input v-model="choices[conflict.key]" type="radio" :name="conflict.key" :value="side">
+            <span>
+              <strong>{{ side === 'local' ? t('本机', 'This device') : 'Google Drive' }}</strong>
+              <span class="value">{{ sideValue(conflict, side) }}</span>
+            </span>
+          </label>
+          <details v-if="conflict.field === 'file-replaced'">
+            <summary>{{ side === 'local' ? t('查看本机版本', 'View this device’s version') : t('查看 Drive 版本', 'View the Drive version') }}</summary>
+            <pre tabindex="0">{{ conflict[side] }}</pre>
+          </details>
+        </div>
       </fieldset>
       <button type="submit" :disabled="!canApply || drive.phase === 'saving'">
         {{ t('应用选择', 'Apply choices') }}
@@ -178,6 +196,9 @@ function sideValue(conflict: Conflict, side: Side) {
 fieldset { min-width: 0; margin: 12px 0; padding: 4px 0; border: 0; }
 legend { margin: 0; padding: 0; }
 label { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 5px 0; cursor: pointer; }
+details { margin: 0 0 8px 24px; }
+summary { cursor: pointer; }
+pre { margin: 6px 0; white-space: pre-wrap; max-height: 18rem; overflow: auto; }
 input { flex: none; margin-block-start: .3em; }
 strong { font-weight: 500; }
 .value { display: block; white-space: pre-wrap; color: var(--text-c-1); }
