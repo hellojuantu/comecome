@@ -22,11 +22,34 @@ export function canMentionBookmark(url: URL) {
   return !aiHomes.has(homeKey(url))
 }
 
-export function dailyBookmark(date: Date) {
-  const picks = preset.dailyBookmarkIds
+function shuffledDailyIds(cycle: number) {
+  const ids = [...preset.dailyBookmarkIds]
+  let seed = (Math.imul(cycle, 0x9E3779B1) + 1) >>> 0
+  for (let index = ids.length - 1; index > 0; index--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const swap = Math.floor(seed / 2 ** 32 * (index + 1))
+    const id = ids[index]
+    ids[index] = ids[swap]
+    ids[swap] = id
+  }
+  return ids
+}
+
+export function dailyFeature(date: Date) {
+  const { dailyImages } = preset
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
-  const id = picks.at(day % picks.length)
-  return sites.find(site => site.id === id)
+  const daysPerCycle = preset.dailyBookmarkIds.length
+  const cycle = Math.floor(day / daysPerCycle)
+  const order = shuffledDailyIds(cycle)
+  if (order.length > 2 && order[0] === shuffledDailyIds(cycle - 1).at(-1)) {
+    const first = order[0]
+    order[0] = order[1]
+    order[1] = first
+  }
+  const bookmark = sites.find(site => site.id === order[day - cycle * daysPerCycle])
+  const image = dailyImages.at((day % dailyImages.length + dailyImages.length) % dailyImages.length)
+  if (bookmark && image)
+    return { bookmark, image }
 }
 
 export function copyBuiltInCatalog(): Category[] {

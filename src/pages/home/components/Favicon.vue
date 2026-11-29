@@ -26,7 +26,8 @@ function tryNext() {
 
 <template>
   <span class="site-icon" :style="settingStore.iconStyle" aria-hidden="true">
-    <span v-if="!loaded" class="site-initial" :style="{ backgroundColor: color }">{{ initial }}</span>
+    <span v-if="!src" class="site-initial" :style="{ backgroundColor: color }">{{ initial }}</span>
+    <span v-else-if="!loaded" class="site-icon-placeholder" />
     <img
       v-if="src"
       :key="src"
@@ -63,6 +64,35 @@ function tryNext() {
 
 .site-icon .site-image-ready {
   opacity: 1;
+}
+
+.site-icon-placeholder {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--control-hover-c);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-icon-placeholder::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, light-dark(#ffffff59, #ffffff0e), transparent);
+    animation: site-icon-sweep 1.4s linear infinite;
+    content: '';
+  }
+}
+
+@keyframes site-icon-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(200%);
+  }
 }
 
 .site-initial {

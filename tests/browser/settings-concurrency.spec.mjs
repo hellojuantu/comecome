@@ -6,7 +6,7 @@ test('saving an older preferences form keeps newer changes to other fields', asy
   await Promise.all([page.goto('/setting'), other.goto('/setting')])
   const theme = page.getByLabel('Theme palette')
   await theme.selectOption({ label: 'Vast Ocean' })
-  await other.getByRole('switch', { name: 'Show the home banner' }).uncheck()
+  await other.getByLabel('Link icons').selectOption('Vivid')
 
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL('/')
@@ -15,7 +15,7 @@ test('saving an older preferences form keeps newer changes to other fields', asy
 
   await page.goto('/setting')
   await expect(theme).toHaveValue('VastOcean')
-  await expect(page.getByRole('switch', { name: 'Show the home banner' })).not.toBeChecked()
+  await expect(page.getByLabel('Link icons')).toHaveValue('Vivid')
 })
 
 test('a bookmark editor opened before a preference change preserves it when saving its catalog', async ({ page, context }) => {
@@ -39,7 +39,7 @@ test('two queued saves of different fields both survive reload', async ({ page, 
   const holder = await context.newPage()
   await Promise.all([page.goto('/setting'), other.goto('/setting'), holder.goto('/')])
   await page.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
-  await other.getByRole('switch', { name: 'Show the home banner' }).uncheck()
+  await other.getByLabel('Link icons').selectOption('Vivid')
   const release = await holdWrite(holder)
   const [firstWrites, secondWrites] = await Promise.all([watchWrites(page), watchWrites(other)])
   await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Save', exact: true }).click()))
@@ -48,7 +48,7 @@ test('two queued saves of different fields both survive reload', async ({ page, 
   await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
   await page.goto('/setting')
   await expect(page.getByLabel('Theme palette')).toHaveValue('VastOcean')
-  await expect(page.getByRole('switch', { name: 'Show the home banner' })).not.toBeChecked()
+  await expect(page.getByLabel('Link icons')).toHaveValue('Vivid')
 })
 
 test('saving a theme after a queued reset leaves the custom catalog deleted', async ({ page, context }) => {

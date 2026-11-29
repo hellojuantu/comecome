@@ -39,7 +39,8 @@ for (const width of [390, 1280]) {
     await expect(menu).toBeHidden()
     await expect(page.getByRole('status')).toHaveText('No matching bookmarks.')
     await input.fill('ChatGPT')
-    await expect(menu.getByText('ChatGPT', { exact: true })).toBeVisible()
+    await expect(menu).toBeHidden()
+    await expect(page.getByRole('status')).toBeHidden()
   })
 }
 

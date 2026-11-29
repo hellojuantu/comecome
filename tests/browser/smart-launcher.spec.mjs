@@ -7,7 +7,7 @@ const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|cha
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
   await page.goto('/')
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }),
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', ...preferences }),
     catalog: JSON.stringify([{
       id: 1,
       name: 'Work',
@@ -46,7 +46,7 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
 
 test('the left selector starts on ChatGPT and empty Enter opens the selected home page', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
   await expect(picker).toHaveAccessibleName('Destination')
   await expect(picker).toHaveValue('chatgpt')
   await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
@@ -64,13 +64,10 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   expect((await icon.screenshot()).equals(chatgptIcon)).toBe(false)
   await expect(input).toHaveAccessibleName('Ask Claude')
   expect(outbound).toEqual([])
-  const popup = page.waitForEvent('popup')
   await input.press('Enter')
-  await expect(await popup).toHaveURL('https://claude.ai/')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL('https://claude.ai/')
+  expect(context.pages()).toEqual([page])
   expect(clipboard).toEqual([])
-  await page.reload()
-  await expect(picker).toHaveValue('chatgpt')
 })
 
 test('Preferences saves the default destination and a homepage switch lasts for one visit', async ({ page }) => {
@@ -224,16 +221,20 @@ for (const locale of ['en', 'zh-CN']) {
   })
 }
 
-test('a technical question offers GitHub and a keyboard choice opens the matching repositories', async ({ page, context }) => {
-  const { input } = await launch({ page, context })
-  const choices = page.getByRole('listbox').getByRole('option')
-  const term = 'Java 25 virtual thread 最佳实践'
-  await input.fill(term)
-  await expect(choices).toHaveText(['GitHub'])
+test('Google receives a typed prefix without opening a matching built-in bookmark', async ({ page, context }) => {
+  await context.route('https://www.google.com/**', route => route.fulfill({ body: 'Google' }))
+  await page.goto('/')
+  const search = page.getByRole('search')
+  await search.getByRole('combobox', { name: 'Destination' }).selectOption('google')
+  const input = search.getByRole('combobox', { name: 'Search Google' })
+  await input.fill('typ')
+  await expect(input).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('listbox')).toBeHidden()
   await input.press('ArrowDown')
-  await expect(choices.first()).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL('/')
   await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'github.com' && url.searchParams.get('q') === term)
+  await expect(page).toHaveURL('https://www.google.com/search?q=typ')
+  expect(context.pages()).toEqual([page])
 })
 
 test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
@@ -331,47 +332,24 @@ test('removing one of two same-title mentions keeps only the selected URL', asyn
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[Guide](https://beta.example/guide)')
 })
 
-for (const term of ['How do I organize bookmarks in Firefox?', 'How do I export my saved bookmarks?', '帮我找一个部署静态网站的工具']) {
+for (const term of ['How do I organize bookmarks in Firefox?', 'find my saved Private Atlas', 'Java 25 virtual thread 最佳实践', 'research papers on virtual threads', '动']) {
   test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
     const { input, picker, outbound } = await launch({ page, context })
     await picker.selectOption('claude')
     await input.fill(term)
+    await expect(page.getByRole('listbox')).toBeHidden()
     expect(outbound).toEqual([])
     await input.press('Enter')
     await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === term)
   })
 }
 
-test('asking for a personal bookmark keeps even an unmatched query local', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  await input.fill('find my saved private project not in the catalog')
-  await input.press('Enter')
-  await expect(page.getByRole('status')).toContainText('No matching bookmarks')
-  await expect(page).toHaveURL('/')
-  expect(outbound).toEqual([])
-  await input.fill('find my saved Private Atlas')
-  await input.press('Enter')
-  await expect(page).toHaveURL('https://project.example/atlas')
-})
-
-test('natural bookmark queries search the saved catalog privately', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  const choices = page.getByRole('listbox').getByRole('option')
-  await input.fill('帮我找那个部署静态网站的工具')
-  await expect(choices).toHaveCount(1)
-  await expect(choices.first()).toContainText('Vercel')
-  await input.fill('Private Atlas')
-  await expect(choices.filter({ hasText: 'Private Atlas' })).toContainText('Work · Projects')
-  expect(outbound).toEqual([])
-})
-
-test('the submit button opens a new tab with the question when new tabs are enabled', async ({ page, context }) => {
+test('the submit button sends the question in the current tab', async ({ page, context }) => {
   const { input } = await launch({ page, context }, { openInNewTab: true })
   await input.fill('lunch ideas')
-  const popup = page.waitForEvent('popup')
   await page.getByRole('button', { name: 'Ask ChatGPT', exact: true }).click()
-  await expect(await popup).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
+  expect(context.pages()).toEqual([page])
 })
 
 test('the body / shortcut opens the local action menu; Enter selects the highlighted action', async ({ page, context }) => {

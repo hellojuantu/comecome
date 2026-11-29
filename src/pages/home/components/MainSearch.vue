@@ -6,7 +6,7 @@ import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
 import { searchBookmarks } from '@/domain/bookmark-search'
 import { canMentionBookmark } from '@/domain/preset'
-import { destinations, parseLauncherQuery, providerOptions, toolAction } from '@/domain/search-launcher'
+import { destinationUrl, destinations, parseLauncherQuery, providerOptions } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
 import { siteHost } from '@/utils/favicon'
 import { useSettingStore } from '@/stores/setting'
@@ -47,30 +47,22 @@ const activeMention = computed(() => {
 })
 
 type Option =
-  | { kind: 'link' | 'mention'; label: string; url: string; detail?: string }
+  | { kind: 'mention'; label: string; url: string; detail?: string }
   | { kind: 'addBookmark'; label: string; detail: string; url: string }
   | { kind: 'openSettings'; label: string; detail: string }
-
-function bookmarkOptions(term: string, kind: 'mention' | 'link'): Option[] {
-  const catalog = kind === 'mention' ? sites.visibleData : (sites.customCatalog ?? sites.visibleData)
-  return searchBookmarks(catalog, term, settings.locale, kind === 'mention' ? canMentionBookmark : undefined).map(({ site, category, group, href }) => ({
-    kind,
-    label: settings.bookmarkLabel(site),
-    url: href,
-    detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), kind === 'mention' ? siteHost(href) : undefined].filter(Boolean).join(' · '),
-  }))
-}
-
-function toolOption(tool: Parameters<typeof toolAction>[0], term: string): Option {
-  return { kind: 'link', ...toolAction(tool, term) }
-}
 
 const options = computed<Option[]>(() => {
   if (!active.value || composing.value || !query.value.trim())
     return []
 
-  if (activeMention.value)
-    return bookmarkOptions(activeMention.value.term, 'mention')
+  if (activeMention.value) {
+    return searchBookmarks(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => ({
+      kind: 'mention',
+      label: settings.bookmarkLabel(site),
+      url: href,
+      detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), siteHost(href)].filter(Boolean).join(' · '),
+    }))
+  }
   if (mentions.value.length)
     return []
 
@@ -80,18 +72,7 @@ const options = computed<Option[]>(() => {
       ? { kind: 'addBookmark', label: '/add', detail: t('添加书签', 'Add a bookmark'), url: search.argument }
       : { kind: 'openSettings', label: '/settings', detail: t('打开偏好设置', 'Open preferences') })
   }
-  if (search.kind === 'unknownAction')
-    return []
-
-  const local = bookmarkOptions(search.term, 'link')
-  if (search.intent === 'bookmarks')
-    return local
-
-  if (search.intent === 'code')
-    return [toolOption('github', search.term), ...local]
-  if (search.intent === 'research' && provider.value !== 'perplexity')
-    return [toolOption('perplexity', search.term), ...local]
-  return local
+  return []
 })
 const selected = computed(() => options.value[selectedIndex.value])
 const submitLabel = computed(() => {
@@ -102,7 +83,7 @@ const submitLabel = computed(() => {
     return placeholder.value
   if (search.kind === 'actions' && options.value.length === 1)
     return options.value[0].label
-  if (search.kind !== 'text' || search.intent === 'bookmarks')
+  if (search.kind !== 'text')
     return t('搜索', 'Search')
   return search.term ? placeholder.value : t(`打开 ${platform.value.label}`, `Open ${platform.value.label}`)
 })
@@ -110,7 +91,7 @@ const hint = computed(() => {
   if (!active.value || composing.value || options.value.length)
     return ''
   const search = parsed.value
-  if (activeMention.value || (!mentions.value.length && search.kind === 'text' && search.intent === 'bookmarks'))
+  if (activeMention.value)
     return t('没有找到匹配的书签。', 'No matching bookmarks.')
   if (!mentions.value.length && search.kind === 'unknownAction')
     return t('没有这个操作。输入 / 查看操作。', 'Unknown action. Type / to see actions.')
@@ -170,10 +151,7 @@ function dismiss() {
 function open(url: string) {
   dismiss()
   input.value?.blur()
-  if (settings.settings.openInNewTab)
-    window.open(url, '_blank', 'noopener,noreferrer')
-  else
-    window.location.assign(url)
+  window.location.assign(url)
 }
 
 function choose(option: Option) {
@@ -190,7 +168,7 @@ function choose(option: Option) {
     input.value?.focus()
     nextTick(() => input.value?.setSelectionRange(inserted.cursor, inserted.cursor))
   }
-  else if (option.kind === 'addBookmark' || option.kind === 'openSettings') {
+  else {
     setQuery('')
     dismiss()
     input.value?.blur()
@@ -198,9 +176,6 @@ function choose(option: Option) {
       emit('addBookmark', option.url)
     else
       emit('openSettings')
-  }
-  else {
-    open(option.url)
   }
 }
 
@@ -217,7 +192,7 @@ function submit() {
     return
   }
   if (mentions.value.length) {
-    open(toolAction(provider.value, expandBookmarkMentions(query.value, mentions.value).trim()).url)
+    open(destinationUrl(provider.value, expandBookmarkMentions(query.value, mentions.value).trim()))
     return
   }
   const search = parsed.value
@@ -229,24 +204,18 @@ function submit() {
       choose(options.value[0])
     return
   }
-  if (search.intent === 'bookmarks') {
-    active.value = true
-    if (options.value[0])
-      choose(options.value[0])
-    return
-  }
-  open(search.term ? toolAction(provider.value, search.term).url : platform.value.home)
+  open(search.term ? destinationUrl(provider.value, search.term) : platform.value.home)
 }
 
 function navigate(event: KeyboardEvent, step: number) {
   if (event.isComposing)
     return
-  event.preventDefault()
   active.value = true
-  const first = activeMention.value ? 0 : -1
-  const count = options.value.length - first
   if (!options.value.length)
     return
+  event.preventDefault()
+  const first = activeMention.value ? 0 : -1
+  const count = options.value.length - first
   selectedIndex.value = first + (selectedIndex.value - first + step + count) % count
   nextTick(() => document.getElementById(`web-option-${selectedIndex.value}`)?.scrollIntoView({ block: 'nearest' }))
 }

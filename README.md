@@ -18,7 +18,7 @@ A minimal start page for the AI era.
 - Type `@` to find a bookmark and attach its link to an AI question. For example, select `@Vercel` and ask how to deploy a static site. Type `/` to add a bookmark or open preferences.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
-- Discover one bookmark a day.
+- Discover one bookmark a day with a rotating landscape photo.
 - Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
 - C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
 
@@ -60,6 +60,7 @@ See the [architecture map](docs/architecture/map.md) for module boundaries and d
 
 - C2Tab is based on [Moon-Web-Start](https://github.com/jic999/moon-web-start).
 - The navigation takes inspiration from [0x3](https://0x3.com/).
+- The daily banner uses National Park Service photos of [Reflection Lakes](https://www.nps.gov/places/reflection-lakes.htm) and [Mesquite Flat Sand Dunes](https://www.nps.gov/places/mesquite-flat-sand-dunes.htm). C. Augustson took the dunes photo.
 
 ## About
 
