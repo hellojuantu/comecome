@@ -35,6 +35,12 @@ flowchart TD
     Domain --> Types["types"]
     Domain --> Preset["preset.json, read only by domain/preset.ts"]
     Integrations --> Types
+    DriveSettings[Drive sync controls] --> DriveStore[Drive sync session]
+    DriveStore --> Merge[Three-way merge]
+    DriveStore --> Saved[Saved state and IndexedDB]
+    DriveStore --> DriveAPI[Drive file and conditional writes]
+    DriveAPI --> Google[Google Drive app folder]
+    DriveStore --> OAuth[Pages Functions for offline authorization]
 ```
 
 | Module | Responsibility |
@@ -49,6 +55,9 @@ flowchart TD
 | `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
 | `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
 | `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the current bookmark tree. |
+| `domain/sync-merge.ts` and `domain/sync-order.ts` | Compare the agreed snapshot to each device’s edits. Merge independent edits and choose the saved cloud value when concurrent changes disagree on a field. |
+| `stores/drive-backup.ts` and `utils/google-drive.ts` | The store schedules synchronization and handles changes to the identity of the connected Drive file. The client handles Drive metadata, content, authorization requests and conditional writes. |
+| `functions/api/drive/[action].js` | Exchanges OAuth codes, validates browser state, renews access and clears the connection. |
 | `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Backup import validates the file before applying it. |
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Build destination URLs and rank bookmark matches for `@` mentions. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
@@ -72,6 +81,8 @@ Application components, stores, and composables declare their imports. `scripts/
 | Saved preferences | Saved state store and the same IndexedDB record | Each preference selection merges its field into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
+| Google Drive sync | One Drive app-data file and one IndexedDB record per browser | The receipt contains the last observed Drive file ID, ETag and normalized content. Before a conditional upload, the store saves its intent in IndexedDB. After Drive acknowledges the write, one transaction applies the merged catalog and settings and advances the receipt. An opaque write marker in the private Drive file lets a device recognize a completed request after a connection loss. |
+| Paused Drive connection | The browser’s saved Drive state | If the previously connected file is missing or replaced, the connection pauses and retains local data. An explicit reconnect starts a new synchronization. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
 | Shared catalog | SQLite file selected by the user | The companion catalog API and desktop MCP writer check the SQLite revision. |
 
@@ -79,6 +90,7 @@ Application components, stores, and composables declare their imports. `scripts/
 
 - The launcher sends ordinary text to the selected destination on submission. Selecting an `@` result adds a bookmark to the current draft. The selected AI receives the question and its links after submission. ChatGPT is the default AI destination. Daily bookmarks rotate at local midnight.
 - Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. When all icon requests fail, the bookmark shows an initial. The image sets its referrer policy before loading the URL. Chromium and WebKit tests inspect the request received by a real HTTP server.
+- Drive synchronization reads the private app-data file via the browser. The Cloudflare Pages function handles credentials. Deployment variables and the two authorization entry points are described in [Google Drive sync](../google-drive-backup.md).
 - WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and an ASCII-only strong ETag, then asks for confirmation. The conditional write fails if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
 - Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
 
@@ -98,6 +110,8 @@ Application components, stores, and composables declare their imports. `scripts/
 | Architecture checks | Text matches depended on CSS classes, component names, and the spelling of route expressions. | Browser tests measure the shell, exercise drag at the breakpoint, and observe icon requests. The parser checks dependencies and state ownership. |
 | Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
 | Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
+| MCP bookmark operations | Browser WebMCP and companion stdio both implemented destination lookup, search and ordered moves. | Both adapters use `domain/bookmark-tools.ts` for schemas, parsing and tree operations. Their revision checks remain with their respective data stores. The companion validates credential-free URLs at its process boundary. |
+| Configuration and permissions | The static client and an offline-enabled Pages deployment have different authorization lifetimes. | Vite chooses the public flow at build time; the Pages function validates its environment server-side. The sync store reports authorization, transport, invalid file and local storage errors to the UI. |
 | Monitoring and authentication | The user's WebDAV service authenticates backup requests. | The browser talks directly to the user's service. The optional companion validates requests from the local app and limits MCP access to the shared catalog. |
 
 See [architecture decisions](decisions.md) for design rationale, [progress](progress.md) for changes and verification, and the [task list](tasks.md) for open work and pending decisions.
