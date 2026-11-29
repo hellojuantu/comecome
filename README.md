@@ -30,7 +30,7 @@ C2Tab saves bookmarks and preferences in your browser. Connect Google Drive to s
 
 ## Organize bookmarks with an AI assistant
 
-In **Settings → Preferences**, select **Copy prompt**. Paste it into Codex or Claude. An assistant in a supported browser can update your bookmarks through WebMCP while C2Tab is open. You can also import a bookmark HTML file the assistant prepares. [Browser AI tools](docs/browser-tools.md)
+In **Settings → Preferences**, select **Copy prompt**. Paste it into Codex or Claude. An assistant in a supported browser can update your bookmarks through WebMCP while C2Tab is open. You can also import a bookmark HTML file the assistant prepares. [Bookmark setup guide](public/agent-integrations/setup.md)
 
 ## Development
 

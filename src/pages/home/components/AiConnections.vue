@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { personalizationPrompt } from '@/domain/ai-personalization'
 import { useSettingStore } from '@/stores/setting'
 
-const settings = useSettingStore()
-const { t } = settings
-const prompt = computed(() => personalizationPrompt(new URL('/', location.href).href, settings.locale))
+const { t } = useSettingStore()
+const setupUrl = new URL('/agent-integrations/setup.md', location.origin).href
+const prompt = computed(() => {
+  const intro = t('请按说明整理我共享的 C2Tab 标签页中的书签。', 'Follow the guide to organize bookmarks in the C2Tab tab I share.')
+  return `${intro}\nSetup: ${setupUrl}`
+})
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 
 let resetFeedback: ReturnType<typeof setTimeout>
@@ -42,7 +44,7 @@ async function copyPrompt() {
     </div>
     <label v-if="copyState === 'failed'" class="tool-field">
       {{ t('请手动复制提示词', 'Copy the prompt manually') }}
-      <textarea readonly rows="5" :value="prompt" @focus="($event.target as HTMLTextAreaElement).select()" />
+      <textarea readonly rows="3" :value="prompt" @focus="($event.target as HTMLTextAreaElement).select()" />
     </label>
   </section>
 </template>

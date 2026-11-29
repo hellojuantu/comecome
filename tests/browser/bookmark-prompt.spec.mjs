@@ -21,11 +21,13 @@ test('users can copy the personalization prompt manually when clipboard access f
   await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
   await expect(prompt).toBeVisible()
   const value = await prompt.inputValue()
-  expect(value).toContain(baseURL)
-  expect(value).toContain('list_bookmarks')
+  expect(value.split('\n')).toEqual([
+    'Follow the guide to organize bookmarks in the C2Tab tab I share.',
+    `Setup: ${new URL('/agent-integrations/setup.md', baseURL).href}`,
+  ])
 })
 
-test('copying the prompt on the public site uses its homepage URL', async ({ page, baseURL }) => {
+test('changing the interface language changes only the prompt introduction', async ({ page, baseURL }) => {
   const origin = 'https://c2tab.example'
   await page.route(`${origin}/**`, async (route) => {
     const { pathname, search } = new URL(route.request().url())
@@ -42,6 +44,15 @@ test('copying the prompt on the public site uses its homepage URL', async ({ pag
   await page.goto(`${origin}/setting`)
   await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
-  expect(copied).toContain(`${origin}/`)
-  expect(copied).toContain('list_bookmarks')
+  const setupUrl = `${origin}/agent-integrations/setup.md`
+  const setupLine = `Setup: ${setupUrl}`
+  expect(copied.split('\n')).toEqual(['Follow the guide to organize bookmarks in the C2Tab tab I share.', setupLine])
+
+  await page.getByRole('combobox', { name: 'Interface language' }).selectOption('zh-CN')
+  await page.getByRole('button', { name: /复制提示词|已复制/ }).click()
+  await expect.poll(() => copied.split('\n')).toEqual(['请按说明整理我共享的 C2Tab 标签页中的书签。', setupLine])
+
+  const guide = await page.evaluate(async url => (await fetch(url)).text(), setupUrl)
+  expect(guide).toMatch(/^# Organize C2Tab bookmarks/)
+  expect(guide).toContain('`list_bookmarks`')
 })
