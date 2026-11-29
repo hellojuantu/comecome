@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '../src/domain/bookmark-mention.ts'
-import { searchBookmarks } from '../src/domain/bookmark-search.ts'
+import { searchBookmarkMentions } from '../src/domain/bookmark-search.ts'
 
 const group = {
   id: 2,
@@ -21,8 +21,9 @@ const category = { id: 1, name: '开发', enName: 'Development', groupList: [gro
 const duplicate = { ...group.siteList[2], id: 12, url: 'https://VERCEL.com:443' }
 const catalog = [category, { id: 2, name: 'Second', groupList: [{ ...group, siteList: [duplicate] }] }]
 const original = structuredClone(catalog)
+const includeAll = () => true
 function ids(query, locale = 'en') {
-  return searchBookmarks(catalog, query, locale).map(({ site }) => site.id)
+  return searchBookmarkMentions(catalog, query, locale, includeAll).map(({ site }) => site.id)
 }
 
 assert.deepEqual(ids('帮我找那个部署静态网站的工具', 'zh-CN'), [2, 3, 4])
@@ -34,17 +35,18 @@ assert.deepEqual(ids('上线清单', 'zh-CN'), [5])
 assert.deepEqual(ids('https://WWW.EXAMPLE.org/docs/api?v=2'), [5])
 assert.deepEqual(ids('接口文档', 'en'), [5])
 assert.deepEqual(ids('API docs', 'zh-CN'), [5])
-assert.deepEqual(ids('team'), [1, 2, 3, 4, 5])
-assert.deepEqual(ids('开发', 'zh-CN'), [1, 2, 3, 4, 5])
-for (const query of ['', '?!', 'help me find a tool', 'telescope', 'where is the quantum hosting tool'])
+assert.deepEqual(ids('team'), [1, 2, 3, 4, 5, 6, 7])
+assert.deepEqual(ids('开发', 'zh-CN'), [1, 2, 3, 4, 5, 6, 7])
+assert.deepEqual(ids(''), [1, 2, 3, 4, 5, 6, 7])
+for (const query of ['?!', 'help me find a tool', 'telescope', 'where is the quantum hosting tool'])
   assert.deepEqual(ids(query), [])
-const hit = searchBookmarks(catalog, 'Vercel', 'en')[0]
+const hit = searchBookmarkMentions(catalog, 'Vercel', 'en', includeAll)[0]
 assert.equal(hit.category, category)
 assert.equal(hit.group, group)
 assert.equal(hit.site, group.siteList[2])
 assert.deepEqual(catalog, original)
 function mentionIds(query) {
-  return searchBookmarks(catalog, query, 'en', url => url.hostname !== 'netlify.com').map(({ site }) => site.id)
+  return searchBookmarkMentions(catalog, query, 'en', url => url.hostname !== 'netlify.com').map(({ site }) => site.id)
 }
 assert.deepEqual(mentionIds(''), [1, 2, 3, 5, 6, 7])
 assert.deepEqual(mentionIds('Team'), [1, 2, 3, 5, 6, 7])
@@ -76,5 +78,5 @@ assert.equal(shifted[0].start, 19)
 assert.equal(expandBookmarkMentions(duplicateText, shifted), '@Site [A] Compare ([Site \\[A\\]](https://example.org/v%282%29?q=x#top)) with the original')
 
 const { data } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
-assert.ok(searchBookmarks(data, '部署静态网站', 'zh-CN').some(({ site }) => site.url === 'https://vercel.com/'))
+assert.ok(searchBookmarkMentions(data, '部署静态网站', 'zh-CN', includeAll).some(({ site }) => site.url === 'https://vercel.com/'))
 console.log('bookmark search check passed')

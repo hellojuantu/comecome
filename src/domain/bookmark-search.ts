@@ -1,7 +1,7 @@
 import type { Language } from '../types/setting'
 import type { Category, Group, Site } from '../types/site'
 
-export interface BookmarkSearchResult {
+interface BookmarkSearchResult {
   site: Site
   category: Category
   group: Group
@@ -75,9 +75,9 @@ function scoreBookmark({ site, category, group }: BookmarkSearchResult, url: URL
   return score / terms.length
 }
 
-export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language, includeMention?: (url: URL) => boolean): BookmarkSearchResult[] {
+export function searchBookmarkMentions(catalog: readonly Category[], query: string, locale: Language, includeMention: (url: URL) => boolean): BookmarkSearchResult[] {
   const phrase = normalize(query.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, ''))
-  if (!phrase && (!includeMention || query.trim()))
+  if (!phrase && query.trim())
     return []
 
   const words = new Intl.Segmenter(locale, { granularity: 'word' }).segment(phrase)
@@ -87,7 +87,7 @@ export function searchBookmarks(catalog: readonly Category[], query: string, loc
     for (const group of category.groupList) {
       for (const site of group.siteList) {
         const url = new URL(site.url)
-        if (includeMention && !includeMention(url))
+        if (!includeMention(url))
           continue
         const result = { site, category, group, href: url.href }
         const score = phrase ? scoreBookmark(result, url, phrase, terms, locale) : 1
@@ -97,5 +97,5 @@ export function searchBookmarks(catalog: readonly Category[], query: string, loc
     }
   }
   const matches = [...ranked.values()].sort((a, b) => b.score - a.score)
-  return (includeMention ? matches : matches.slice(0, 5)).map(item => item.result)
+  return matches.map(item => item.result)
 }

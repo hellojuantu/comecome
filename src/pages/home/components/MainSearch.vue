@@ -4,7 +4,7 @@ import { onClickOutside, useEventListener } from '@vueuse/core'
 import AppSelect from '@/components/AppSelect.vue'
 import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
-import { searchBookmarks } from '@/domain/bookmark-search'
+import { searchBookmarkMentions } from '@/domain/bookmark-search'
 import { canMentionBookmark } from '@/domain/preset'
 import { destinationUrl, destinations, parseLauncherQuery, providerOptions } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
@@ -88,7 +88,7 @@ const options = computed<Option[]>(() => {
     return []
 
   if (activeMention.value) {
-    return searchBookmarks(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => {
+    return searchBookmarkMentions(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => {
       const host = siteHost(href)
       return {
         kind: 'mention',
