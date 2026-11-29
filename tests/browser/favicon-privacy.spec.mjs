@@ -1,17 +1,16 @@
-import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { startTestServer } from '../support/http-server.mjs'
 import { writeBrowserState } from './support/browser-state.mjs'
 
 test('a custom bookmark icon loads without sending the page address', async ({ page }) => {
   const referrers = []
-  const icons = createServer((request, response) => {
+  const icons = await startTestServer((request, response) => {
     referrers.push(request.headers.referer ?? null)
     response.writeHead(200, { 'Content-Type': 'image/svg+xml' })
     response.end('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>')
   })
-  await new Promise(resolve => icons.listen(0, '127.0.0.1', resolve))
   try {
-    const favicon = `http://127.0.0.1:${icons.address().port}/private.svg`
+    const favicon = `${icons.origin}/private.svg`
     await page.goto('/')
     await writeBrowserState(page, {
       settings: JSON.stringify({ catalogSource: 'custom' }),
@@ -30,6 +29,6 @@ test('a custom bookmark icon loads without sending the page address', async ({ p
     await expect.poll(() => referrers).toEqual([null])
   }
   finally {
-    await new Promise(resolve => icons.close(resolve))
+    await icons.close()
   }
 })

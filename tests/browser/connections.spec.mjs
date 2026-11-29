@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { startCompanion } from '../../companion/server.mjs'
+import { startTestCompanion } from '../support/http-server.mjs'
 import { readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 function catalog(name) {
@@ -39,8 +39,8 @@ test('sharing and applying an agent catalog each require an action', async ({ pa
   const browserCatalog = catalog('My source')
   const agentCatalog = catalog('Agent source')
   const dir = await mkdtemp(join(tmpdir(), 'c2tab-browser-'))
-  const server = await startCompanion({ file: join(dir, 'catalog.sqlite'), port: 0 })
-  const origin = `http://127.0.0.1:${server.address().port}`
+  const server = await startTestCompanion({ file: join(dir, 'catalog.sqlite') })
+  const { origin } = server
   const catalogURL = `${origin}/api/c2tab/catalog`
   const readShared = async () => (await page.request.get(catalogURL)).json()
   try {
@@ -81,10 +81,7 @@ test('sharing and applying an agent catalog each require an action', async ({ pa
     expect(await savedCatalog(page)).toEqual(agentCatalog)
   }
   finally {
-    await new Promise((resolve) => {
-      server.close(resolve)
-      server.closeAllConnections()
-    })
+    await server.close()
     await rm(dir, { recursive: true, force: true })
   }
 })

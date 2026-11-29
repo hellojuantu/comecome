@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { startTestServer } from '../support/http-server.mjs'
 import { failNextStorageWrite, readBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
@@ -326,7 +326,7 @@ const webDavTest = test.extend({
     await page.goto('/setting')
     const origin = new URL(page.url()).origin
     const resource = { file: undefined, etag: undefined, writes: [] }
-    const server = createServer(async (req, res) => {
+    const server = await startTestServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match, If-Match')
@@ -355,15 +355,14 @@ const webDavTest = test.extend({
         res.writeHead(resource.file ? 200 : 404).end(resource.file)
       }
     })
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     try {
       await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
-      await page.getByLabel('WebDAV file URL').fill(`http://127.0.0.1:${server.address().port}/backup.bin`)
+      await page.getByLabel('WebDAV file URL').fill(`${server.origin}/backup.bin`)
       await page.getByLabel('Encryption passphrase').fill('test passphrase')
       await use(resource)
     }
     finally {
-      await new Promise(resolve => server.close(resolve))
+      await server.close()
     }
   },
 })

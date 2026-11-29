@@ -4,15 +4,16 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
+import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { MODEL_BOOKMARK_REQUEST_BYTES } from '../src/domain/model-bookmark.ts'
+import { startTestCompanion, startTestServer } from '../tests/support/http-server.mjs'
 import { catalogLimit } from './contract.mjs'
 import { createModel } from './model.mjs'
-import { startCompanion } from './server.mjs'
 
 const sample = [{
   id: 1,
@@ -33,12 +34,12 @@ async function fixture(t, model) {
   await mkdir(root)
   const file = join(dir, 'private.sqlite')
   await writeFile(join(root, 'index.html'), '<title>C2Tab</title>')
-  const server = await startCompanion({ root, file, port: 0, model })
+  const server = await startTestCompanion({ root, file, model })
   t.after(async () => {
-    await new Promise(resolve => server.close(resolve))
+    await server.close()
     await rm(dir, { recursive: true })
   })
-  const origin = `http://127.0.0.1:${server.address().port}`
+  const { origin } = server
   const route = (path, init) => fetch(origin + path, init)
   const api = (path, method, payload, headers = {}) => route(`/api/c2tab/${path}`, {
     method,
@@ -47,6 +48,22 @@ async function fixture(t, model) {
   })
   return { route, api, file, root, origin }
 }
+
+test('HTTP test servers close connections that have sent no request', { timeout: 5000 }, async (t) => {
+  const server = await startTestServer((req, res) => res.end('ready'))
+  const { hostname, port } = new URL(server.origin)
+  const socket = createConnection({ host: hostname, port })
+  t.after(() => socket.destroy())
+  const closed = once(socket, 'close')
+  try {
+    await once(socket, 'connect')
+    assert.equal(await (await fetch(server.origin)).text(), 'ready')
+  }
+  finally {
+    await server.close()
+  }
+  await closed
+})
 
 test('HTTP serves the app and rejects foreign origins, hosts, invalid JSON and public data paths', async (t) => {
   const { route, api, file, root, origin } = await fixture(t)
