@@ -3,7 +3,7 @@
 
 Less noise. More focus.
 
-A minimal start page for the AI era.
+Open your bookmarks, search the web, or ask an AI assistant from your start page.
 
 [Open C2Tab](https://c2tab.com/)
 
@@ -24,7 +24,7 @@ A minimal start page for the AI era.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day with a rotating landscape photo.
-- Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
+- Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your custom bookmarks.
 - By default, C2Tab stores your bookmarks and preferences in your browser. Connect Google Drive to sync edits automatically across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. You can also export or import JSON backups. [Google Drive sync guide](docs/google-drive-backup.md)
 
 ## Models and agents

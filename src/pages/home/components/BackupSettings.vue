@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
+import { syncChangeNotice } from '../drive-messages'
 import DriveSyncSettings from './DriveSyncSettings.vue'
 import { readBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
@@ -21,14 +22,12 @@ function confirmRestore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
-    ? t('备份中没有自定义目录。删除此设备上的自定义目录，并恢复备份中的目录来源和偏好设置？',
-      'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
-    : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
-        `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  const syncNotice = settingStore.driveUsed
-    ? t(' 下次同步时，其他设备也会收到这些更改。', ' Other devices will receive these changes when they sync.')
-    : ''
-  return active && confirmUserAction(prompt + syncNotice)
+    ? t('备份中没有自定义目录。要删除此设备的自定义目录，并用备份恢复目录来源和偏好设置吗？',
+      'This backup has no custom catalog. Delete the custom catalog on this device and restore the backup’s catalog source and preferences?')
+    : t(`要用备份中的 ${count} 个书签替换此设备的自定义目录吗？目录来源和偏好设置也会从备份恢复。`,
+        `Replace the custom catalog on this device with the bookmarks in this backup (${count} total)? This also restores the catalog source and preferences from the backup.`)
+  const message = settingStore.driveUsed ? `${prompt} ${t(...syncChangeNotice)}` : prompt
+  return active && confirmUserAction(message)
 }
 
 async function restore(backup: Backup) {

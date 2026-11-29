@@ -87,7 +87,7 @@ async function createBackup(page, origin) {
   const controls = page.getByRole('group', { name: 'Google Drive sync' })
   await expect(controls.getByRole('button')).toHaveText(['Connect'])
   await driveButton(page).click()
-  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Last cloud update ·/)
   await expect(controls.getByRole('button')).toHaveText(['Disconnect'])
 }
 
@@ -119,7 +119,7 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
     window.denyConsent = false
   })
   await connect.click()
-  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Last cloud update ·/)
   expect(drive.backup).toMatchObject({ version: 2, data: null, settings: { catalogSource: 'global' } })
   await saveBookmarkFromHome(page)
   await expect.poll(() => drive.backup.data).toEqual([expect.objectContaining({
@@ -558,11 +558,11 @@ test('a replaced Drive file pauses sync and preserves both catalogs until the us
   drive.version++
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   const disconnect = driveButton(page, 'Disconnect')
-  await expect(disconnect).toHaveAttribute('title', /Your Drive sync file changed/)
+  await expect(disconnect).toHaveAttribute('title', /C2Tab couldn’t find the previous sync file/)
   const preferences = page.getByRole('region', { name: 'Preferences', exact: true })
   const controls = preferences.getByRole('group', { name: 'Google Drive sync' })
   await expect(controls.getByRole('button')).toHaveText(['Disconnect'])
-  await expect(preferences.getByText('Your Drive sync file changed. Your local data is safe.')).toHaveCount(0)
+  await expect(preferences.getByText('C2Tab couldn’t find the previous sync file in Google Drive. Your bookmarks and settings are still on this device.')).toHaveCount(0)
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 844 })
     const label = await controls.getByRole('heading').boundingBox()
@@ -572,7 +572,7 @@ test('a replaced Drive file pauses sync and preserves both catalogs until the us
   }
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
-  await expect(disconnect).toHaveAttribute('title', /Your Drive sync file changed/)
+  await expect(disconnect).toHaveAttribute('title', /C2Tab couldn’t find the previous sync file/)
   expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(previous)
   expect(drive.putAttempts).toEqual([])
   await recoverFromSettings(page)
@@ -865,7 +865,7 @@ persistentTest.describe('persistent Drive backup', () => {
     const local = (await readBrowserState(page)).settings
     drive.backup = null
     await page.reload()
-    await expect(driveButton(page, 'Sync paused')).toHaveAttribute('title', /Your Drive sync file changed/)
+    await expect(driveButton(page, 'Sync paused')).toHaveAttribute('title', /C2Tab couldn’t find the previous sync file/)
     await openRecoveryAction(page)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -900,7 +900,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect.poll(async () => JSON.parse((await readBrowserState(returning)).settings).theme).toBe('VastOcean')
     release.resolve()
 
-    await expect(driveButton(returning, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+    await expect(driveButton(returning, 'Disconnect')).toHaveAttribute('title', /^Last cloud update ·/)
     expect(drive.backup.settings.theme).toBe('VastOcean')
     expect((await readBrowserState(returning)).driveRevision.etag).toBe('"v4"')
     expect(drive.putAttempts).toEqual(['"v2"', '"v3"'])
@@ -917,7 +917,7 @@ persistentTest.describe('persistent Drive backup', () => {
     const replacement = structuredClone(drive.backup)
     const writesBeforePause = [...drive.uploads]
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    const pause = 'Your Drive sync file changed. Your local data is safe.'
+    const pause = 'C2Tab couldn’t find the previous sync file in Google Drive. Your bookmarks and settings are still on this device.'
     const disconnect = driveButton(page, 'Disconnect')
     await expect(disconnect).toHaveAttribute('title', pause)
 
@@ -940,7 +940,7 @@ persistentTest.describe('persistent Drive backup', () => {
     const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
     expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])
     expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
-    await expect(disconnect).toHaveAttribute('title', /^Synced ·/)
+    await expect(disconnect).toHaveAttribute('title', /^Last cloud update ·/)
   })
 })
 

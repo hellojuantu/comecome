@@ -10,7 +10,7 @@ const { t } = useSettingStore()
       C2Tab
     </h2>
     <p>{{ t('少一点干扰，多一点专注。', 'Less noise. More focus.') }}</p>
-    <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
+    <p>{{ t('在起始页打开书签、搜索网页，或向 AI 助手提问。', 'Open your bookmarks, search the web, or ask an AI assistant from your start page.') }}</p>
     <div class="about-links">
       <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a :href="t('/zh/privacy.html', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>

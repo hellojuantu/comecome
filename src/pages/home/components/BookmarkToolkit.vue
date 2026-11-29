@@ -25,7 +25,7 @@ const reviewTitle = computed(() => ({
 })[source.value])
 const emptyMessage = computed(() => ({
   import: t('没有要导入的新书签或文件夹。', 'No new bookmarks or folders to import.'),
-  local: t('未找到同一文件夹中的完全相同的副本。', 'No exact duplicates in the same folder.'),
+  local: t('同一文件夹内没有完全相同的书签。', 'No exact duplicates in the same folder.'),
   model: t('模型没有建议更改。', 'The model suggested no changes.'),
 })[source.value])
 const importButton = ref<HTMLButtonElement>()
@@ -96,7 +96,7 @@ async function importHtml() {
     const { folders, skipped } = parseBrowserBookmarks(html)
     review.value = previewImport(base.value, folders, bookmarkLabel)
     if (skipped)
-      status.value = t(`已跳过 ${skipped} 个非网页链接。`, `Skipped ${skipped} links without an HTTP or HTTPS address.`)
+      status.value = t(`已跳过 ${skipped} 个非网页链接。`, `Skipped ${skipped} link${skipped === 1 ? '' : 's'} without a valid HTTP or HTTPS address.`)
   }
   catch {
     status.value = t('无法导入。请使用浏览器导出的 HTML，最多 20,000 个书签、5,000 个文件夹和 48 层目录。', 'Choose a browser bookmark HTML export with up to 20,000 links, 5,000 folders and 48 folder levels.')
@@ -130,11 +130,13 @@ async function organizeWithModel() {
       const updatedProvider = await getLocalModelProvider()
       if (request === generation) {
         provider.value = updatedProvider
-        status.value = t('模型已更换。请核对接收方后重新发送。', 'The model changed. Review the recipient before sending again.')
+        status.value = updatedProvider
+          ? t('模型服务已更换。再次发送前，请确认哪个服务会收到这些书签。', 'The model provider changed. Check which service will receive your bookmarks before sending again.')
+          : t('模型整理暂不可用。所选书签未发送给模型。', 'Model suggestions are unavailable. The selected bookmarks were not sent to a model.')
       }
     }
     else if (request === generation) {
-      status.value = t('模型未返回有效的整理预览，请检查本机服务后重试。', 'The model could not produce a valid preview. Check the local companion and try again.')
+      status.value = t('无法获取整理建议。请检查本机模型服务后重试。', 'Could not get suggestions. Check the local model service and try again.')
     }
   }
   finally {
@@ -162,7 +164,7 @@ async function apply() {
       return
     }
     reset()
-    status.value = t('已保存到个人目录。', 'Saved to your personal directory.')
+    status.value = t('已保存到自定义书签。', 'Saved to your custom bookmarks.')
   }
   catch {
     status.value = t('浏览器未能保存更改，请检查本机存储空间。', 'Your browser could not save the changes. Check the available storage.')
@@ -180,7 +182,7 @@ async function apply() {
         <h2>{{ t('导入书签', 'Import bookmarks') }}</h2>
       </header>
       <p class="tool-description">
-        {{ personalCount ? t(`个人目录中有 ${personalCount} 个书签。`, `${personalCount} personal bookmark${personalCount === 1 ? '' : 's'}.`) : t('从浏览器导出 HTML 文件，导入到个人目录。', 'Import an HTML file exported from your browser.') }}
+        {{ personalCount ? t(`已有 ${personalCount} 个自定义书签。`, `${personalCount} custom bookmark${personalCount === 1 ? '' : 's'}.`) : t('选择浏览器导出的书签 HTML 文件，即可导入到自定义书签。', 'Import a bookmark HTML file from your browser into your custom bookmarks.') }}
       </p>
       <div class="tool-actions">
         <button ref="importButton" class="tool-button primary" type="button" :disabled="pending" @click="fileInput?.click()">
@@ -193,10 +195,10 @@ async function apply() {
       </div>
       <details v-if="provider && batches.length" class="model">
         <summary>{{ t('使用模型整理', 'Organize with a model') }}</summary>
-        <p>{{ provider === 'ollama' ? t('所选书签的名称和网址将交给本机 Ollama。', 'Your local Ollama model will receive the selected titles and URLs.') : t('所选书签的名称和网址将通过你的本机服务发送至 OpenAI。', 'Your companion will send the selected titles and URLs to OpenAI.') }}</p>
+        <p>{{ provider === 'ollama' ? t('本机 Ollama 会收到这批书签的编号、名称和处理后的网址。', 'Ollama on this device will receive the IDs, titles and cleaned URLs of the selected bookmarks.') : t('本机服务会将这批书签的编号、名称和处理后的网址发送给 OpenAI。', 'Your local service will send OpenAI the IDs, titles and cleaned URLs of the selected bookmarks.') }}</p>
         <label v-if="batches.length > 1" class="tool-field">
-          {{ t('书签范围', 'Bookmarks') }}
-          <AppSelect v-model="batch" :label="t('书签范围', 'Bookmarks')" :options="batchOptions" :disabled="pending" />
+          {{ t('要发送的书签', 'Bookmarks to send') }}
+          <AppSelect v-model="batch" :label="t('要发送的书签', 'Bookmarks to send')" :options="batchOptions" :disabled="pending" />
         </label>
         <ul>
           <li v-for="site in selection" :key="site.id">
@@ -207,7 +209,7 @@ async function apply() {
           {{ t('发送并预览建议', 'Send and preview suggestions') }}
         </button>
         <p v-if="!eligible">
-          {{ t(`发送给模型的书签名称须为 1–${MODEL_BOOKMARK_TITLE_LIMIT} 个字符，网址最多 ${MODEL_BOOKMARK_URL_LIMIT} 个字符。`, `Model titles must be 1–${MODEL_BOOKMARK_TITLE_LIMIT} characters and URLs up to ${MODEL_BOOKMARK_URL_LIMIT.toLocaleString('en-US')} characters.`) }}
+          {{ t(`发送给模型的书签名称须为 1–${MODEL_BOOKMARK_TITLE_LIMIT} 个字符，网址最多 ${MODEL_BOOKMARK_URL_LIMIT} 个字符。`, `Bookmark titles must be 1–${MODEL_BOOKMARK_TITLE_LIMIT} characters and URLs up to ${MODEL_BOOKMARK_URL_LIMIT.toLocaleString('en-US')} characters.`) }}
         </p>
       </details>
     </div>

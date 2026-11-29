@@ -16,7 +16,7 @@
     "check:types": "vue-tsc --noEmit",
     "check:browser": "playwright test",
     "check:companion": "node --no-experimental-sqlite --test companion/companion.test.mjs tests/support/static-site.test.mjs",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 && node scripts/check-docs.mjs",
     "lint:fix": "eslint . --fix",
     "prepare": "husky install",
     "check:screenshots": "sh scripts/readme-screenshots.sh check",

@@ -70,7 +70,7 @@ test('imports a browser export only after review, retaining nested folders, tags
   })
   await openImport(page)
   await upload(page)
-  await expect(page.getByText('Skipped 2 links without an HTTP or HTTPS address.')).toBeVisible()
+  await expect(page.getByText('Skipped 2 links without a valid HTTP or HTTPS address.')).toBeVisible()
   expect(await saved(page)).toEqual(archive)
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await upload(page)
@@ -164,14 +164,15 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   site.name = `Saved ${site.url}`
   await openImport(page, privateCatalog)
   await page.getByText('Organize with a model', { exact: true }).click()
+  await expect(page.getByText('Ollama on this device will receive the IDs, titles and cleaned URLs of the selected bookmarks.')).toBeVisible()
   await expect(page.getByText('Saved https://example.org/my/$&', { exact: true })).toBeVisible()
   await expect(page.getByText('https://example.org/my/$&', { exact: true })).toBeVisible()
   expect(sends).toBe(0)
   await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
-  await expect(page.getByText(/model could not produce a valid preview/)).toBeVisible()
+  await expect(page.getByText(/Could not get suggestions/)).toBeVisible()
   expect(await saved(page)).toEqual(privateCatalog)
   await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
-  await expect(page.getByText('3 proposed changes to your personal bookmarks.')).toBeVisible()
+  await expect(page.getByText('3 proposed changes to your custom bookmarks.')).toBeVisible()
   expect(await saved(page)).toEqual(privateCatalog)
   await apply(page)
   const catalog = await saved(page)
@@ -214,7 +215,7 @@ for (const { name, overrides, accepted } of [
       expect(catalog[0].groupList[1]).toMatchObject({ name: group, siteList: [{ name: title, tags }] })
     }
     else {
-      await expect(page.getByText(/model could not produce a valid preview/)).toBeVisible()
+      await expect(page.getByText(/Could not get suggestions/)).toBeVisible()
       await expect(page.getByRole('button', { name: 'Apply changes' })).toHaveCount(0)
       expect(await saved(page)).toEqual(archive)
     }
@@ -242,7 +243,7 @@ for (const { name, titleLength, urlLength, allowed } of [
     }
     else {
       await expect(send).toBeDisabled()
-      await expect(page.getByText('Model titles must be 1–512 characters and URLs up to 8,192 characters.')).toBeVisible()
+      await expect(page.getByText('Bookmark titles must be 1–512 characters and URLs up to 8,192 characters.')).toBeVisible()
     }
   })
 }
@@ -260,8 +261,8 @@ test('the model batch picker sends only the chosen range after confirmation', as
   })
   await openImport(page, seed)
   await page.getByText('Organize with a model', { exact: true }).click()
-  await expect(page.getByText('Your companion will send the selected titles and URLs to OpenAI.')).toBeVisible()
-  await page.getByRole('combobox', { name: 'Bookmarks', exact: true }).selectOption({ label: '51–53' })
+  await expect(page.getByText('Your local service will send OpenAI the IDs, titles and cleaned URLs of the selected bookmarks.')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Bookmarks to send', exact: true }).selectOption({ label: '51–53' })
   await expect(page.getByText('Item 51', { exact: true })).toBeVisible()
   await expect(page.getByText('Item 50', { exact: true })).toHaveCount(0)
   expect(sends).toBe(0)
@@ -293,7 +294,7 @@ test('model batches respect the UTF-8 request limit and send only confirmed entr
   })
   await openImport(page, seed)
   await page.getByText('Organize with a model', { exact: true }).click()
-  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  const picker = page.getByRole('combobox', { name: 'Bookmarks to send', exact: true })
   await expect(picker.getByRole('option')).toHaveText(['1–48', '49–50'])
 
   const selections = [
@@ -330,7 +331,7 @@ test('removing duplicates selects the remaining model batch without sending it',
   })
   await openImport(page, catalog)
   await page.getByText('Organize with a model', { exact: true }).click()
-  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  const picker = page.getByRole('combobox', { name: 'Bookmarks to send', exact: true })
   await picker.selectOption({ label: '51–51' })
   await page.getByRole('button', { name: 'Find duplicates' }).click()
   await apply(page)
@@ -342,30 +343,39 @@ test('removing duplicates selects the remaining model batch without sending it',
   expect(sends).toBe(0)
 })
 
-test('the model-change notice remains visible when the companion disables its model', async ({ page }) => {
-  const catalog = structuredClone(archive)
-  const group = catalog[0].groupList[0]
-  const bookmark = group.siteList[0]
-  group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
-  let provider = 'ollama'
-  let sends = 0
-  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider } }))
-  await page.route('**/api/c2tab/model/organize', (route) => {
-    sends++
-    expect(route.request().postDataJSON().bookmarks.map(bookmark => bookmark.id)).toEqual([50])
-    provider = null
-    return route.fulfill({ status: 409, json: { error: 'The model changed.' } })
+for (const nextProvider of ['openai', null]) {
+  test(`a model change reports the current recipient when the local service switches to ${nextProvider ?? 'no provider'}`, async ({ page }) => {
+    const catalog = structuredClone(archive)
+    const group = catalog[0].groupList[0]
+    const bookmark = group.siteList[0]
+    group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
+    let provider = 'ollama'
+    let sends = 0
+    await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider } }))
+    await page.route('**/api/c2tab/model/organize', (route) => {
+      sends++
+      expect(route.request().postDataJSON().bookmarks.map(bookmark => bookmark.id)).toEqual([50])
+      provider = nextProvider
+      return route.fulfill({ status: 409, json: { error: 'The model changed.' } })
+    })
+    await openImport(page, catalog)
+    await page.getByText('Organize with a model', { exact: true }).click()
+    await page.getByRole('combobox', { name: 'Bookmarks to send', exact: true }).selectOption({ label: '51–51' })
+    const send = page.getByRole('button', { name: 'Send and preview suggestions' })
+    await send.click()
+    if (nextProvider) {
+      await expect(send).toBeEnabled()
+      await expect(page.getByText('Your local service will send OpenAI the IDs, titles and cleaned URLs of the selected bookmarks.')).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('The model provider changed. Check which service will receive your bookmarks before sending again.')
+    }
+    else {
+      await expect(send).toHaveCount(0)
+      await expect(page.getByRole('status')).toHaveText('Model suggestions are unavailable. The selected bookmarks were not sent to a model.')
+    }
+    expect(sends).toBe(1)
+    expect(await saved(page)).toEqual(catalog)
   })
-  await openImport(page, catalog)
-  await page.getByText('Organize with a model', { exact: true }).click()
-  await page.getByRole('combobox', { name: 'Bookmarks', exact: true }).selectOption({ label: '51–51' })
-  const send = page.getByRole('button', { name: 'Send and preview suggestions' })
-  await send.click()
-  await expect(send).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('The model changed. Review the recipient before sending again.', { timeout: 3000 })
-  expect(sends).toBe(1)
-  expect(await saved(page)).toEqual(catalog)
-})
+}
 
 test('a catalog saved in another tab invalidates a pending import preview', async ({ page, context }) => {
   await openImport(page)
@@ -402,7 +412,7 @@ for (const [initialState, seed] of [['an existing catalog', archive], ['no saved
     }
     await Promise.all(tabs.map(tab => expect(button(tab)).toHaveCount(0)))
     const statuses = await Promise.all(tabs.map(tab => tab.getByRole('status').innerText()))
-    const success = 'Saved to your personal directory.'
+    const success = 'Saved to your custom bookmarks.'
     expect([...statuses].sort()).toEqual(['Bookmarks changed in another tab. Reload and preview again.', success])
     const winner = statuses.indexOf(success)
 
@@ -485,7 +495,7 @@ test('an oversized export fails without importing a partial collection', async (
   expect(await saved(page)).toEqual(archive)
 })
 
-test('a new user can import into a personal directory without copying the built-in catalog', async ({ page }) => {
+test('a new user can import into custom bookmarks without copying the built-in catalog', async ({ page }) => {
   await page.goto('/setting/bookmarks/import')
   await expect(page.getByRole('button', { name: 'Find duplicates' })).toHaveCount(0)
   await expect(page.getByText('Organize with a model')).toHaveCount(0)
@@ -518,7 +528,7 @@ for (const layout of [
       await openImport(page)
       await upload(page, 'bookmarks_2026_11_28.html', content)
       const additions = page.getByRole('button', { name: 'Add bookmarks 150' })
-      await expect(page.getByText('151 proposed changes to your personal bookmarks.')).toBeVisible()
+      await expect(page.getByText('151 proposed changes to your custom bookmarks.')).toBeVisible()
       for (const name of ['Create folders 1', 'Add bookmarks 150']) {
         const group = page.getByRole('button', { name })
         await expect(group).toHaveAttribute('aria-expanded', 'false')

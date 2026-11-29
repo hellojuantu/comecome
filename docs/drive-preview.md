@@ -1,17 +1,17 @@
-# Google Drive 同步界面预览
+# Preview Google Drive sync
 
-在安装项目依赖的工作区运行以下命令。
+Install the project dependencies, then run:
 
 ```sh
 npx playwright install chromium
 npm run preview:drive
 ```
 
-脚本从当前源码构建 C2Tab，并打开两个隔离的 Chromium 窗口。每个窗口都有相同的合成书签和独立的模拟云盘。第一个窗口已同步。第二个窗口从首页云朵菜单手动暂停了同步。关闭两个窗口即可退出。
+The preview builds C2Tab from source and opens two Chromium windows. Both start with the same sample bookmarks, each with its own simulated Drive account. One window has finished syncing. In the other, sync has been paused from the home page. Close both windows to exit.
 
-- 在首页悬停云图标可查看状态，点击可查看 Google Drive 和上次云端更新时间。已同步时可以点击「暂停同步」。同一位置会变成「恢复同步」。暂停后可以继续编辑书签，刷新后仍然暂停。点击「恢复同步」会与同一份模拟云盘文件合并。只有 Google 返回的修改时间才会显示。
-- 在设置中点击「断开」可查看浏览器原生确认框。取消后保留同步，确认后可在同一处再次连接。
-- 运行 `npm run preview:drive -- --narrow` 可在模拟触屏的 360px 视口操作相同页面。轻点云图标即可打开详情。
-- 运行 `npm run preview:drive -- --capture .audit/drive-preview` 可生成 1280px 和 360px 两套截图。打开输出目录中的 `index.html` 查看，图片下方附有从页面读取的悬停提示和原生确认文字。
+- Hover over the cloud icon for the sync status. Open its menu to see when the Drive file was last updated. Choose **Pause syncing** to pause in this browser. You can keep editing while paused, even after reloading. **Resume syncing** merges your changes with the same Drive file.
+- Open **Settings → Preferences** and choose **Disconnect** to see the confirmation. Cancel to keep the connection. If you confirm, **Connect** appears in its place.
+- Run `npm run preview:drive -- --narrow` for a 360px touch viewport. Tap the cloud icon to open its menu.
+- Run `npm run preview:drive -- --capture .audit/drive-preview` to capture the 1280px and 360px views. Open `index.html` in the output folder to see the screenshots. The captions include the desktop hover text and the disconnect prompt.
 
-页面的书签、同步会话和本地服务都使用临时数据。模拟 Drive 请求会在隔离的浏览器里完成。
+The preview uses temporary browser data and handles Drive requests locally.

@@ -24,7 +24,7 @@ function handleDragEnd(event: { newIndex?: number }) {
 </script>
 
 <template>
-  <nav :aria-label="t('站点分类', 'Bookmark categories')">
+  <nav :aria-label="t('书签分类', 'Bookmark categories')">
     <CatalogList
       class="category-list"
       :list="siteStore.data"
