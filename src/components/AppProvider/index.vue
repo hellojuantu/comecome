@@ -7,7 +7,6 @@ import {
   commonDark,
   commonLight,
   darkTheme,
-  dateZhCN,
   zhCN,
 } from 'naive-ui'
 import { useSettingStore } from '@/stores/setting'
@@ -58,7 +57,6 @@ const themeOverrides = computed(() => {
     :theme="isDark ? darkTheme : undefined"
     :theme-overrides="themeOverrides"
     :locale="settingStore.locale === 'zh-CN' ? zhCN : undefined"
-    :date-locale="settingStore.locale === 'zh-CN' ? dateZhCN : undefined"
     preflight-style-disabled
     style="position: relative;"
   >
