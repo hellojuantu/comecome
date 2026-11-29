@@ -107,6 +107,10 @@ onBeforeRouteUpdate(async (to, from) => {
       <SiteContainer />
     </div>
     <DailyBookmark v-if="!settingStore.isSetting" />
+    <footer v-if="!settingStore.isSetting" class="legal-links">
+      <a :href="t('/privacy.html#zh', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
+      <a :href="t('/terms.html#zh', '/terms.html')">{{ t('服务条款', 'Terms of service') }}</a>
+    </footer>
   </main>
 </template>
 
@@ -117,6 +121,9 @@ onBeforeRouteUpdate(async (to, from) => {
   border-radius: 18px;
   background: var(--main-bg-c);
 }
+
+.legal-links { display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--text-c-1); }
+.legal-links a { text-decoration: underline; text-underline-offset: .2em; }
 
 .start-tools {
   margin: 20px auto 28px;
@@ -165,7 +172,10 @@ onBeforeRouteUpdate(async (to, from) => {
     padding: 13px 12px 24px;
   }
 
-  .start-tools {
+  .legal-links { display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--text-c-1); }
+.legal-links a { text-decoration: underline; text-underline-offset: .2em; }
+
+.start-tools {
     margin: 14px auto 22px;
   }
 }
