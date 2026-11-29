@@ -1,5 +1,4 @@
 :root {
-  --control-min-height: 2.25rem;
   --text-c: #374151;
   --text-c-1: #606060;
   --control-border-c: color-mix(in srgb, var(--text-c) 58%, var(--main-bg-c));
@@ -18,8 +17,4 @@ html.dark {
   --main-bg-c: var(--dark-main-bg-c) !important;
   --text-c: var(--dark-text-c) !important;
   --text-c-1: var(--dark-text-c-1) !important;
-}
-
-@media (pointer: coarse) {
-  :root { --control-min-height: 2.75rem; }
 }

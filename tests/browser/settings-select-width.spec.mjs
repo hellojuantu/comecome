@@ -25,10 +25,11 @@ test('preferences leave room for every native select option', async ({ page }) =
 test.describe('touch preferences', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
 
-  test('preference controls match the backup button height across the full touch target', async ({ page }) => {
+  test('preference controls keep a compact surface inside a full touch target', async ({ page }) => {
     await page.goto('/setting')
     const select = page.getByRole('combobox', { name: 'Theme palette' })
     await expect(select).toHaveCSS('font-size', '16px')
+    await expect(select).toHaveCSS('background-clip', 'padding-box')
     const size = await select.evaluate((element) => {
       const box = element.getBoundingClientRect()
       const style = getComputedStyle(element)
@@ -40,10 +41,17 @@ test.describe('touch preferences', () => {
       }
     })
     expect(size.height).toBeGreaterThanOrEqual(44)
-    const backup = page.getByRole('button', { name: 'Connect Google Drive', exact: true })
-    expect(size.fillHeight).toBe((await backup.boundingBox()).height)
+    expect(size.fillHeight).toBe(36)
     expect(size.topClickable).toBe(true)
     expect(size.bottomClickable).toBe(true)
+    const buttons = page.locator('.preference-actions button:visible')
+    await expect(buttons).toHaveCount(4)
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveCSS('background-clip', 'padding-box')
+      await expect(button).toHaveCSS('border-top-width', '4px')
+      await expect(button).toHaveCSS('border-bottom-width', '4px')
+      expect((await button.boundingBox()).height).toBe(size.height)
+    }
     await select.selectOption({ label: 'Vast Ocean' })
     await expect(select).toHaveValue('VastOcean')
   })
