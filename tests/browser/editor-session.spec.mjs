@@ -116,10 +116,12 @@ test('deleting a category selects its previous neighbor or the first remaining c
   await page.goto(editorPath)
   const categories = page.getByRole('navigation', { name: 'Bookmark categories' })
   const selected = categories.getByRole('button', { pressed: true })
+  const dialog = page.getByRole('dialog', { name: 'Edit category' })
 
   async function deleteSelected() {
     await selected.click()
-    await page.getByRole('dialog', { name: 'Edit category' }).getByRole('button', { name: 'Delete' }).click()
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await expect(dialog).toBeHidden()
   }
 
   await categories.getByRole('button', { name: 'Projects' }).click()
