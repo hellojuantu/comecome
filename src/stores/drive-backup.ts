@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useSettingStore } from './setting'
 import { useSiteStore } from './site'
 import { readBackup, writeBackup } from '@/domain/backup'
@@ -20,7 +20,10 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   const preferences = useSettingStore()
   const phase = ref<Phase>('disconnected')
   const problem = ref<DriveProblem>()
-  const lastSaved = ref<Date>()
+  const lastSaved = computed(() => {
+    const time = preferences.driveRevision?.updatedAt
+    return time === undefined ? undefined : new Date(time)
+  })
   let session: Session | undefined
   let expiredFile: Pick<DriveBackup, 'id' | 'etag'> | undefined
   let notifyProblem: ((problem: DriveProblem) => void) | undefined
@@ -67,7 +70,6 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     dirty = false
     phase.value = 'disconnected'
     problem.value = undefined
-    lastSaved.value = undefined
   }
 
   function fail(error: unknown) {
@@ -109,9 +111,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       return
     active.remote = remote
     active.savedJson = json
-    lastSaved.value = new Date()
-    if (offlineDrive)
-      await preferences.rememberDrive(true, remote)
+    await preferences.rememberDrive(true, remote)
   }
 
   async function save() {
@@ -150,11 +150,11 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   ) {
     if (phase.value !== 'disconnected' && phase.value !== 'reconnect')
       return
+    const reviewingCloud = mode === 'interactive' && problem.value === 'conflict'
     const attempt = ++generation
     notifyProblem = onProblem
     phase.value = 'connecting'
     problem.value = undefined
-    lastSaved.value = undefined
     try {
       let token: DriveToken
       try {
@@ -196,13 +196,15 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
           await site.restoreSavedState(backup.data ?? undefined, backup.settings)
         }
       }
-      else if (mode === 'automatic' || (mode === 'callback' && known)) {
+      else if (mode === 'automatic' || (known && !reviewingCloud)) {
         // A deleted or missing cloud file needs an explicit decision before re-creation.
         throw new DriveError('conflict')
       }
       if (attempt !== generation)
         return
-      if (!preferences.driveUsed || (offlineDrive && (remote?.etag !== known?.etag || remote?.id !== known?.id)))
+      const recorded = preferences.driveRevision
+      if (!preferences.driveUsed || remote?.etag !== recorded?.etag || remote?.id !== recorded?.id
+        || (remote?.updatedAt !== undefined && remote.updatedAt !== recorded?.updatedAt))
         await preferences.rememberDrive(true, remote ?? undefined)
       if (attempt !== generation)
         return

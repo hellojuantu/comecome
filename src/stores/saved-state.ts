@@ -102,7 +102,8 @@ export const useSavedStateStore = defineStore('saved-state', () => {
   }
 
   function rememberDrive(used: boolean, revision?: DriveRevision) {
-    return write(current => ({ result: undefined, next: { ...current, driveUsed: used, driveRevision: revision ? { id: revision.id, etag: revision.etag } : null } }))
+    const driveRevision = revision ? { id: revision.id, etag: revision.etag, updatedAt: revision.updatedAt } : null
+    return write(current => ({ result: undefined, next: { ...current, driveUsed: used, driveRevision } }))
   }
 
   return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), rememberDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }

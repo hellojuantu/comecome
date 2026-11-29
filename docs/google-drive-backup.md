@@ -2,7 +2,7 @@
 
 Choose **Preferences → Backups → Connect Google Drive** and select a Google account. C2Tab stores custom bookmarks and preferences as JSON in its private Google Drive app folder. The browser sends the backup directly to Google.
 
-On a deployment with automatic reconnection, opening C2Tab again resumes backup on that browser, including from the homepage. Select the cloud beside Settings to check its status. If the remote backup changed independently, C2Tab pauses for review before replacing local data. Disconnecting clears the connection in this browser. The cloud backup remains available for recovery. You can also remove C2Tab’s authorization in your Google Account.
+On a deployment with automatic reconnection, opening C2Tab again resumes backup on that browser, including from the homepage. Select the backup status beside Settings to see when the cloud backup was last updated. Opening the page checks the file and preserves its timestamp. If Google requires your authorization again, choose **Reconnect Google Drive** there. If the remote backup changed independently, C2Tab pauses for review before replacing local data. Disconnecting clears the connection in this browser. The cloud backup remains available for recovery. You can also remove C2Tab’s authorization in your Google Account.
 
 ## Configure a Cloudflare Pages deployment
 

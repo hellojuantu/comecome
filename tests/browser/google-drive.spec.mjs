@@ -7,10 +7,10 @@ import { promisify } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import { startTestCompanion } from '../support/http-server.mjs'
 import { readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
+import { stubDrive } from './support/google-drive.mjs'
 
 const clientId = 'drive-tests.apps.googleusercontent.com'
 const scope = 'https://www.googleapis.com/auth/drive.appdata'
-const fileId = 'private-backup'
 function driveTests(offlineAuthorization) {
   return base.extend({
     driveOrigin: [async ({ browserName }, use) => {
@@ -46,73 +46,6 @@ const existingBackup = {
       id: 11, name: 'Docs', siteList: [{ id: 12, name: 'Remote notes', url: 'https://notes.example/' }],
     }],
   }],
-}
-
-async function stubDrive(context, backup) {
-  const drive = {
-    backup,
-    version: 1,
-    requests: 0,
-    changeDuringDownload: false,
-    uploads: [],
-    uploadError: null,
-  }
-  await context.route('https://accounts.google.com/gsi/client', route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `window.google = { accounts: { oauth2: { initTokenClient(options) {
-      return { requestAccessToken() {
-        window.driveConsent = { clientId: options.client_id, scope: options.scope, includeGranted: options.include_granted_scopes };
-        options.callback(window.denyConsent ? { error: 'access_denied' } : { access_token: 'test-drive-token' });
-      } };
-    } } } };`,
-  }))
-  await context.route('https://www.googleapis.com/**', (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    const method = request.method()
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' }
-    const respond = (status, json) => route.fulfill({ status, headers, json })
-    if (method === 'OPTIONS')
-      return route.fulfill({ status: 204, headers })
-    drive.requests++
-    expect(request.headers().authorization).toBe('Bearer test-drive-token')
-    const meta = { id: fileId, etag: `"v${drive.version}"` }
-    if (url.pathname === '/drive/v2/files' && method === 'GET') {
-      expect(url.searchParams.get('spaces')).toBe('appDataFolder')
-      return respond(200, { items: drive.backup ? [meta] : [] })
-    }
-    if (url.pathname === `/drive/v2/files/${fileId}` && method === 'GET') {
-      if (url.searchParams.get('alt') !== 'media')
-        return respond(200, meta)
-      if (drive.changeDuringDownload)
-        drive.version++
-      return respond(request.headers()['if-match'] ? 412 : 200, drive.backup)
-    }
-    if (drive.uploadError)
-      return respond(drive.uploadError, {})
-    let next
-    if (method === 'POST' && url.pathname === '/upload/drive/v2/files') {
-      expect(url.searchParams.get('uploadType')).toBe('multipart')
-      const boundary = request.headers()['content-type'].split('boundary=')[1]
-      const parts = request.postData().split(`--${boundary}`).slice(1, -1).map(part => JSON.parse(part.split('\r\n\r\n')[1]))
-      expect(parts[0]).toMatchObject({ title: 'c2tab-backup.json', parents: [{ id: 'appDataFolder' }] })
-      next = parts[1]
-    }
-    else if (method === 'PUT' && url.pathname === `/upload/drive/v2/files/${fileId}`) {
-      expect(url.searchParams.get('uploadType')).toBe('media')
-      if (request.headers()['if-match'] !== meta.etag)
-        return respond(412, {})
-      next = request.postDataJSON()
-    }
-    else {
-      throw new Error(`Unexpected Drive request: ${method} ${url.pathname}`)
-    }
-    drive.backup = next
-    drive.version++
-    drive.uploads.push(method)
-    return respond(200, { id: fileId, etag: `"v${drive.version}"` })
-  })
-  return drive
 }
 
 function driveButton(page, name = 'Connect Google Drive') {
@@ -185,6 +118,9 @@ test('a fresh browser can decline or accept the existing Drive backup without up
   expect(JSON.parse(restored.settings)).toMatchObject(existingBackup.settings)
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Remote notes' })).toHaveAttribute('href', 'https://notes.example/')
+  await driveButton(page, 'Backed up').click()
+  await expect(page.getByText('Your backup is up to date.')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveCount(0)
   expect(drive.uploads).toEqual([])
 })
 
@@ -243,17 +179,18 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   const drive = await stubDrive(context)
   await createBackup(page, driveOrigin)
   await page.getByRole('link', { name: 'Back', exact: true }).click()
-  const indicator = page.getByRole('button', { name: 'Backed up to Google Drive', exact: true })
+  const indicator = page.getByRole('button', { name: 'Backed up', exact: true })
   await indicator.click()
-  await expect(page.getByText('Backed up to Google Drive', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', /^\d{4}-/)
+  const receipt = await page.getByRole('group', { name: 'Google Drive' }).locator('time').getAttribute('datetime')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(driveButton(page, 'Disconnect Google Drive')).toBeVisible()
   const requests = drive.requests
   const other = await context.newPage()
   await other.goto(driveOrigin)
   await other.getByRole('button', { name: 'Backup paused' }).click()
-  await other.getByRole('link', { name: 'Open backup settings' }).click()
-  await expect(driveButton(other, 'Resume Google Drive backup')).toBeVisible()
+  await expect(other.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', receipt)
+  await expect(driveButton(other, 'Reconnect Google Drive')).toBeVisible()
   await page.reload()
   const resume = driveButton(page, 'Resume Google Drive backup')
   await expect(resume).toBeVisible()
@@ -262,7 +199,7 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   await driveButton(page, 'Disconnect Google Drive').click()
   await expect(driveButton(page)).toBeVisible()
   await other.reload()
-  await expect(driveButton(other)).toBeVisible()
+  await expect(other.getByRole('button', { name: 'Backup paused' })).toHaveCount(0)
   expect(drive.uploads).toEqual(['POST'])
 })
 
@@ -293,12 +230,14 @@ persistentTest.describe('persistent Drive backup', () => {
     const drive = await stubDrive(context)
     const device = await authorizeDevice(context)
     await createBackup(page, driveOrigin)
+    drive.modifiedDate = '2030-01-01T21:38:22.000Z'
     await page.close()
     const tomorrow = await context.newPage()
     const start = new Date('2030-01-02T12:00:00Z')
     await tomorrow.clock.setFixedTime(start)
     await tomorrow.goto(driveOrigin)
-    await expect(tomorrow.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    await tomorrow.getByRole('button', { name: 'Backed up', exact: true }).click()
+    await expect(tomorrow.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', drive.modifiedDate)
     expect(device.consents).toBe(1)
     expect(drive.uploads).toEqual(['POST'])
     const tokens = device.tokens
@@ -311,7 +250,7 @@ persistentTest.describe('persistent Drive backup', () => {
 
     const other = await context.newPage()
     await other.goto(driveOrigin)
-    await expect(other.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    await expect(other.getByRole('button', { name: 'Backed up' })).toBeVisible()
     await other.getByRole('link', { name: 'Settings', exact: true }).click()
     await other.getByLabel('Theme palette').selectOption('EndlessDesert')
     await expect.poll(() => drive.backup.settings.theme).toBe('EndlessDesert')
@@ -320,7 +259,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await other.getByRole('link', { name: 'Back', exact: true }).click()
     await driveButton(tomorrow, 'Disconnect Google Drive').click()
     await expect(driveButton(tomorrow)).toBeVisible()
-    await expect(other.getByRole('button', { name: 'Backed up to Google Drive' })).toHaveCount(0)
+    await expect(other.getByRole('button', { name: 'Backed up' })).toHaveCount(0)
     await other.reload()
     const afterDisconnect = device.tokens
     await other.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -336,7 +275,6 @@ persistentTest.describe('persistent Drive backup', () => {
     await writeBrowserState(page, { driveUsed: true })
     await page.reload()
     await page.getByRole('button', { name: 'Backup paused' }).click()
-    await page.getByRole('link', { name: 'Open backup settings' }).click()
     expect(device.consents).toBe(0)
     const before = await readBrowserState(page)
     page.once('dialog', dialog => dialog.dismiss())
@@ -357,6 +295,9 @@ persistentTest.describe('persistent Drive backup', () => {
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
     await page.getByLabel('Theme palette').selectOption('EarlySpring')
     expect(drive.uploads).toEqual(['POST'])
+    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+    await page.getByRole('button', { name: 'Backup paused' }).click()
+    await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toBeVisible()
     await driveButton(page, 'Reconnect Google Drive').click()
     await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
     expect(device.consents).toBe(2)
@@ -372,15 +313,15 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect(driveButton(page, 'Retry backup')).toBeVisible()
     drive.uploadError = null
     await page.goto(driveOrigin)
-    await expect(page.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Backed up' })).toBeVisible()
     expect(drive.backup.settings.theme).toBe('EarlySpring')
     expect(device.consents).toBe(1)
     expect(drive.uploads).toEqual(['POST', 'PUT'])
 
     drive.backup = null
     await page.reload()
-    await page.getByRole('button', { name: 'Cloud backup has changed' }).click()
-    await page.getByRole('link', { name: 'Open backup settings' }).click()
+    await page.getByRole('button', { name: 'Backup changed' }).click()
+    await page.getByRole('link', { name: 'Review cloud backup' }).click()
     expect(drive.backup).toBeNull()
     await driveButton(page, 'Disconnect Google Drive').click()
     await expect(driveButton(page)).toBeVisible()
@@ -395,9 +336,9 @@ persistentTest.describe('persistent Drive backup', () => {
     drive.backup = existingBackup
     drive.version++
     await page.goto(driveOrigin)
-    const warning = page.getByRole('button', { name: 'Cloud backup has changed' })
+    const warning = page.getByRole('button', { name: 'Backup changed' })
     await warning.click()
-    await page.getByRole('link', { name: 'Open backup settings' }).click()
+    await page.getByRole('link', { name: 'Review cloud backup' }).click()
     await expect(driveButton(page, 'Review cloud backup')).toBeVisible()
     expect(await readBrowserState(page)).toEqual(local)
     expect(drive.uploads).toEqual(['POST'])
