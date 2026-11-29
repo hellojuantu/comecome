@@ -49,7 +49,7 @@ const syncStatus = computed(() => {
 </script>
 
 <template>
-  <div class="preference-row drive-row" role="group" aria-labelledby="drive-sync-label">
+  <div class="drive-row preference-row" role="group" aria-labelledby="drive-sync-label">
     <h3 id="drive-sync-label">
       {{ t('Google Drive 同步', 'Google Drive sync') }}
     </h3>
@@ -68,7 +68,7 @@ const syncStatus = computed(() => {
       </button>
       <button
         v-if="drive.phase === 'connected' || drive.phase === 'saving' || drive.phase === 'retry' || (drive.phase === 'reconnect' && settings.driveUsed)"
-        type="button" :disabled="drive.phase === 'saving'" :title="syncStatus" @click="drive.disconnect"
+        type="button" class="disconnect" :disabled="drive.phase === 'saving'" :title="syncStatus" @click="drive.disconnect"
       >
         {{ drive.phase === 'saving' ? t('正在同步…', 'Syncing…') : t('断开', 'Disconnect') }}
       </button>
@@ -78,6 +78,8 @@ const syncStatus = computed(() => {
 
 <style scoped>
 .drive-row .preference-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.drive-row .disconnect:not(:only-child) { background-color: transparent; color: var(--text-c-1); }
+.drive-row .disconnect:not(:only-child):is(:hover, :focus-visible) { color: var(--text-c); }
 @container (max-width: 21rem) {
   .preference-row.drive-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 }
