@@ -5,7 +5,7 @@ test('preferences leave room for every native select option', async ({ page }) =
     await page.setViewportSize({ width, height: 640 })
     await page.goto('/setting')
     const choices = page.getByRole('combobox')
-    await expect(choices).toHaveCount(5)
+    await expect(choices).toHaveCount(6)
     for (const select of await choices.all()) {
       const widths = await select.evaluate((element) => {
         const style = getComputedStyle(element)

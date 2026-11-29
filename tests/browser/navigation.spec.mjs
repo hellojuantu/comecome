@@ -267,7 +267,7 @@ async function importBackup(page, backup) {
 test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
   await page.goto('/setting')
   const original = await exportBackup(page)
-  const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+  const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean', defaultProvider: 'perplexity' } }
   page.once('dialog', dialog => dialog.dismiss())
   await importBackup(page, backup)
   expect(await exportBackup(page)).toEqual(original)

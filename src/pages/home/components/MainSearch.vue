@@ -6,8 +6,7 @@ import type { BookmarkMention } from '@/domain/bookmark-mention'
 import { bookmarkMentionAt, expandBookmarkMentions, insertBookmarkMention, retainBookmarkMentions } from '@/domain/bookmark-mention'
 import { searchBookmarks } from '@/domain/bookmark-search'
 import { canMentionBookmark } from '@/domain/preset'
-import type { Provider } from '@/domain/search-launcher'
-import { destinations, parseLauncherQuery, providers, toolAction } from '@/domain/search-launcher'
+import { destinations, parseLauncherQuery, providerOptions, toolAction } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
 import { siteHost } from '@/utils/favicon'
 import { useSettingStore } from '@/stores/setting'
@@ -30,10 +29,8 @@ let editSelection: { start: number; end: number } | undefined
 const composing = ref(false)
 const active = ref(false)
 const selectedIndex = ref(-1)
-const provider = ref<Provider>('chatgpt')
-const providerOptions = computed(() => providers
-  .filter(value => value !== 'google' || !mentions.value.length)
-  .map(value => ({ label: destinations[value].label, value })))
+const provider = ref(settings.settings.defaultProvider)
+const availableProviders = computed(() => providerOptions.filter(option => option.value !== 'google' || !mentions.value.length))
 const platform = computed(() => destinations[provider.value])
 const platformIcon = computed(() => {
   const host = siteHost(platform.value.home)
@@ -278,7 +275,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 <template>
   <div class="search-wrap">
     <div ref="searchPanel" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
-      <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" @focus="dismiss" @change="input?.focus()">
+      <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="availableProviders" @focus="dismiss" @change="input?.focus()">
         <template #display>
           <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="28" height="28">
         </template>

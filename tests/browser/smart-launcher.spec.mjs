@@ -73,6 +73,35 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   await expect(picker).toHaveValue('chatgpt')
 })
 
+test('Preferences saves the default destination and a homepage switch lasts for one visit', async ({ page }) => {
+  await page.goto('/setting')
+  const preference = page.getByLabel('Default AI or search engine')
+  const destination = page.getByRole('combobox', { name: 'Destination', exact: true })
+  await expect(preference).toHaveValue('chatgpt')
+  const labels = await preference.locator('option').allTextContents()
+  await preference.selectOption('claude')
+  await page.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await expect(destination).toHaveValue('chatgpt')
+  await expect(destination.locator('option')).toHaveText(labels)
+
+  await page.goto('/setting')
+  await expect(preference).toHaveValue('chatgpt')
+  await preference.selectOption('claude')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(destination).toHaveValue('claude')
+  await expect(page.getByPlaceholder('Ask Claude')).toBeVisible()
+  await destination.selectOption('google')
+  await expect(page.getByPlaceholder('Search Google')).toBeVisible()
+  await page.reload()
+  await expect(destination).toHaveValue('claude')
+
+  await page.goto('/setting')
+  await expect(preference).toHaveValue('claude')
+  await page.getByRole('button', { name: 'Restore defaults' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(destination).toHaveValue('chatgpt')
+})
+
 test('the platform icon keeps its resting surface without a hover tooltip', async ({ page }) => {
   await page.goto('/')
   const search = page.getByRole('search')

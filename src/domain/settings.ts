@@ -1,3 +1,4 @@
+import { providers } from '../types/launcher.ts'
 import type { Settings, Theme } from '../types/setting'
 
 export interface SettingChoice<Value extends string = string> {
@@ -90,6 +91,7 @@ const defaults: Settings = {
   siteStyle: 'auto',
   catalogSource: 'global',
   locale: 'auto',
+  defaultProvider: 'chatgpt',
   openInNewTab: true,
   showBanner: true,
 }
@@ -118,6 +120,7 @@ export function normalizeSettings(raw?: unknown): Settings {
     iconStyle: findChoice(iconChoices, raw.iconStyle)?.value ?? defaults.iconStyle,
     siteStyle: findChoice(appearanceChoices, raw.siteStyle)?.value ?? defaults.siteStyle,
     catalogSource: findChoice(catalogSourceChoices, raw.catalogSource)?.value ?? defaults.catalogSource,
+    defaultProvider: providers.find(provider => provider === raw.defaultProvider) ?? defaults.defaultProvider,
     locale: findChoice(languageChoices, raw.locale)?.value ?? defaults.locale,
     openInNewTab: typeof raw.openInNewTab === 'boolean' ? raw.openInNewTab : defaults.openInNewTab,
     showBanner: typeof raw.showBanner === 'boolean' ? raw.showBanner : defaults.showBanner,

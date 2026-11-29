@@ -1,4 +1,5 @@
-import { destinations, providers } from './search-launcher'
+import { providers } from '../types/launcher'
+import { destinations } from './search-launcher'
 import preset from '@/preset.json'
 import type { Category, Site } from '@/types'
 
