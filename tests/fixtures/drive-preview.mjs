@@ -66,6 +66,7 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
     await page.screenshot({ path: join(output, file), animations: 'disabled' })
     figures.push({ file, caption: `${viewport.width}px · ${state} · ${caption}` })
   }
+  await page.locator('.daily-bookmark img').evaluate(image => image.decode())
   if (touch) {
     await capture('home', '首页。轻点云图标可查看详情。')
     await status.tap()
