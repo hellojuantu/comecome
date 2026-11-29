@@ -49,7 +49,7 @@ const syncStatus = computed(() => {
 </script>
 
 <template>
-  <div class="drive-row preference-row" role="group" aria-labelledby="drive-sync-label">
+  <div class="preference-row" role="group" aria-labelledby="drive-sync-label">
     <h3 id="drive-sync-label">
       {{ t('Google Drive 同步', 'Google Drive sync') }}
     </h3>
@@ -77,10 +77,10 @@ const syncStatus = computed(() => {
 </template>
 
 <style scoped>
-.drive-row .preference-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.drive-row .disconnect:not(:only-child) { background-color: transparent; color: var(--text-c-1); }
-.drive-row .disconnect:not(:only-child):is(:hover, :focus-visible) { color: var(--text-c); }
+.preference-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.preference-actions .disconnect:not(:only-child) { background-color: transparent; color: var(--text-c-1); }
+.preference-actions .disconnect:not(:only-child):is(:hover, :focus-visible) { color: var(--text-c); }
 @container (max-width: 21rem) {
-  .preference-row.drive-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .preference-row[role="group"] { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 }
 </style>
