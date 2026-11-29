@@ -4,8 +4,8 @@ import { useRoute } from 'vue-router'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
-export type ActionType = 'add' | 'update'
-export type ActionTarget = 'cate' | 'group' | 'site'
+type ActionType = 'add' | 'update'
+type ActionTarget = 'cate' | 'group' | 'site'
 
 interface ModalSession {
   visible: boolean

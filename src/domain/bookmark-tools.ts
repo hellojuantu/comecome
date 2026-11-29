@@ -1,7 +1,7 @@
 import type { Category, Group, Site } from '../types/site'
 import { addCategory, addGroup, addSite, createSiteIdAllocator } from './site-tree.ts'
 
-export interface BookmarkPosition {
+interface BookmarkPosition {
   category: number
   group: number
   site: number
