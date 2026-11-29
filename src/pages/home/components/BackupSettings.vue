@@ -7,10 +7,23 @@ import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/clou
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
+import { useDriveBackupStore } from '@/stores/drive-backup'
+import { driveConfigured } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
+const drive = useDriveBackupStore()
+const driveError = computed(() => {
+  switch (drive.problem) {
+    case 'config': return t('此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.')
+    case 'network': return t('无法连接 Google Drive。', 'Could not reach Google Drive.')
+    case 'conflict': return t('云端备份已更改，请重新连接后检查。', 'The Drive backup changed. Reconnect to review it.')
+    case 'invalid': return t('云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.')
+    case 'storage': return t('无法读取或保存本机数据。', 'Could not read or save your local data.')
+    default: return ''
+  }
+})
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
 const pending = ref(false)
@@ -30,7 +43,7 @@ async function snapshot() {
   }
 }
 
-async function restore(backup: Backup) {
+function confirmRestore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
@@ -38,7 +51,11 @@ async function restore(backup: Backup) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  if (!active || !confirmUserAction(prompt))
+  return active && confirmUserAction(prompt)
+}
+
+async function restore(backup: Backup) {
+  if (!confirmRestore(backup))
     return
   try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
@@ -122,20 +139,59 @@ async function transfer(action: 'save' | 'load') {
 </script>
 
 <template>
-  <section class="backup" aria-labelledby="backup-title">
-    <h3 id="backup-title">
-      {{ t('数据备份', 'Backups') }}
-    </h3>
-    <div class="backup-actions">
-      <button type="button" @click="exportFile">
-        {{ t('导出 JSON', 'Export JSON') }}
-      </button>
-      <button type="button" @click="fileInput?.click()">
-        {{ t('导入 JSON', 'Import JSON') }}
-      </button>
-      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+  <section class="backup" :aria-label="t('数据备份', 'Backups')">
+    <h2>{{ t('数据备份', 'Backups') }}</h2>
+    <div class="preference-row">
+      <div>
+        <h3>{{ t('云端备份', 'Cloud backup') }}</h3>
+        <p v-if="!driveConfigured" class="preference-note">
+          {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
+        </p>
+        <p v-else-if="driveError || drive.phase === 'saving' || drive.phase === 'connected'" class="preference-note" role="status">
+          <template v-if="drive.phase === 'saving'">
+            {{ t('正在备份…', 'Backing up…') }}
+          </template>
+          <template v-else-if="driveError">
+            {{ driveError }}
+          </template>
+          <template v-else-if="drive.lastSaved">
+            {{ t('已备份', 'Backed up') }} · {{ drive.lastSaved.toLocaleTimeString(settingStore.locale, { hour: '2-digit', minute: '2-digit' }) }}
+          </template>
+          <template v-else>
+            {{ t('已连接，备份为最新。', 'Connected. Your backup is up to date.') }}
+          </template>
+        </p>
+      </div>
+      <div v-if="driveConfigured" class="preference-actions">
+        <button
+          v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
+          type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
+        >
+          {{ drive.phase === 'reconnect' ? t('重新连接 Google Drive', 'Reconnect Google Drive') : t('连接 Google Drive', 'Connect Google Drive') }}
+        </button>
+        <template v-else>
+          <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
+            {{ t('重试备份', 'Retry backup') }}
+          </button>
+          <button type="button" :disabled="drive.phase === 'saving'" @click="drive.disconnect">
+            {{ t('断开 Google Drive', 'Disconnect Google Drive') }}
+          </button>
+        </template>
+      </div>
     </div>
-    <details>
+    <div class="preference-row">
+      <h3>{{ t('本地备份文件', 'Local backup file') }}</h3>
+      <div class="preference-actions">
+        <button type="button" @click="exportFile">
+          {{ t('导出 JSON', 'Export JSON') }}
+        </button>
+        <button type="button" @click="fileInput?.click()">
+          {{ t('导入 JSON', 'Import JSON') }}
+        </button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+      </div>
+    </div>
+    <details v-if="settingStore.showLegacyWebDav">
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
       <p>{{ t('在浏览器中加密。恢复时使用同一文件地址和口令。', 'Encrypted in your browser. Use the same URL and passphrase to restore.') }}</p>
       <fieldset :disabled="pending" class="cloud-fields">
@@ -156,7 +212,7 @@ async function transfer(action: 'save' | 'load') {
           <input v-model="connection.passphrase" type="password" autocomplete="off">
         </label>
       </fieldset>
-      <div class="backup-actions">
+      <div class="preference-actions">
         <button type="button" :disabled="!canTransfer" @click="transfer('save')">
           {{ t('保存到云端', 'Save to cloud') }}
         </button>
@@ -173,12 +229,6 @@ async function transfer(action: 'save' | 'load') {
 
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
-h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
-.backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-button, input { font: inherit; font-size: 14px; color: inherit; }
-button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
-button:hover:enabled { background: var(--control-hover-c); }
-button:disabled { opacity: .5; cursor: default; }
 details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
 details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }

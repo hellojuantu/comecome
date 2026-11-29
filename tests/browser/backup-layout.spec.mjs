@@ -4,6 +4,8 @@ for (const width of [1440, 320]) {
   test(`the expanded WebDAV form fits the settings layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/setting')
+    await expect(page.getByText('Encrypted cloud backup · WebDAV')).toHaveCount(0)
+    await page.goto('/setting?backup=webdav')
 
     const backup = page.getByRole('region', { name: 'Backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
@@ -13,8 +15,16 @@ for (const width of [1440, 320]) {
     await expect(passphrase).toHaveCSS('font-size', '16px')
     const [section, field] = await Promise.all([backup.boundingBox(), url.boundingBox()])
     expect(field.x + field.width).toBeLessThanOrEqual(section.x + section.width)
-    if (width > 320)
-      expect(field.width).toBeLessThan(section.width * 0.75)
+    const account = await backup.getByLabel('Account (optional)', { exact: true }).boundingBox()
+    const password = await backup.getByLabel('WebDAV app password', { exact: true }).boundingBox()
+    if (width === 1440) {
+      expect(account.y).toBe(password.y)
+      expect(account.x + account.width).toBeLessThanOrEqual(password.x)
+    }
+    else {
+      expect(account.x).toBe(password.x)
+      expect(account.y + account.height).toBeLessThanOrEqual(password.y)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
 
     await url.fill('https://dav.example.com/c2tab.bin')
@@ -30,7 +40,7 @@ test('backup controls follow appearance without taking on the palette accent', a
     await page.getByLabel('Appearance', { exact: true }).selectOption(appearance)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page).toHaveURL('/')
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.goto('/setting?backup=webdav')
 
     const backup = page.getByRole('region', { name: 'Backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()

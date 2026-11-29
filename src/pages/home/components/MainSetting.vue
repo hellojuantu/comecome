@@ -3,6 +3,7 @@ import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NModal, useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
+import AiConnections from './AiConnections.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import SettingsContextAction from './SettingsContextAction.vue'
@@ -99,9 +100,14 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
         </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
       </section>
+      <BackupSettings class="preference-tools" />
+      <section class="preference-tools" aria-labelledby="ai-settings-heading">
+        <h2 id="ai-settings-heading">
+          {{ t('AI 助手', 'AI assistant') }}
+        </h2>
+        <AiConnections />
+      </section>
     </div>
-
-    <BackupSettings class="preference-backup" />
     <SettingsActions :saving="saving" @save="save">
       <template #context>
         <SettingsContextAction @click="confirmingRestore = true">
@@ -141,6 +147,8 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 
 <style scoped>
 .preferences {
+  --preference-row-height: 52px;
+  --preference-columns: minmax(0, 1fr) max(13.5rem, 48%);
   width: min(100%, 1050px);
   margin: 0 auto;
   padding-block: 12px 28px;
@@ -151,27 +159,42 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 .preference-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px clamp(32px, 6vw, 88px);
+  gap: 36px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
-.preference-groups h2 {
+.preferences :deep(h2) {
   margin: 0 0 10px;
   font-size: 16px;
   font-weight: 650;
   letter-spacing: -.02em;
 }
 .catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
-.preference-backup {
-  margin-top: 27px;
-  padding-top: 25px;
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-}
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .preference-groups > section + section {
     padding-top: 20px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .preference-backup { margin-top: 22px; padding-top: 20px; }
 }
+</style>
+
+<style>
+.preference-tools .preference-row {
+  display: grid;
+  grid-template-columns: var(--preference-columns);
+  align-items: center;
+  gap: 14px;
+  min-height: var(--preference-row-height);
+}
+@container (max-width: 21rem) {
+  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
+}
+.preference-tools h3 { margin: 0; font: inherit; }
+.preference-tools .preference-note { color: var(--text-c-1); font-size: 13px; margin: 2px 0 0; }
+.preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.preference-tools button { font: inherit; font-size: 14px; color: inherit; }
+.preference-tools button { flex: 1 1 auto; min-height: 36px; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }
+.preference-tools button:hover:enabled { background: var(--control-hover-c); }
+@media (pointer: coarse) { .preference-tools button { min-height: 44px; } }
+.preference-tools button:disabled { opacity: .5; cursor: default; }
 </style>

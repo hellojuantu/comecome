@@ -1,11 +1,10 @@
 import { readModelSuggestionTags, readModelSuggestionText, serializeModelBookmarkRequest } from '@/domain/model-bookmark'
-import { readSiteTree } from '@/domain/site-tree'
 import { companionPaths, isLocalModelProvider, modelProviderHeader } from '@/types/companion'
-import type { LocalModelProvider, SharedCatalogSnapshot } from '@/types/companion'
-import type { Category, ModelBookmark, ModelSuggestion } from '@/types/site'
+import type { LocalModelProvider } from '@/types/companion'
+import type { ModelBookmark, ModelSuggestion } from '@/types/site'
 
 export class LocalCompanionError extends Error {
-  constructor(readonly code: 'unavailable' | 'stale' | 'model-changed' | 'request-failed') {
+  constructor(readonly code: 'unavailable' | 'model-changed' | 'request-failed') {
     super(code)
   }
 }
@@ -29,8 +28,6 @@ async function request(path: typeof companionPaths[keyof typeof companionPaths],
   catch {
     throw new LocalCompanionError('unavailable')
   }
-  if (response.status === 412)
-    throw new LocalCompanionError('stale')
   if (response.status === 409)
     throw new LocalCompanionError('model-changed')
   if (!response.headers.get('Content-Type')?.startsWith('application/json'))
@@ -102,26 +99,4 @@ export async function requestBookmarkSuggestions(bookmarks: readonly ModelBookma
     body: serializeModelBookmarkRequest(bookmarks),
   })
   return readModelSuggestions(value, bookmarks)
-}
-
-async function requestCatalog(options?: RequestInit): Promise<SharedCatalogSnapshot> {
-  const value = await request(companionPaths.catalog, options)
-  if (!isRecord(value) || typeof value.revision !== 'string' || !value.revision)
-    throw new LocalCompanionError('request-failed')
-  const catalog = value.catalog === null ? null : readSiteTree(value.catalog)
-  if (catalog === undefined)
-    throw new LocalCompanionError('request-failed')
-  return { catalog, revision: value.revision }
-}
-
-export function readSharedCatalog() {
-  return requestCatalog()
-}
-
-export function writeSharedCatalog(catalog: Category[] | null, revision: string) {
-  return requestCatalog({
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': revision },
-    body: JSON.stringify({ catalog }),
-  })
 }

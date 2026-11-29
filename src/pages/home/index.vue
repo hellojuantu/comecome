@@ -26,7 +26,6 @@ const AboutPage = settingsPanel(() => import('./components/AboutPage.vue'))
 const BookmarkEditor = settingsPanel(() => import('./components/BookmarkEditor.vue'))
 const MainSetting = settingsPanel(() => import('./components/MainSetting.vue'))
 const BookmarkToolkit = settingsPanel(() => import('./components/BookmarkToolkit.vue'))
-const CompanionToolkit = settingsPanel(() => import('./components/CompanionToolkit.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
@@ -39,13 +38,6 @@ const settingsSubpage = computed(() => {
       component: BookmarkToolkit,
       parent: 'edit-bookmarks',
       backLabel: t('返回书签', 'Back to bookmarks'),
-    }
-  }
-  if (settingStore.isConnections) {
-    return {
-      component: CompanionToolkit,
-      parent: 'settings-about',
-      backLabel: t('返回关于', 'Back to About'),
     }
   }
   return undefined
@@ -81,7 +73,7 @@ onBeforeRouteUpdate(async (to, from) => {
       <RouterLink to="/setting/bookmarks" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isBookmarkImport }">
         {{ t('编辑书签', 'Edit bookmarks') }}
       </RouterLink>
-      <RouterLink to="/setting/about" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isConnections }">
+      <RouterLink to="/setting/about" exact-active-class="settings-current">
         {{ t('关于', 'About') }}
       </RouterLink>
     </nav>
@@ -109,7 +101,6 @@ onBeforeRouteUpdate(async (to, from) => {
     <DailyBookmark v-if="!settingStore.isSetting" />
     <footer v-if="!settingStore.isSetting" class="legal-links">
       <a :href="t('/privacy.html#zh', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
-      <a :href="t('/terms.html#zh', '/terms.html')">{{ t('服务条款', 'Terms of service') }}</a>
     </footer>
   </main>
 </template>

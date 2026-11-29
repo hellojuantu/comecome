@@ -21,10 +21,10 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: T): void }>()
 .choice {
   --select-touch-inset: .25rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max(13.5rem, 48%);
+  grid-template-columns: var(--preference-columns);
   align-items: center;
   gap: 14px;
-  min-height: 44px;
+  min-height: var(--preference-row-height);
   font-size: 14px;
 }
 @container (max-width: 21rem) {

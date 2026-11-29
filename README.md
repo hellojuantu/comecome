@@ -21,11 +21,13 @@ A minimal start page for the AI era.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day with a rotating landscape photo.
 - Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
-- C2Tab stores your bookmarks and preferences in your browser. Export or import JSON backups or use your own WebDAV server for [encrypted cloud backups](docs/webdav-backup.md).
+- By default, C2Tab stores your bookmarks and preferences in your browser. Connect [Google Drive](docs/google-drive-backup.md) to back up changes while the tab is connected. You can also export or import JSON backups.
 
 ## Models and agents
 
-The launcher and bookmark tools work without an API key. For model-assisted bookmark organization, run the [local companion](docs/local-companion.md) with Ollama or your own OpenAI credentials. The companion also offers a beta desktop MCP integration for sharing a separate bookmark copy with an agent.
+Open **Settings → Preferences** to copy a personalization prompt into Codex or Claude. A compatible AI browser can update the open page through [WebMCP bookmark tools](docs/browser-tools.md). You can also import a bookmark HTML file prepared by your AI.
+
+The bookmark import tool can suggest groups, titles, and tags with [Ollama or OpenAI](docs/bookmark-models.md).
 
 ## Development
 

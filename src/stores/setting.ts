@@ -11,8 +11,7 @@ export const useSettingStore = defineStore('setting', () => {
   const isEditingBookmarks = computed(() => route.name === 'edit-bookmarks')
   const isBookmarkImport = computed(() => route.name === 'bookmark-import')
   const isAbout = computed(() => route.name === 'settings-about')
-  const isConnections = computed(() => route.name === 'settings-connections')
-  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value || isConnections.value)
+  const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value)
   const saved = useSavedStateStore()
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
@@ -47,7 +46,7 @@ export const useSettingStore = defineStore('setting', () => {
     isEditingBookmarks,
     isBookmarkImport,
     isAbout,
-    isConnections,
+    showLegacyWebDav: computed(() => route.query.backup === 'webdav'),
     settings: computed(() => saved.settings),
     locale,
     t,

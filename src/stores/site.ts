@@ -130,6 +130,7 @@ export const useSiteStore = defineStore('site', () => {
     deleteSite: deleteSiteAt,
     deleteGroup: deleteGroupAt,
     deleteCate,
+    committedRevision: computed(() => saved.revision),
     customCatalog: computed(() => saved.customCatalog),
     savePreferences: saved.savePreferences,
     readSavedState,

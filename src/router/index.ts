@@ -13,7 +13,7 @@ export default createRouter({
         { path: 'setting/bookmarks', name: 'edit-bookmarks', components: {} },
         { path: 'setting/about', name: 'settings-about', components: {} },
         { path: 'setting/bookmarks/import', name: 'bookmark-import', components: {} },
-        { path: 'setting/connections', name: 'settings-connections', components: {} },
+        { path: 'setting/connections', redirect: { name: 'setting' } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

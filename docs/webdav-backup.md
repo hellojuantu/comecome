@@ -1,5 +1,7 @@
 # Back up and restore bookmarks with WebDAV
 
+For existing WebDAV backups, open the [legacy WebDAV controls](https://c2tab.com/setting?backup=webdav). The regular Preferences screen offers Google Drive and local JSON files.
+
 You need an existing folder on a WebDAV server where you can read and write files. Use HTTPS for both C2Tab and the WebDAV server in production.
 
 ## Save a backup
