@@ -2,7 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
-import { driveProblems } from '../drive-messages'
+import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import { useSettingStore } from '@/stores/setting'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { confirmUserAction } from '@/utils/confirm-user-action'
@@ -40,7 +40,7 @@ const syncStatus = computed(() => {
   if (drive.phase !== 'connected')
     return undefined
   if (drive.lastSaved)
-    return `${t('已同步', 'Synced')} · ${drive.lastSaved.toLocaleTimeString(settings.locale, { hour: '2-digit', minute: '2-digit' })}`
+    return `${t(...lastCloudUpdateLabel)} · ${drive.lastSaved.toLocaleString(settings.locale, { dateStyle: 'short', timeStyle: 'short' })}`
   return t('已与 Google Drive 同步。', 'Up to date')
 })
 </script>

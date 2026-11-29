@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
-import { driveProblems } from '../drive-messages'
+import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
 
@@ -65,7 +65,7 @@ const syncAction = computed(() => {
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
         <strong>Google Drive</strong>
         <div v-if="drive.lastSaved" class="backup-updated">
-          <span>{{ t('云端上次更新', 'Last cloud update') }}</span>
+          <span>{{ t(...lastCloudUpdateLabel) }}</span>
           <time :datetime="drive.lastSaved.toISOString()">
             {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'short', timeStyle: 'short' }) }}
           </time>

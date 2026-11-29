@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { onBeforeRouteUpdate, useRouter } from 'vue-router'
 import { NButton, NModal, useMessage } from 'naive-ui'
+import { syncChangeNotice } from '../drive-messages'
 import SettingSelection from './SettingSelection.vue'
 import AiConnections from './AiConnections.vue'
 import BackupSettings from './BackupSettings.vue'
@@ -126,7 +127,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
       {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
     </p>
     <p v-if="settingStore.driveUsed">
-      {{ t('下次同步时，其他设备也会收到这些更改。', 'Other devices will receive these changes when they sync.') }}
+      {{ t(...syncChangeNotice) }}
     </p>
     <template #action>
       <NButton :disabled="restoring" @click="confirmingRestore = false">
