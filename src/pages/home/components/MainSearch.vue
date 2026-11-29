@@ -79,7 +79,7 @@ watch(autocompleteTerm, (term, _, onCleanup) => {
 
 type Option =
   | { kind: 'query'; label: string }
-  | { kind: 'mention'; label: string; url: string; detail?: string }
+  | { kind: 'mention'; label: string; url: string; detail: string; icon?: string }
   | { kind: 'addBookmark'; label: string; detail: string; url: string }
   | { kind: 'openSettings'; label: string; detail: string }
 
@@ -88,12 +88,16 @@ const options = computed<Option[]>(() => {
     return []
 
   if (activeMention.value) {
-    return searchBookmarks(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => ({
-      kind: 'mention',
-      label: settings.bookmarkLabel(site),
-      url: href,
-      detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), siteHost(href)].filter(Boolean).join(' · '),
-    }))
+    return searchBookmarks(sites.visibleData, activeMention.value.term, settings.locale, canMentionBookmark).map(({ site, category, group, href }) => {
+      const host = siteHost(href)
+      return {
+        kind: 'mention',
+        label: settings.bookmarkLabel(site),
+        url: href,
+        detail: [settings.bookmarkLabel(category), settings.bookmarkLabel(group), host].filter(Boolean).join(' · '),
+        icon: host ? bundledFaviconFiles.get(host) : undefined,
+      }
+    })
   }
   if (mentions.value.length)
     return []
@@ -302,12 +306,19 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <button type="button" class="search-action" :aria-label="submitLabel" @click="submit">
         <span i-carbon:search aria-hidden="true" />
       </button>
-      <ul v-show="options.length" id="web-suggestions" ref="suggestionList" class="suggestions" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
+      <ul v-show="options.length" id="web-suggestions" ref="suggestionList" class="suggestions" :class="{ 'launcher-menu': options[0] && options[0].kind !== 'query' }" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
         <li
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"
           @mousedown.prevent @click="choose(item)"
         >
-          <span>{{ item.label }}</span><small v-if="item.kind !== 'query' && item.detail">{{ item.detail }}</small>
+          <span v-if="item.kind !== 'query'" class="option-icon" aria-hidden="true">
+            <img v-if="item.kind === 'mention' && item.icon" :src="item.icon" alt="" loading="lazy" width="18" height="18">
+            <span v-else-if="item.kind === 'mention'" i-carbon:bookmark />
+            <span v-else-if="item.kind === 'addBookmark'" i-carbon:bookmark-add />
+            <span v-else i-carbon:settings />
+          </span>
+          <span class="option-name">{{ item.label }}</span>
+          <small v-if="item.kind !== 'query'">{{ item.detail }}</small>
         </li>
       </ul>
       <div v-if="hint" class="suggestions launcher-status" role="status">
@@ -332,7 +343,21 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 .suggestions { position: absolute; z-index: 10; inset: calc(100% + 6px) 0 auto; max-height: 36vh; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 10px; background: var(--main-bg-c); box-shadow: 0 6px 18px #0002; }
 .suggestions li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; padding: 9px 12px; border-radius: 6px; font-size: 15px; line-height: 1.4; }
 .suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--site-hover-c); }
-.suggestions li span, .suggestions small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.suggestions small { flex-shrink: 0; max-width: 50%; color: var(--text-c-1); }
+.option-name, .suggestions small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.launcher-menu { padding: 5px; border-radius: 15px; background: color-mix(in srgb, var(--main-bg-c) 22%, white); }
+html.dark .launcher-menu { background: color-mix(in srgb, var(--main-bg-c) 93%, var(--text-c)); }
+.launcher-menu li { justify-content: flex-start; gap: 8px; min-height: 34px; padding: 5px 9px; border-radius: 9px; }
+.launcher-menu li:hover { background: var(--control-hover-c); }
+.launcher-menu li[aria-selected="true"] { background: var(--control-focus-c); }
+.option-icon { flex: 0 0 18px; display: grid; place-items: center; font-size: 18px; }
+.option-icon img { object-fit: contain; }
+.launcher-menu .option-name { flex: 0 0 auto; max-width: calc(100% - 44px); }
+.launcher-menu small { min-width: 0; font-size: .925em; color: color-mix(in srgb, var(--text-c-1) 90%, var(--main-bg-c)); }
+@media (forced-colors: active) {
+  .launcher-menu li[aria-selected="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .launcher-menu li { min-height: 44px; }
+}
 .launcher-status { padding: .65rem .85rem; font-size: .9rem; }
 </style>

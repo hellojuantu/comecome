@@ -237,6 +237,33 @@ test('Google receives a typed prefix without opening a matching built-in bookmar
   expect(context.pages()).toEqual([page])
 })
 
+test('opening the bookmark menu uses bundled icons without requesting private bookmark sites', async ({ page }) => {
+  const requests = []
+  await page.route(url => url.href.includes('private-icon.example'), (route) => {
+    requests.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/')
+  const folder = (id, name, site) => ({ id, name, groupList: [{ id, name, siteList: [site] }] })
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom' }),
+    catalog: JSON.stringify([
+      folder(1, 'Work', { id: 3, name: 'Vercel', url: 'https://vercel.com/' }),
+      folder(2, 'Other', { id: 4, name: 'Private Atlas', url: 'https://private-icon.example/', favicon: 'https://private-icon.example/icon.png' }),
+    ]),
+  })
+  await page.reload()
+  await page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' }).fill('@')
+  const choices = page.getByRole('listbox').getByRole('option')
+  const custom = choices.filter({ hasText: 'Private Atlas' })
+  await expect(custom.locator('img')).toHaveCount(0)
+  await expect(custom.locator('.option-icon')).toBeVisible()
+  const bundled = choices.filter({ hasText: 'Vercel' }).locator('img')
+  await expect(bundled).toHaveAttribute('src', /^\/site\//)
+  await expect.poll(() => bundled.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  expect(requests).toEqual([])
+})
+
 test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
   const { input, picker, outbound, clipboard } = await launch({ page, context })
   await picker.selectOption('claude')
