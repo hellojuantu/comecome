@@ -287,7 +287,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     <div ref="searchPanel" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
       <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="availableProviders" @focus="dismiss" @change="input?.focus()">
         <template #display>
-          <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="28" height="28">
+          <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :class="{ 'chatgpt-mark': provider === 'chatgpt' }" :src="platformIcon" alt="" width="28" height="28">
         </template>
       </AppSelect>
       <input
@@ -334,6 +334,8 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 .web-search:has(.web-query:focus-visible) { background: color-mix(in srgb, var(--text-c) 4%, var(--main-bg-c)); }
 .search-action { position: relative; display: grid; place-items: center; flex: 0 0 38px; height: 38px; color: inherit; border-radius: 8px; }
 .provider-icon { object-fit: contain; }
+.chatgpt-mark { filter: brightness(0); }
+html.dark .chatgpt-mark { filter: brightness(0) invert(1); }
 .search-action:focus-visible { background: var(--control-focus-c); }
 .web-query { flex: 1; min-width: 0; height: 40px; padding: 0 .625rem; background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .web-query::placeholder { color: var(--text-c-1); opacity: .8; }
