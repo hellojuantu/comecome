@@ -28,7 +28,8 @@ test('offline code flow binds consent to this browser, renews the next day, and 
   let response = { access_token: 'first-access', expires_in: 3600, refresh_token: 'private-refresh' }
   const exchange = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, tokenUrl)
-    const form = options.body
+    assert.equal(options.headers['Content-Type'], 'application/x-www-form-urlencoded')
+    const form = new URLSearchParams(options.body)
     assert.equal(form.get('client_secret'), env.GOOGLE_DRIVE_CLIENT_SECRET)
     if (form.get('grant_type') === 'authorization_code') {
       assert.equal(form.get('code'), 'provider-code')
@@ -42,6 +43,7 @@ test('offline code flow binds consent to this browser, renews the next day, and 
 
   const wrong = await call('callback', { cookie: flow, query: '?state=wrong&code=provider-code' })
   assert.match(wrong.headers.get('Location'), /drive=error$/)
+  assert.equal(wrong.headers.get('X-C2Tab-Drive-Reason'), 'state_mismatch')
   const denied = await call('callback', { cookie: flow, query: `?state=${state}&error=access_denied` })
   assert.match(denied.headers.get('Location'), /drive=denied$/)
   assert.equal(exchange.mock.callCount(), 0)
@@ -57,6 +59,7 @@ test('offline code flow binds consent to this browser, renews the next day, and 
   t.mock.method(Date, 'now', () => new Date().getTime() + 24 * 60 * 60 * 1000)
   const expiredFlow = await call('callback', { cookie: flow, query: `?state=${state}&code=provider-code` })
   assert.match(expiredFlow.headers.get('Location'), /drive=error$/)
+  assert.equal(expiredFlow.headers.get('X-C2Tab-Drive-Reason'), 'missing_or_invalid_flow_cookie')
   assert.equal((await call('token', { method: 'POST', cookie: session, from: 'https://other.example' })).status, 403)
   assert.equal((await call('token', { method: 'POST', cookie: `${session}X` })).status, 401)
   assert.equal(exchange.mock.callCount(), 1)

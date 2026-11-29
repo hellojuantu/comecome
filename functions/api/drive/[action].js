@@ -53,14 +53,24 @@ async function unseal(key, request, origin, name) {
   }
 }
 
+class GrantError extends Error {}
+
+function providerError(value) {
+  return ['invalid_client', 'invalid_grant', 'invalid_request', 'redirect_uri_mismatch', 'access_denied',
+    'invalid_scope', 'unauthorized_client', 'invalid_rapt', 'temporarily_unavailable', 'server_error'].includes(value)
+    ? value
+    : 'provider_error'
+}
+
 async function exchange(env, fields) {
   const result = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: env.GOOGLE_DRIVE_CLIENT_ID,
       client_secret: env.GOOGLE_DRIVE_CLIENT_SECRET,
       ...fields,
-    }),
+    }).toString(),
     signal: AbortSignal.timeout(10000),
     redirect: 'error',
   })
@@ -68,11 +78,12 @@ async function exchange(env, fields) {
   if (!result.ok) {
     if (data.error === 'invalid_grant')
       return null
-    throw new Error('Drive authorization unavailable')
+    throw new GrantError(providerError(data.error))
   }
-  if (typeof data.access_token !== 'string' || !data.access_token || !Number.isFinite(data.expires_in) || data.expires_in <= 0
-    || (data.scope !== undefined && data.scope !== scope))
-    throw new Error('Unexpected Drive grant')
+  if (typeof data.access_token !== 'string' || !data.access_token || !Number.isFinite(data.expires_in) || data.expires_in <= 0)
+    throw new GrantError('invalid_token_response')
+  if (data.scope !== undefined && data.scope !== scope)
+    throw new GrantError('scope_mismatch')
   return data
 }
 
@@ -81,7 +92,12 @@ export async function onRequest({ request, params, env }) {
   const { origin } = url
   const { action } = params
   const callback = `${origin}/api/drive/callback`
-  const finish = (outcome, cookies = []) => response(303, null, [cookie(flowName, '', 0), ...cookies], `${origin}/setting?drive=${outcome}`)
+  function finish(outcome, reason, cookies = []) {
+    const redirect = response(303, null, [cookie(flowName, '', 0), ...cookies], `${origin}/setting?drive=${outcome}`)
+    if (reason)
+      redirect.headers.set('X-C2Tab-Drive-Reason', reason)
+    return redirect
+  }
 
   if (!['connect', 'callback', 'token', 'disconnect'].includes(action))
     return response(404)
@@ -94,9 +110,15 @@ export async function onRequest({ request, params, env }) {
     return response(204, null, [cookie(sessionName, '', 0), cookie(flowName, '', 0)])
 
   try {
-    const bytes = decode64(env.GOOGLE_DRIVE_COOKIE_KEY || '')
+    let bytes
+    try {
+      bytes = decode64(env.GOOGLE_DRIVE_COOKIE_KEY || '')
+    }
+    catch {
+      throw new GrantError('configuration')
+    }
     if (!env.GOOGLE_DRIVE_CLIENT_ID || !env.GOOGLE_DRIVE_CLIENT_SECRET || bytes.length !== 32)
-      throw new Error('Missing Drive configuration')
+      throw new GrantError('configuration')
     const key = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt'])
     if (action === 'connect') {
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)))
@@ -118,17 +140,22 @@ export async function onRequest({ request, params, env }) {
     }
     if (action === 'callback') {
       const flow = await unseal(key, request, origin, flowName)
-      if (!flow || flow.state !== url.searchParams.get('state'))
-        return finish('error')
-      if (url.searchParams.get('error') === 'access_denied')
-        return finish('denied')
+      if (!flow)
+        return finish('error', 'missing_or_invalid_flow_cookie')
+      if (flow.state !== url.searchParams.get('state'))
+        return finish('error', 'state_mismatch')
+      const rejected = url.searchParams.get('error')
+      if (rejected)
+        return finish(rejected === 'access_denied' ? 'denied' : 'error', providerError(rejected))
       const code = url.searchParams.get('code')
       if (!code)
-        return finish('error')
+        return finish('error', 'missing_code')
       const grant = await exchange(env, { grant_type: 'authorization_code', code, code_verifier: flow.verifier, redirect_uri: callback })
-      if (typeof grant?.refresh_token !== 'string' || !grant.refresh_token)
-        return finish('error')
-      return finish('connected', [await seal(key, origin, sessionName, grant.refresh_token, sessionAge)])
+      if (!grant)
+        return finish('error', 'invalid_grant')
+      if (typeof grant.refresh_token !== 'string' || !grant.refresh_token)
+        return finish('error', 'missing_refresh_token')
+      return finish('connected', null, [await seal(key, origin, sessionName, grant.refresh_token, sessionAge)])
     }
 
     const refresh = await unseal(key, request, origin, sessionName)
@@ -143,7 +170,7 @@ export async function onRequest({ request, params, env }) {
       : []
     return response(200, { access_token: grant.access_token, expires_in: grant.expires_in }, cookies)
   }
-  catch {
-    return post ? response(503) : finish('error')
+  catch (error) {
+    return post ? response(503) : finish('error', error instanceof GrantError ? error.message : 'runtime_or_network')
   }
 }
