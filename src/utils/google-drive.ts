@@ -5,6 +5,7 @@ const scope = 'https://www.googleapis.com/auth/drive.appdata'
 const files = 'https://www.googleapis.com/drive/v2/files'
 const uploads = 'https://www.googleapis.com/upload/drive/v2/files'
 const filename = 'c2tab-backup.json'
+const metadataFields = 'fields=id,etag,modifiedDate'
 
 export class DriveError extends Error {
   constructor(readonly code: 'auth' | 'network' | 'conflict' | 'invalid' | 'config') {
@@ -107,6 +108,7 @@ export interface DriveBackup {
   id: string
   etag: string
   json: string
+  updatedAt?: number
 }
 
 async function request(token: string, url: URL | string, options: RequestInit = {}) {
@@ -128,10 +130,11 @@ async function request(token: string, url: URL | string, options: RequestInit = 
   return response
 }
 
-function metadata(item: { id?: unknown; etag?: unknown }) {
+function metadata(item: { id?: unknown; etag?: unknown; modifiedDate?: unknown }) {
   if (typeof item?.id !== 'string' || !item.id || typeof item.etag !== 'string' || !item.etag)
     throw new DriveError('invalid')
-  return { id: item.id, etag: item.etag }
+  const time = typeof item.modifiedDate === 'string' ? Date.parse(item.modifiedDate) : NaN
+  return { id: item.id, etag: item.etag, updatedAt: Number.isFinite(time) ? time : undefined }
 }
 
 // Drive v2 exposes the file ETag used by conditional updates.
@@ -156,7 +159,7 @@ export async function readDriveBackup(token: string): Promise<DriveBackup | null
       if (typeof id !== 'string' || !id)
         throw new DriveError('invalid')
       const file = `${files}/${encodeURIComponent(id)}`
-      const readMetadata = async () => metadata(await (await request(token, `${file}?fields=id,etag`)).json())
+      const readMetadata = async () => metadata(await (await request(token, `${file}?${metadataFields}`)).json())
       // Drive serves metadata and media as separate HTTP representations.
       const before = await readMetadata()
       const json = await (await request(token, `${file}?alt=media`)).text()
@@ -171,10 +174,9 @@ export async function readDriveBackup(token: string): Promise<DriveBackup | null
 }
 
 export async function saveDriveBackup(token: string, json: string, previous: DriveBackup | null): Promise<DriveBackup> {
-  const fields = 'fields=id,etag'
   let response: Response
   if (previous) {
-    response = await request(token, `${uploads}/${encodeURIComponent(previous.id)}?uploadType=media&${fields}`, {
+    response = await request(token, `${uploads}/${encodeURIComponent(previous.id)}?uploadType=media&${metadataFields}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'If-Match': previous.etag },
       body: json,
@@ -190,11 +192,12 @@ export async function saveDriveBackup(token: string, json: string, previous: Dri
     const boundary = `c2tab-${crypto.randomUUID()}`
     const info = JSON.stringify({ title: filename, mimeType: 'application/json', parents: [{ id: 'appDataFolder' }] })
     const body = [info, json].map(part => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${part}\r\n`).join('')
-    response = await request(token, `${uploads}?uploadType=multipart&${fields}`, {
+    response = await request(token, `${uploads}?uploadType=multipart&${metadataFields}`, {
       method: 'POST',
       headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
       body: `${body}--${boundary}--\r\n`,
     })
   }
-  return { ...metadata(await response.json()), json }
+  const file = metadata(await response.json())
+  return { ...file, json, updatedAt: file.updatedAt ?? Date.now() }
 }

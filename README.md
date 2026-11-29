@@ -7,9 +7,13 @@ A minimal start page for the AI era.
 
 [Open C2Tab](https://c2tab.com/)
 
-![C2Tab home page in light mode](public/img/index.png)
+![C2Tab home page in light mode, showing Backed up beside Settings](public/img/index.png)
+
+*Home with Google Drive backup enabled.*
 
 ![C2Tab preferences in light mode](public/img/settings.png)
+
+*Preferences on a fresh browser profile.*
 
 ## Features
 
@@ -56,6 +60,8 @@ npx playwright install --only-shell chromium webkit
 npm run check:browser
 npm run check:browser -- --browser=webkit
 ```
+
+The README screenshots use a fixed clock and English locale. The homepage connects to a simulated Google Drive backup. With Docker running, use `npm run screenshots:update` to capture both from a production build. CI runs `npm run check:screenshots` with the same Chromium image.
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
 

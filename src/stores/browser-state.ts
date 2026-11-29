@@ -1,6 +1,7 @@
 export interface DriveRevision {
   id: string
   etag: string
+  updatedAt?: number
 }
 
 export interface BrowserState {
@@ -42,8 +43,11 @@ function readRecord(value: unknown): BrowserState {
     const revision = value.driveRevision
     if (revision && typeof revision === 'object'
       && 'id' in revision && typeof revision.id === 'string'
-      && 'etag' in revision && typeof revision.etag === 'string')
+      && 'etag' in revision && typeof revision.etag === 'string') {
       record.driveRevision = { id: revision.id, etag: revision.etag }
+      if ('updatedAt' in revision && typeof revision.updatedAt === 'number' && Number.isFinite(new Date(revision.updatedAt).getTime()))
+        record.driveRevision.updatedAt = revision.updatedAt
+    }
   }
   return record
 }

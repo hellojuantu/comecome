@@ -41,9 +41,3 @@ body::-webkit-scrollbar {
     background-color: var(--control-hover-c);
   }
 }
-
-@media screen and (max-width: 640px) {
-  .mobile-container {
-    width: 100% !important;
-  }
-}
