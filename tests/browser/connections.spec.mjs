@@ -43,14 +43,12 @@ test('sharing and applying an agent catalog each require an action', async ({ pa
   const origin = `http://127.0.0.1:${server.address().port}`
   const catalogURL = `${origin}/api/c2tab/catalog`
   const readShared = async () => (await page.request.get(catalogURL)).json()
-  await page.addInitScript((initial) => {
-    if (sessionStorage.getItem('catalog-seeded'))
-      return
-    sessionStorage.setItem('catalog-seeded', 'yes')
-    localStorage.setItem('settings', JSON.stringify({ catalogSource: 'custom' }))
-    localStorage.setItem('cache', JSON.stringify(initial))
-  }, browserCatalog)
   try {
+    await page.goto(origin)
+    await writeBrowserState(page, {
+      catalog: JSON.stringify(browserCatalog),
+      settings: JSON.stringify({ catalogSource: 'custom' }),
+    })
     await page.goto(`${origin}/setting/connections`)
     await expect(page.getByRole('heading', { name: 'Local connections' })).toBeVisible()
     expect((await readShared()).catalog).toBeNull()

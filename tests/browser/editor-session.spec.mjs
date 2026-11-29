@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites } from './support/browser-state.mjs'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 const editorPath = '/setting/bookmarks'
 
@@ -32,13 +32,12 @@ test('a queued editor save stops further editing until the saved draft opens on 
 for (const existing of [false, true]) {
   test(`an editor opened during a queued quick save preserves the ${existing ? 'personal' : 'default'} draft and the new bookmark`, async ({ page }) => {
     if (existing) {
-      await page.addInitScript(() => {
-        if (!localStorage.getItem('cache')) {
-          localStorage.setItem('cache', JSON.stringify([
-            { id: 1, name: 'Inbox', groupList: [] },
-            { id: 2, name: 'Projects', groupList: [{ id: 3, name: 'Social', siteList: [{ id: 4, name: 'X', url: 'https://x.com/' }] }] },
-          ]))
-        }
+      await page.goto('/')
+      await writeBrowserState(page, {
+        catalog: JSON.stringify([
+          { id: 1, name: 'Inbox', groupList: [] },
+          { id: 2, name: 'Projects', groupList: [{ id: 3, name: 'Social', siteList: [{ id: 4, name: 'X', url: 'https://x.com/' }] }] },
+        ]),
       })
     }
     await page.goto(editorPath)
@@ -111,10 +110,9 @@ test('a failed editor save keeps the draft editable for retry', async ({ page })
 })
 
 test('deleting a category selects its previous neighbor or the first remaining category', async ({ page }) => {
-  await page.addInitScript(() => {
-    const categories = ['Everyday', 'Development', 'Design', 'Projects'].map((name, id) => ({ id, name, groupList: [] }))
-    localStorage.setItem('cache', JSON.stringify(categories))
-  })
+  const catalog = ['Everyday', 'Development', 'Design', 'Projects'].map((name, id) => ({ id, name, groupList: [] }))
+  await page.goto('/')
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog) })
   await page.goto(editorPath)
   const categories = page.getByRole('navigation', { name: 'Bookmark categories' })
   const selected = categories.getByRole('button', { pressed: true })

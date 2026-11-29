@@ -1,12 +1,14 @@
 import { devices, expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
-  await page.addInitScript(({ settings, additionalSites }) => {
-    localStorage.setItem('settings', JSON.stringify(settings))
-    localStorage.setItem('cache', JSON.stringify([{
+  await page.goto('/')
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }),
+    catalog: JSON.stringify([{
       id: 1,
       name: 'Work',
       groupList: [{
@@ -18,8 +20,8 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
           ...additionalSites,
         ],
       }],
-    }]))
-  }, { settings: { locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }, additionalSites })
+    }]),
+  })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
   await page.addInitScript(() => {

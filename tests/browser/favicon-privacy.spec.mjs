@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 test('a custom bookmark icon loads without sending the page address', async ({ page }) => {
   const referrers = []
@@ -11,19 +12,20 @@ test('a custom bookmark icon loads without sending the page address', async ({ p
   await new Promise(resolve => icons.listen(0, '127.0.0.1', resolve))
   try {
     const favicon = `http://127.0.0.1:${icons.address().port}/private.svg`
-    await page.addInitScript((iconUrl) => {
-      localStorage.setItem('settings', JSON.stringify({ catalogSource: 'custom' }))
-      localStorage.setItem('cache', JSON.stringify([{
+    await page.goto('/')
+    await writeBrowserState(page, {
+      settings: JSON.stringify({ catalogSource: 'custom' }),
+      catalog: JSON.stringify([{
         id: 1,
         name: 'Personal',
         groupList: [{
           id: 2,
           name: 'Private',
-          siteList: [{ id: 3, name: 'Private docs', url: 'https://docs.example/', favicon: iconUrl }],
+          siteList: [{ id: 3, name: 'Private docs', url: 'https://docs.example/', favicon }],
         }],
-      }]))
-    }, favicon)
-    await page.goto('/')
+      }]),
+    })
+    await page.reload()
     await expect(page.getByRole('link', { name: 'Private docs' })).toBeVisible()
     await expect.poll(() => referrers).toEqual([null])
   }

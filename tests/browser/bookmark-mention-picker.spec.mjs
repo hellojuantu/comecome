@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 const { data } = JSON.parse(readFileSync(new URL('../../src/preset.json', import.meta.url)))
 const groups = data.flatMap(category => category.groupList)
@@ -50,11 +51,12 @@ test('personal AI research links remain available alongside every ranked match',
     ...Array.from({ length: 10 }, (_, i) => ({ id: 4 + i, name: `Sources ${i}`, url: `https://sources.example/${i}` })),
     { id: 14, name: 'Sources', url: 'https://book.example/' },
   ]
-  await page.addInitScript((siteList) => {
-    localStorage.setItem('settings', JSON.stringify({ locale: 'en', catalogSource: 'custom' }))
-    localStorage.setItem('cache', JSON.stringify([{ id: 1, name: 'Personal', groupList: [{ id: 6000, name: 'AI', siteList }] }]))
-  }, sites)
   await page.goto('/')
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom' }),
+    catalog: JSON.stringify([{ id: 1, name: 'Personal', groupList: [{ id: 6000, name: 'AI', siteList: sites }] }]),
+  })
+  await page.reload()
   const input = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
   const options = page.getByRole('listbox').getByRole('option')
   await input.fill('@')
