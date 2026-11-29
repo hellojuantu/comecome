@@ -1,7 +1,8 @@
-import { providers } from '../types/launcher'
-import { destinations } from './search-launcher'
-import preset from '@/preset.json'
-import type { Category, Site } from '@/types'
+import preset from '../preset.json' with { type: 'json' }
+import { providers } from '../types/launcher.ts'
+import type { Category, Site } from '../types/site'
+import { destinations } from './search-launcher.ts'
+import { copySiteTree } from './site-tree.ts'
 
 export const PREVIEW_GROUPS = preset.previewGroups
 
@@ -53,5 +54,5 @@ export function dailyFeature(date: Date) {
 }
 
 export function copyBuiltInCatalog(): Category[] {
-  return JSON.parse(JSON.stringify(preset.data))
+  return copySiteTree(preset.data)
 }

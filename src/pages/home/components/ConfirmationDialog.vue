@@ -3,7 +3,13 @@ import { useId } from 'vue'
 import { NButton, NModal } from 'naive-ui'
 import { useSettingStore } from '@/stores/setting'
 
-defineProps<{ show: boolean; title: string; confirmLabel: string; busy: boolean }>()
+const { returnFocusTo } = defineProps<{
+  show: boolean
+  title: string
+  confirmLabel: string
+  busy: boolean
+  returnFocusTo?: HTMLButtonElement
+}>()
 const emit = defineEmits<{ cancel: []; confirm: [] }>()
 const { t } = useSettingStore()
 const descriptionId = useId()
@@ -21,17 +27,24 @@ const descriptionId = useId()
     :mask-closable="!busy"
     :close-on-esc="!busy"
     @update:show="emit('cancel')"
+    @after-leave="returnFocusTo?.focus()"
   >
     <div :id="descriptionId">
       <slot />
     </div>
     <template #action>
-      <NButton :disabled="busy" @click="emit('cancel')">
+      <NButton class="confirmation-action" :disabled="busy" @click="emit('cancel')">
         {{ t('取消', 'Cancel') }}
       </NButton>
-      <NButton type="error" :loading="busy" @click="emit('confirm')">
+      <NButton class="confirmation-action" type="error" :loading="busy" @click="emit('confirm')">
         {{ confirmLabel }}
       </NButton>
     </template>
   </NModal>
 </template>
+
+<style scoped>
+@media (pointer: coarse) {
+  .confirmation-action { min-height: 44px; }
+}
+</style>

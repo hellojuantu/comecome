@@ -3,7 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { syncChangeNotice } from '../drive-messages'
 import DriveSyncSettings from './DriveSyncSettings.vue'
 import ConfirmationDialog from './ConfirmationDialog.vue'
-import { readBackup } from '@/domain/backup'
+import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -11,6 +11,7 @@ import { useSiteStore } from '@/stores/site'
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
+const importButton = ref<HTMLButtonElement>()
 const fileInput = ref<HTMLInputElement | null>(null)
 const status = ref('')
 const pendingBackup = shallowRef<Backup | null>(null)
@@ -39,7 +40,7 @@ async function restore() {
 async function exportFile() {
   let json: string
   try {
-    json = JSON.stringify(await siteStore.readSavedBackup())
+    json = writeBackup(await siteStore.readSavedBackup())
   }
   catch {
     status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
@@ -84,7 +85,7 @@ async function importFile() {
         <button type="button" @click="exportFile">
           {{ t('导出 JSON', 'Export JSON') }}
         </button>
-        <button type="button" :disabled="busy" @click="fileInput?.click()">
+        <button ref="importButton" type="button" :disabled="busy" @click="fileInput?.click()">
           {{ t('导入 JSON', 'Import JSON') }}
         </button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
@@ -98,6 +99,7 @@ async function importFile() {
       :title="t('恢复备份？', 'Restore backup?')"
       :confirm-label="t('恢复', 'Restore')"
       :busy="busy"
+      :return-focus-to="importButton"
       @cancel="pendingBackup = null"
       @confirm="restore"
     >

@@ -6,7 +6,7 @@ The homepage, editor, and WebMCP tools use one catalog. They show the built-in c
 
 `src/domain/settings.ts` owns preference defaults, option IDs, labels, and palette values. Preferences, saved state, and backup readers use the same choices. Missing preferences take their defaults. The backup reader rejects a supplied value that normalization would change.
 
-`AppProvider` reads the saved color mode and follows the system only in automatic mode. This prevents a system change from overriding an explicit choice, which could happen when the two modes were persisted separately. The palette colors homepage accents. Editor and backup controls use neutral surfaces, borders, and focus indicators.
+The settings store resolves dark appearance for the app shell and launcher. It follows the system only in automatic mode. This prevents a system change from overriding an explicit choice, which could happen when the two modes were persisted separately. The palette colors homepage accents. Editor and backup controls use neutral surfaces, borders, and focus indicators.
 
 ## Home and settings
 
@@ -46,13 +46,13 @@ The browser keeps the saved catalog and preferences in one IndexedDB record. An 
 
 In Linux WebKit, a second tab could still read stale `localStorage` after a Web Lock changed owners. IndexedDB now reads, checks, and writes the record in the same transaction. A preference save applies changed fields to the current record. An editor save compares the revision captured when editing started. WebMCP and manual export read committed state.
 
-Version 2 JSON backups allow partial preferences and repeated numeric IDs. Drive snapshots require complete preferences and unique IDs per record kind. The Drive writer derives the old source field so tabs still running the previous release can read version 2 files. Both formats validate the catalog with the same tree decoder. Manual export contains the saved catalog and preferences, with `data: null` when the browser still uses the built-in catalog. Catalog-only reads can still work if stored preferences are damaged.
+Version 2 JSON backups allow partial preferences and repeated numeric IDs. Drive snapshots require complete preferences and unique IDs per record kind. Version 2 writers derive the source field from the saved catalog. This keeps exported backups, browser state, and Drive snapshots readable by the previous release. Both formats validate the catalog with the same tree decoder. Manual export contains the saved catalog and preferences, with `data: null` when the browser still uses the built-in catalog. Catalog-only reads can still work if stored preferences are damaged.
 
 New categories, groups, and bookmarks use random safe integers checked against the local catalog, which lets disconnected devices allocate IDs independently. Existing IDs survive moves and renames. When a catalog with repeated IDs enters Drive sync, the duplicate occurrences get unique IDs while keeping their positions and content. In the UI, `CatalogList.vue` assigns render keys to record objects so manual backups with repeated IDs can still be edited and reordered.
 
 ## Google Drive sync
 
-A browser stores the last agreed file, its ETag, and its contents. A hash can tell whether something changed. The three-way merge needs the previous values to combine independent edits, so it uses the agreed, local, and current Drive snapshots.
+A browser stores the last agreed file, its ETag, and its contents. A hash can tell whether something changed. The three-way merge needs the previous values to combine independent edits, so it uses the agreed, local, and current Drive snapshots. A null catalog represents the built-in bookmarks in each snapshot. This gives independent first edits the same baseline as the visible homepage.
 
 If both devices edit the same field differently, the value currently saved in Drive wins. A concurrent edit keeps a bookmark that another device deleted. Unrelated changes, such as a rename on one device and a move on another, can both survive. C2Tab follows Chromium's choice of the saved remote value for competing edits. Firefox can compare individual bookmark ages, and C2Tab receives a modification time and revision for the whole Drive file. [Chromium bookmark reconciliation](https://chromium.googlesource.com/chromium/src/+/05fdb580cccd27c30d132ddae36e4fdd412a0837/components/sync_bookmarks/bookmark_remote_updates_handler.cc#608) · [Firefox bookmark reconciliation](https://github.com/mozilla-firefox/firefox/blob/f6fd4acd62d41edb115e8ba4c55660d241a67d5d/third_party/rust/dogear/src/merge.rs#L1022-L1045)
 

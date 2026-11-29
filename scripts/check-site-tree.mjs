@@ -121,6 +121,7 @@ const reorderedKeys = JSON.parse(JSON.stringify(sync), (_, value) => {
 })
 assert.equal(serializeDriveSnapshot(reorderedKeys), serializeDriveSnapshot(sync))
 assert.deepEqual(readDriveSnapshot(serializeDriveSnapshot(sync)), sync)
+assert.equal(JSON.parse(serializeDriveSnapshot(sync)).settings.catalogSource, 'custom')
 assert.equal(prepareSyncCatalog(sync.data), sync.data)
 assert.notEqual(prepareSyncCatalog(inputCatalog)[0].groupList[0].siteList[1].id, syncedSites[1].id)
 

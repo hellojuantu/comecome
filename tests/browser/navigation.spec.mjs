@@ -177,7 +177,7 @@ test('a backup exported in an older tab includes the latest saved catalog and pr
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export JSON' }).click()
   const data = JSON.parse(await readFile(await (await download).path(), 'utf8'))
-  expect(data.settings).not.toHaveProperty('catalogSource')
+  expect(data.settings.catalogSource).toBe('custom')
   expect(data.data.flatMap(category => category.groupList).flatMap(group => group.siteList))
     .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
 })
@@ -293,15 +293,36 @@ async function importBackup(page, backup) {
 }
 
 test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.text
+    File.prototype.text = async function () {
+      await new Promise(resolve => setTimeout(resolve, 150))
+      return read.call(this)
+    }
+  })
   await page.goto('/setting')
   const original = await exportBackup(page)
-  const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean', defaultProvider: 'perplexity' } }
-  await importBackup(page, backup)
+  const backup = {
+    ...original,
+    data: [{ id: 1, name: 'Restored', groupList: [] }],
+    settings: { ...original.settings, catalogSource: 'custom', theme: 'VastOcean', defaultProvider: 'perplexity' },
+  }
+  const trigger = page.getByRole('button', { name: 'Import JSON', exact: true })
+  await trigger.focus()
+  const chooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('Enter')
+  await (await chooser).setFiles({
+    name: 'custom-catalog.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  })
   const dialog = page.getByRole('dialog', { name: 'Restore backup?' })
   await expect(dialog).toHaveAccessibleDescription(/0 total/)
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+  expect(original.settings.catalogSource).toBe('global')
   expect(await exportBackup(page)).toEqual(original)
 
   await failNextStorageWrite(page)

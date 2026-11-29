@@ -121,10 +121,15 @@ const options = computed<Option[]>(() => {
 const vGridIcon: FunctionDirective<HTMLCanvasElement, HTMLImageElement> = (canvas, { value: image, oldValue }) => {
   if (image === oldValue)
     return
-  const scale = (18 * window.devicePixelRatio) / Math.max(image.naturalWidth, image.naturalHeight)
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+  // Let the grid repaint SVGs for the new color scheme before copying them.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!canvas.isConnected)
+      return
+    const scale = (18 * window.devicePixelRatio) / Math.max(image.naturalWidth, image.naturalHeight)
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+  }))
 }
 
 const selected = computed(() => options.value[selectedIndex.value])
@@ -328,7 +333,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
         >
           <span v-if="item.kind !== 'query'" class="option-icon" aria-hidden="true">
             <img v-if="item.kind === 'mention' && typeof item.icon === 'string'" :src="item.icon" alt="" loading="lazy" width="18" height="18">
-            <canvas v-else-if="item.kind === 'mention' && typeof item.icon === 'object'" v-grid-icon="item.icon" />
+            <canvas v-else-if="item.kind === 'mention' && typeof item.icon === 'object'" :key="settings.isDark ? 'dark' : 'light'" v-grid-icon="item.icon" />
             <span v-else-if="item.kind === 'mention'" i-carbon:bookmark />
             <span v-else-if="item.kind === 'addBookmark'" i-carbon:bookmark-add />
             <span v-else i-carbon:settings />

@@ -81,6 +81,23 @@ for (const width of [1440, 320]) {
   })
 }
 
+test.describe('touch confirmation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } })
+
+  test('both confirmation actions have a full-height tap target', async ({ page }) => {
+    await page.goto('/setting')
+    await page.getByRole('button', { name: 'Restore defaults' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
+    const cancel = dialog.getByRole('button', { name: 'Cancel' })
+    for (const button of [cancel, dialog.getByRole('button', { name: 'Restore', exact: true })]) {
+      await expect(button).toBeInViewport({ ratio: 1 })
+      expect(await button.evaluate(element => element.offsetHeight)).toBeGreaterThanOrEqual(44)
+    }
+    await cancel.tap()
+    await expect(dialog).toBeHidden()
+  })
+})
+
 test('dismissing restore keeps the saved catalog and preferences, accepting resets both', async ({ page }) => {
   await page.goto('/setting/bookmarks')
   await page.getByRole('button', { name: 'X', exact: true }).click()

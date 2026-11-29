@@ -241,7 +241,8 @@ test('Google receives a typed prefix without opening a matching built-in bookmar
   expect(context.pages()).toEqual([page])
 })
 
-test('the bookmark menu reuses grid icons without fetching icons for search', async ({ page }) => {
+test('the bookmark menu reuses grid icons without fetching icons for search', async ({ page, browserName }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
   const requests = []
   await page.route(url => url.href.includes('private-icon.example'), (route) => {
     requests.push(route.request().url())
@@ -254,13 +255,13 @@ test('the bookmark menu reuses grid icons without fetching icons for search', as
     return route.fulfill({
       contentType: 'image/svg+xml',
       headers: { 'cache-control': 'no-store' },
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#ef0780"/></svg>',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><style>rect{fill:#ef0780}@media(prefers-color-scheme:dark){rect{fill:#0050ff}}</style><rect width="32" height="32"/></svg>',
     })
   })
   await page.goto('/')
   const folder = (id, name, ...siteList) => ({ id, name, groupList: [{ id, name, siteList }] })
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en' }),
+    settings: JSON.stringify({ locale: 'en', iconStyle: 'Vivid' }),
     catalog: JSON.stringify([
       folder(1, 'Work', { id: 3, name: 'Vercel', url: 'https://vercel.com/' }, { id: 5, name: 'Shared site', url: 'https://shared.example/' }),
       folder(2, 'Other', { id: 4, name: 'Private Atlas', url: 'https://private-icon.example/', favicon: 'https://private-icon.example/icon.png' }),
@@ -273,13 +274,22 @@ test('the bookmark menu reuses grid icons without fetching icons for search', as
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@')
   const custom = choices.filter({ hasText: 'Shared site' }).locator('.option-icon')
-  const screenshot = PNG.sync.read(await custom.screenshot({ scale: 'css' }))
-  const center = 4 * (Math.floor(screenshot.height / 2) * screenshot.width + Math.floor(screenshot.width / 2))
-  expect([...screenshot.data.subarray(center, center + 3)]).toEqual([239, 7, 128])
+  async function centerColor(locator) {
+    const screenshot = PNG.sync.read(await locator.screenshot({ scale: 'css' }))
+    const center = 4 * (Math.floor(screenshot.height / 2) * screenshot.width + Math.floor(screenshot.width / 2))
+    return [...screenshot.data.subarray(center, center + 3)]
+  }
+  expect(await centerColor(custom)).toEqual([239, 7, 128])
   await expect(choices.filter({ hasText: 'Private Atlas' }).locator('.option-icon')).toBeVisible()
   const bundled = choices.filter({ hasText: 'Vercel' }).locator('img')
   await expect(bundled).toHaveAttribute('src', /^\/site\//)
   await expect.poll(() => bundled.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  await input.fill('@shared')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  if (browserName === 'chromium')
+    await expect.poll(() => centerColor(gridIcon)).toEqual([0, 80, 255])
+  await expect.poll(() => centerColor(custom)).toEqual(await centerColor(gridIcon))
   expect(gridRequests).toBe(1)
   expect(requests).toEqual([])
 })

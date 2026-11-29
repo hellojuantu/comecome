@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
 import type { Backup, BackupFormat } from '@/domain/backup'
-import { decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
+import { backupV2Settings, decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
 import type { DriveBackup, DriveIntent } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -21,6 +21,15 @@ function decodeSettings(raw: string | null) {
 
 function storedSettings(raw: string | null): unknown {
   return raw === null ? normalizeSettings() : parseStoredJson<unknown>(raw)
+}
+
+function serializeSettings(settings: Settings, catalog: string | null) {
+  return JSON.stringify(backupV2Settings(settings, catalog !== null))
+}
+
+function snapshotFields(data: Category[] | null, settings: Settings) {
+  const catalog = data === null ? null : JSON.stringify(data)
+  return { catalog, settings: serializeSettings(settings, catalog) }
 }
 
 function storedCatalog(raw: string | null): unknown {
@@ -115,8 +124,8 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write((current) => {
       if (current.catalog !== expectedRevision)
         return { result: false }
-      localBackupSnapshot(current, 'manual')
-      return { result: true, next: { ...current, catalog: JSON.stringify(catalog) } }
+      const { settings } = localBackupSnapshot(current, 'manual')
+      return { result: true, next: { ...current, ...snapshotFields(catalog, settings) } }
     })
   }
 
@@ -125,14 +134,14 @@ export const useSavedStateStore = defineStore('saved-state', () => {
       const backup = localBackupSnapshot(current, 'manual')
       const catalog = backup.data ?? copyBuiltInCatalog()
       const result = addQuickSite(catalog, site)
-      return { result, next: typeof result === 'number' ? { ...current, catalog: JSON.stringify(catalog) } : undefined }
+      return { result, next: typeof result === 'number' ? { ...current, ...snapshotFields(catalog, backup.settings) } : undefined }
     })
   }
 
   function restoreSavedState(catalog: Category[] | undefined, preferences: Settings) {
     return write(current => ({
       result: undefined,
-      next: { ...current, catalog: catalog ? JSON.stringify(catalog) : null, settings: JSON.stringify(normalizeSettings(preferences)) },
+      next: { ...current, ...snapshotFields(catalog ?? null, normalizeSettings(preferences)) },
     }))
   }
 
@@ -140,7 +149,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write((current) => {
       const settings = readBackupSettings(storedSettings(current.settings))
       const next = normalizeSettings({ ...settings, ...changes })
-      return { result: undefined, next: { ...current, settings: JSON.stringify(next) } }
+      return { result: undefined, next: { ...current, settings: serializeSettings(next, current.catalog) } }
     })
   }
 
@@ -159,8 +168,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write((current) => {
       if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
         return { result: false }
-      const catalog = backup.data === null ? null : JSON.stringify(backup.data)
-      const settings = JSON.stringify(backup.settings)
+      const { catalog, settings } = snapshotFields(backup.data, backup.settings)
       if (!current.drivePending && current.catalog === catalog && current.settings === settings
         && sameDriveRevision(current.driveRevision, file) && current.driveRevision?.updatedAt === file?.updatedAt)
         return { result: true }

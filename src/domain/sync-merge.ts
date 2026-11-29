@@ -1,5 +1,6 @@
 import type { Category, Group, Site } from '../types/site'
 import type { Backup } from './backup'
+import { copyBuiltInCatalog } from './preset.ts'
 import { mergeOrder } from './sync-order.ts'
 
 type Named = Pick<Category, 'id' | 'name' | 'enName'>
@@ -13,7 +14,7 @@ type Entry = { parent: string } & (
 
 const root = 'catalog'
 
-function indexTree(backup: Backup) {
+function indexTree(catalog: Category[]) {
   const entries = new Map<string, Entry>()
   const children = new Map<string, string[]>()
   function add(entry: Entry) {
@@ -26,7 +27,7 @@ function indexTree(backup: Backup) {
       children.set(entry.parent, [key])
     return key
   }
-  for (const { groupList, ...category } of backup.data ?? []) {
+  for (const { groupList, ...category } of catalog) {
     const categoryKey = add({ kind: 'category', item: category, parent: root })
     for (const { siteList, ...group } of groupList) {
       const groupKey = add({ kind: 'group', item: group, parent: categoryKey })
@@ -133,9 +134,10 @@ export function mergeBackups(base: Backup, local: Backup, cloud: Backup): Backup
   if (equal(base.data, cloud.data))
     return { ...local, settings }
 
-  const original = indexTree(base)
-  const left = indexTree(local)
-  const right = indexTree(cloud)
+  const builtIn = copyBuiltInCatalog()
+  const original = indexTree(base.data ?? builtIn)
+  const left = indexTree(local.data ?? builtIn)
+  const right = indexTree(cloud.data ?? builtIn)
   const localChanges = changedSubtrees(original, left)
   const cloudChanges = changedSubtrees(original, right)
   const entries = new Map<string, Entry>()
@@ -174,5 +176,5 @@ export function mergeBackups(base: Backup, local: Backup, cloud: Backup): Backup
     return { ...entries.get(category)!.item, groupList }
   })
   const hasCatalog = mergeValue(base.data !== null, local.data !== null, cloud.data !== null)
-  return { version: 2, data: (data.length || hasCatalog) ? data : null, settings }
+  return { version: 2, data: (!hasCatalog && equal(data, builtIn)) ? null : data, settings }
 }

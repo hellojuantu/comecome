@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { copyBuiltInCatalog } from '../src/domain/preset.ts'
 import { mergeBackups } from '../src/domain/sync-merge.ts'
 import { normalizeSettings } from '../src/domain/settings.ts'
 
@@ -154,6 +155,34 @@ test('single-device reordering keeps leading, interior and trailing additions fr
   permute(cloud, 4, 1, 5, 2, 3, 6)
   for (const [a, b] of [[local, cloud], [cloud, local]])
     assert.deepEqual(ids(mergeBackups(base, a, b)), [3, 6, 4, 1, 5, 2])
+})
+
+test('independent first edits preserve the starter rename and deletion alongside a new bookmark', () => {
+  const base = { ...backup(), data: null }
+  const added = backup(...copyBuiltInCatalog())
+  const edited = backup(...copyBuiltInCatalog())
+  const [unchanged, removed] = sites(edited)
+  unchanged.name = 'My bookmark name'
+  sites(edited).splice(1, 1)
+  sites(added).push(site(-20))
+  for (const [a, b] of [[added, edited], [edited, added]]) {
+    const merged = mergeBackups(base, a, b)
+    assert.equal(sites(merged).find(bookmark => bookmark.id === unchanged.id)?.name, 'My bookmark name')
+    assert.equal(sites(merged).some(bookmark => bookmark.id === removed.id), false)
+    assert.deepEqual(sites(merged).find(bookmark => bookmark.id === -20), site(-20))
+  }
+})
+
+test('restoring defaults preserves an independent new bookmark from the other device', () => {
+  const base = backup(...copyBuiltInCatalog())
+  sites(base)[0].name = 'Old bookmark name'
+  const restored = { ...backup(), data: null }
+  const added = structuredClone(base)
+  sites(added).push(site(-20))
+  const expected = backup(...copyBuiltInCatalog())
+  sites(expected).push(site(-20))
+  for (const [a, b] of [[restored, added], [added, restored]])
+    assert.deepEqual(mergeBackups(base, a, b), expected)
 })
 
 test('a fresh device adopts a populated account, preserving independent non-default settings', () => {

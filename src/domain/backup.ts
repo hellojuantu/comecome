@@ -84,10 +84,20 @@ export function readDriveFile(json: string) {
   return { backup: decodeBackup(raw, 'sync'), writes }
 }
 
+export function backupV2Settings(settings: Settings, hasCatalog: boolean) {
+  return { ...settings, catalogSource: hasCatalog ? 'custom' : 'global' }
+}
+
+function backupV2(backup: Backup) {
+  return { ...backup, settings: backupV2Settings(backup.settings, backup.data !== null) }
+}
+
+export function writeBackup(backup: Backup): string {
+  return JSON.stringify(backupV2(backup))
+}
+
 export function writeDriveFile(backup: Backup, syncWrites: Record<string, string>): string {
-  // Older open tabs still require this field in a version 2 Drive file.
-  const settings = { ...backup.settings, catalogSource: backup.data === null ? 'global' : 'custom' }
-  return JSON.stringify({ ...backup, settings, syncWrites })
+  return JSON.stringify({ ...backupV2(backup), syncWrites })
 }
 
 // Manual imports can repeat IDs. Assign each occurrence an identity when committing it to a synced catalog.
@@ -106,7 +116,7 @@ export function createBackupSnapshot(catalog: Category[] | undefined, settings: 
 }
 
 export function serializeDriveSnapshot(backup: Backup): string {
-  return JSON.stringify(backup, (_key, value: unknown) => {
+  return JSON.stringify(backupV2(backup), (_key, value: unknown) => {
     if (!isRecord(value))
       return value
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
