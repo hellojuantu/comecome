@@ -8,8 +8,12 @@
   --muted: #606060;
 }
 
+.page-header {
+  box-shadow: 0 1px color-mix(in srgb, currentColor 16%, transparent);
+}
+
 main {
-  max-width: 46rem;
+  width: min(100%, var(--page-content-max-width));
   margin: 2.5rem auto 4rem;
   overflow-wrap: anywhere;
 }

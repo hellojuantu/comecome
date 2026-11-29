@@ -1,3 +1,5 @@
+:root { --page-content-max-width: 1050px; }
+
 .page-frame {
   box-sizing: border-box;
   width: 92%;
@@ -11,7 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: min(100%, 1050px);
+  width: min(100%, var(--page-content-max-width));
   margin: 0 auto 20px;
 }
 
