@@ -1,6 +1,6 @@
 import { glob, readFile } from 'node:fs/promises'
 
-for await (const file of glob(['*.md', 'docs/**/*.md', 'tests/fixtures/*-preview.mjs'])) {
+for await (const file of glob(['*.md', 'docs/**/*.md', 'public/**/*.md', 'tests/fixtures/*-preview.mjs'])) {
   const markdown = file.endsWith('.md')
   const lines = (await readFile(file, 'utf8')).split('\n')
   let fence = ''
