@@ -7,6 +7,7 @@ async function rename(page, from, to) {
   await page.getByRole('button', { name: from, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit bookmark' })
   await dialog.getByPlaceholder('Name', { exact: true }).fill(to)
+  await expect(dialog).toHaveCSS('opacity', '1')
   await dialog.getByRole('button', { name: 'Apply' }).click()
 }
 
