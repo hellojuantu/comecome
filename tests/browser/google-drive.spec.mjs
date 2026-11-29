@@ -654,6 +654,40 @@ persistentTest.describe('persistent Drive backup', () => {
     }
   })
 
+  persistentTest('returning from Google authorization respects a newer pause in another tab', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const peer = await context.newPage()
+    await peer.goto(driveOrigin)
+    await pauseFromHome(peer)
+    await page.goto(driveOrigin)
+
+    // Leave this tab at consent while the other tab changes the sync setting.
+    await page.route('**/api/drive/token', route => route.fulfill({ status: 401, json: {} }), { times: 1 })
+    await page.route('**/api/drive/connect', route => route.fulfill({
+      contentType: 'text/html', body: '<a href="/api/drive/connect">Complete authorization</a>',
+    }), { times: 1 })
+    await (await openRecoveryAction(page)).click()
+    const finish = page.getByRole('link', { name: 'Complete authorization' })
+    await expect(finish).toBeVisible()
+    await driveButton(peer, 'Resume syncing').click()
+    await pauseFromHome(peer)
+    const requests = drive.requests
+
+    await finish.click()
+    await expect(driveButton(page, 'Disconnect')).toBeVisible()
+    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+    await expect(driveButton(page, 'Sync paused')).toBeVisible()
+    const resume = await openRecoveryAction(page)
+    expect((await readBrowserState(page)).driveStatus).toBe('paused')
+    expect(drive.requests).toBe(requests)
+    await resume.click()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(driveButton(peer, 'Synced')).toBeVisible()
+    expect(device.consents).toBe(2)
+  })
+
   persistentTest('opening the homepage next day resumes automatically and renews before later saves', async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context)
     const device = await authorizeDevice(context)
