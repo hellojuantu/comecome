@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { startTestServer } from '../support/http-server.mjs'
-import { failNextStorageWrite, writeBrowserState } from './support/browser-state.mjs'
+import { failNextStorageWrite, readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
@@ -206,6 +206,12 @@ for (const width of [639, 640]) {
     await page.clock.resume()
     const expected = width === 640 ? [original[1], original[0], ...original.slice(2)] : original
     await expect(names).toHaveText(expected)
+    if (width === 640) {
+      await expect.poll(async () => {
+        const { catalog } = await readBrowserState(page)
+        return catalog && JSON.parse(catalog)[0].groupList[0].siteList.map(site => site.name)
+      }).toEqual(expected)
+    }
     await page.reload()
     await expect(names).toHaveText(expected)
   })
