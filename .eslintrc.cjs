@@ -29,7 +29,7 @@ module.exports = {
       rules: restrictStorage(legacyStorage, ['indexedDB', 'Use tests/browser/support/browser-state.mjs.']),
     },
     {
-      files: ['tests/{browser,fixtures}/**/*.mjs', 'companion/**/*.test.mjs'],
+      files: ['tests/{browser,fixtures}/**/*.mjs'],
       rules: {
         'no-restricted-imports': ['error', {
           paths: ['http', 'node:http'].map(name => ({
@@ -37,11 +37,6 @@ module.exports = {
             importNames: ['createServer', 'Server', 'default'],
             message: 'Use startTestServer from tests/support/http-server.mjs.',
           })),
-          patterns: [{
-            group: ['**/server.mjs'],
-            importNames: ['startCompanion'],
-            message: 'Use startTestCompanion from tests/support/http-server.mjs.',
-          }],
         }],
       },
     },

@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { MAX_BOOKMARK_FILE_BYTES, parseBrowserBookmarks } from '../bookmark-import'
-import { LocalCompanionError, getLocalModelProvider, isLocalCompanionOrigin, requestBookmarkSuggestions } from '../local-companion'
 import BookmarkReviewPanel from './BookmarkReviewPanel.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import { modelBookmarks, previewDuplicates, previewImport, previewOrganization } from '@/domain/bookmark-review'
+import { previewDuplicates, previewImport } from '@/domain/bookmark-review'
 import type { BookmarkReview } from '@/domain/bookmark-review'
-import { MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, modelBookmarkBatches } from '@/domain/model-bookmark'
-import type { LocalModelProvider } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
@@ -17,45 +13,23 @@ const { t, bookmarkLabel } = settings
 const base = computed(() => sites.customCatalog ?? [])
 const fileInput = ref<HTMLInputElement>()
 const review = shallowRef<BookmarkReview>()
-const source = ref<'import' | 'local' | 'model'>('import')
+const source = ref<'import' | 'duplicates'>('import')
 const reviewTitle = computed(() => ({
   import: t('审阅导入', 'Review import'),
-  local: t('重复书签', 'Duplicate bookmarks'),
-  model: t('审阅整理建议', 'Review suggestions'),
+  duplicates: t('重复书签', 'Duplicate bookmarks'),
 })[source.value])
 const emptyMessage = computed(() => ({
   import: t('没有要导入的新书签或文件夹。', 'No new bookmarks or folders to import.'),
-  local: t('同一文件夹内没有完全相同的书签。', 'No exact duplicates in the same folder.'),
-  model: t('模型没有建议更改。', 'The model suggested no changes.'),
+  duplicates: t('同一文件夹内没有完全相同的书签。', 'No exact duplicates in the same folder.'),
 })[source.value])
 const importButton = ref<HTMLButtonElement>()
 const duplicatesButton = ref<HTMLButtonElement>()
-const modelButton = ref<HTMLButtonElement>()
 const titleElement = ref<HTMLHeadingElement>()
 const personalCount = computed(() => base.value.reduce((total, category) =>
   total + category.groupList.reduce((count, group) => count + group.siteList.length, 0), 0))
 const status = ref('')
 const pending = ref(false)
-const batch = ref(0)
-const provider = ref<LocalModelProvider | null>(null)
-const outgoing = computed(() => modelBookmarks(base.value, bookmarkLabel))
-const batches = computed(() => provider.value ? modelBookmarkBatches(outgoing.value) : [])
-const batchOptions = computed(() => batches.value.map(({ start, end }, value) => ({
-  value,
-  label: `${start + 1}–${end}`,
-})))
-const selectedBatch = computed(() => batches.value[batch.value])
-const selection = computed(() => {
-  const range = selectedBatch.value
-  return range ? outgoing.value.slice(range.start, range.end) : []
-})
-const eligible = computed(() => selectedBatch.value?.eligible ?? false)
 let generation = 0
-if (isLocalCompanionOrigin()) {
-  onMounted(async () => {
-    provider.value = await getLocalModelProvider()
-  })
-}
 
 function reset() {
   generation++
@@ -64,11 +38,7 @@ function reset() {
   status.value = ''
 }
 
-watch([base, () => settings.locale, batch], reset, { flush: 'sync' })
-watch(() => batches.value.length, (count) => {
-  if (count && batch.value >= count)
-    batch.value = 0
-})
+watch([base, () => settings.locale], reset, { flush: 'sync' })
 onBeforeUnmount(reset)
 
 function begin(next: typeof source.value) {
@@ -108,41 +78,8 @@ async function importHtml() {
 }
 
 function findDuplicates() {
-  begin('local')
+  begin('duplicates')
   review.value = previewDuplicates(base.value, bookmarkLabel)
-}
-
-async function organizeWithModel() {
-  const request = begin('model')
-  const bookmarks = selection.value
-  const confirmedProvider = provider.value
-  if (!confirmedProvider || !eligible.value || !isLocalCompanionOrigin())
-    return
-  pending.value = true
-  try {
-    const suggestions = await requestBookmarkSuggestions(bookmarks, confirmedProvider)
-    if (request !== generation)
-      return
-    review.value = previewOrganization(base.value, suggestions, bookmarkLabel)
-  }
-  catch (error) {
-    if (request === generation && error instanceof LocalCompanionError && error.code === 'model-changed') {
-      const updatedProvider = await getLocalModelProvider()
-      if (request === generation) {
-        provider.value = updatedProvider
-        status.value = updatedProvider
-          ? t('模型服务已更换。再次发送前，请确认哪个服务会收到这些书签。', 'The model provider changed. Check which service will receive your bookmarks before sending again.')
-          : t('模型整理暂不可用。所选书签未发送给模型。', 'Model suggestions are unavailable. The selected bookmarks were not sent to a model.')
-      }
-    }
-    else if (request === generation) {
-      status.value = t('无法获取整理建议。请检查本机模型服务后重试。', 'Could not get suggestions. Check the local model service and try again.')
-    }
-  }
-  finally {
-    if (request === generation)
-      pending.value = false
-  }
 }
 
 watch(review, async (next, previous) => {
@@ -150,7 +87,7 @@ watch(review, async (next, previous) => {
   if (next)
     titleElement.value?.focus()
   else if (previous)
-    ({ import: importButton, local: duplicatesButton, model: modelButton })[source.value].value?.focus()
+    ({ import: importButton, duplicates: duplicatesButton })[source.value].value?.focus()
 })
 
 async function apply() {
@@ -193,25 +130,6 @@ async function apply() {
           {{ t('查找重复书签', 'Find duplicates') }}
         </button>
       </div>
-      <details v-if="provider && batches.length" class="model">
-        <summary>{{ t('使用模型整理', 'Organize with a model') }}</summary>
-        <p>{{ provider === 'ollama' ? t('本机 Ollama 会收到这批书签的编号、名称和处理后的网址。', 'Ollama on this device will receive the IDs, titles and cleaned URLs of the selected bookmarks.') : t('本机服务会将这批书签的编号、名称和处理后的网址发送给 OpenAI。', 'Your local service will send OpenAI the IDs, titles and cleaned URLs of the selected bookmarks.') }}</p>
-        <label v-if="batches.length > 1" class="tool-field">
-          {{ t('要发送的书签', 'Bookmarks to send') }}
-          <AppSelect v-model="batch" :label="t('要发送的书签', 'Bookmarks to send')" :options="batchOptions" :disabled="pending" />
-        </label>
-        <ul>
-          <li v-for="site in selection" :key="site.id">
-            <strong>{{ site.title }}</strong> <span>{{ site.url }}</span>
-          </li>
-        </ul>
-        <button ref="modelButton" class="tool-button" type="button" :disabled="pending || !eligible" @click="organizeWithModel">
-          {{ t('发送并预览建议', 'Send and preview suggestions') }}
-        </button>
-        <p v-if="!eligible">
-          {{ t(`发送给模型的书签名称须为 1–${MODEL_BOOKMARK_TITLE_LIMIT} 个字符，网址最多 ${MODEL_BOOKMARK_URL_LIMIT} 个字符。`, `Bookmark titles must be 1–${MODEL_BOOKMARK_TITLE_LIMIT} characters and URLs up to ${MODEL_BOOKMARK_URL_LIMIT.toLocaleString('en-US')} characters.`) }}
-        </p>
-      </details>
     </div>
     <template v-if="review">
       <header class="tool-header">
@@ -235,11 +153,4 @@ async function apply() {
 .landing { display: grid; justify-items: start; gap: .75rem; }
 .tool-actions { margin-top: .5rem; }
 .tool-button [aria-hidden] { margin-inline-end: .45rem; }
-.model { width: 100%; margin-top: .8rem; border-top: 1px solid var(--tool-line); padding: 1rem 0; }
-.model summary { width: fit-content; color: var(--text-c-1); cursor: pointer; }
-.model p, .model label, .model ul { margin: .8rem 0; }
-.model .tool-field { width: fit-content; }
-.model ul { max-height: 13rem; overflow: auto; padding: 0; list-style: none; }
-.model li { display: grid; gap: .1rem; padding: .4rem 0; overflow-wrap: anywhere; }
-.model li span { color: var(--text-c-1); font-size: .8rem; }
 </style>

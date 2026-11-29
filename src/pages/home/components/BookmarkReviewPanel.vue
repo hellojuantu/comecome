@@ -13,9 +13,6 @@ const groups = computed(() => {
     duplicate: { label: t('移除重复书签', 'Remove duplicate copies'), icon: 'i-carbon-copy', rows: [] },
     folder: { label: t('新建文件夹', 'Create folders'), icon: 'i-carbon-folder', rows: [] },
     add: { label: t('添加书签', 'Add bookmarks'), icon: 'i-carbon-bookmark', rows: [] },
-    move: { label: t('移动书签', 'Move bookmarks'), icon: 'i-carbon-folder-move-to', rows: [] },
-    rename: { label: t('重命名书签', 'Rename bookmarks'), icon: 'i-carbon-edit', rows: [] },
-    tag: { label: t('添加标签', 'Add tags'), icon: 'i-carbon-tag', rows: [] },
   }
   for (const row of props.changes)
     byKind[row.kind].rows.push(row)
@@ -30,11 +27,7 @@ watch(() => props.changes, () => {
 }, { immediate: true })
 
 function detail(row: ReviewRow) {
-  if (row.kind === 'duplicate' || row.kind === 'add' || row.kind === 'folder')
-    return t(`位于 ${row.detail}`, `In ${row.detail}`)
-  if (row.kind === 'rename')
-    return t(`改为 ${row.detail}`, `To ${row.detail}`)
-  return row.detail
+  return t(`位于 ${row.detail}`, `In ${row.detail}`)
 }
 
 function toggle(kind: Kind) {

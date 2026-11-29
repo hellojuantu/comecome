@@ -8,9 +8,7 @@ import { parse } from 'vue/compiler-sfc'
 const args = process.argv.slice(2)
 const src = resolve(args.find(arg => arg !== '--dot') ?? fileURLToPath(new URL('../src/', import.meta.url)))
 const root = dirname(src)
-const companion = join(root, 'companion')
 const edge = join(root, 'functions')
-const runtimeDirs = { companion, edge }
 const browserFrameworks = new Set(['vue', 'pinia', 'vue-router', 'vuedraggable', 'naive-ui', '@vueuse/core'])
 const preset = join(src, 'preset.json')
 const presetOwner = join(src, 'domain/preset.ts')
@@ -34,8 +32,6 @@ function filesUnder(dir) {
 function layerOf(file) {
   if (file.startsWith(edge + sep))
     return 'edge'
-  if (file.startsWith(companion + sep))
-    return 'companion'
   const [top] = relative(src, file).split(sep)
   if (top === 'types')
     return 'types'
@@ -52,7 +48,6 @@ function layerOf(file) {
 
 const allow = {
   edge: new Set(['edge', 'domain', 'types']),
-  companion: new Set(['companion', 'domain', 'types']),
   types: new Set(['types']),
   domain: new Set(['types', 'domain']),
   utils: new Set(['types', 'utils']),
@@ -64,13 +59,12 @@ const allow = {
 function resolveImport(fromFile, spec) {
   const [pathname] = spec.split(/[?#]/, 1)
   const layer = layerOf(fromFile)
-  const runtimeDir = runtimeDirs[layer]
+  const isEdge = layer === 'edge'
   if (isBuiltin(pathname)) {
-    if (layer !== 'companion')
-      failures.push(`${relative(src, fromFile)} imports Node built-in ${spec}`)
+    failures.push(`${relative(src, fromFile)} imports Node built-in ${spec}`)
     return null
   }
-  if (runtimeDir && (pathname.startsWith('@/') || pathname.startsWith('/'))) {
+  if (isEdge && (pathname.startsWith('@/') || pathname.startsWith('/'))) {
     failures.push(`${relative(src, fromFile)} imports ${spec} through a Vite path. Use a relative import.`)
     return null
   }
@@ -87,19 +81,17 @@ function resolveImport(fromFile, spec) {
   else {
     const name = pathname.split('/').slice(0, pathname.startsWith('@') ? 2 : 1).join('/')
     const usesFramework = name.startsWith('@vue/') || browserFrameworks.has(name)
-    if (usesFramework && (runtimeDir || layer === 'domain' || layer === 'types'))
+    if (usesFramework && (isEdge || layer === 'domain' || layer === 'types'))
       failures.push(`${relative(src, fromFile)} imports browser framework ${spec}`)
     return null
   }
-  if (!target.startsWith(src + sep) && !(runtimeDir && target.startsWith(runtimeDir + sep))) {
-    failures.push(`${relative(src, fromFile)} imports ${spec} outside ${runtimeDir ? `${relative(root, runtimeDir)} and src` : 'src'}`)
+  if (!target.startsWith(src + sep) && !(isEdge && target.startsWith(edge + sep))) {
+    failures.push(`${relative(src, fromFile)} imports ${spec} outside ${isEdge ? 'functions and src' : 'src'}`)
     return null
   }
-  if (!runtimeDir && /\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
+  if (!isEdge && /\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
     return null
-  const candidates = layer === 'companion'
-    ? [target]
-    : [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
+  const candidates = [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
   const file = candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile())
   if (file)
     return file
@@ -188,10 +180,8 @@ function importSpecs(file) {
 }
 
 const files = filesUnder(src)
-for (const dir of [companion, edge]) {
-  if (existsSync(dir))
-    files.push(...filesUnder(dir).filter(file => !/\.test\.\w+$/.test(file)))
-}
+if (existsSync(edge))
+  files.push(...filesUnder(edge).filter(file => !/\.test\.\w+$/.test(file)))
 const graph = new Map(files.map(file => [file, new Set()]))
 
 for (const file of files) {
@@ -201,7 +191,7 @@ for (const file of files) {
       failures.push(`${relative(src, file)} imports preset.json directly. Use domain/preset.ts.`)
     if (target && graph.has(target))
       graph.get(file).add(target)
-    else if (target && ['companion', 'edge'].includes(layerOf(file)))
+    else if (target && layerOf(file) === 'edge')
       failures.push(`${relative(src, file)} imports ${spec} outside the production module graph`)
   }
 }

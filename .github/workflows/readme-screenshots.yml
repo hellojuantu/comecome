@@ -14,8 +14,7 @@ on:
       - 'scripts/readme-screenshots.*'
       - tests/support/http-server.mjs
       - tests/browser/support/google-drive.mjs
-      - companion/local-site.mjs
-      - companion/contract.mjs
+      - tests/support/static-site.mjs
       - .github/workflows/readme-screenshots.yml
   pull_request:
     paths: *capture-inputs
