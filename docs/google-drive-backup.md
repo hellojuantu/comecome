@@ -2,7 +2,9 @@
 
 Choose **Preferences → Sync and backups → Connect Google Drive** on each device and select the same Google account. C2Tab syncs custom bookmarks and preferences through one JSON file in its private Drive app folder. The file also stores a random write marker for each device that has saved changes. C2Tab uses these markers to recognize a completed upload if its response is lost. The browser sends changes directly to Google. Changes and deletions from a connected device can reach your other devices.
 
-C2Tab compares changes with the last version it synced. For example, if you move a bookmark on one device and rename it on another, both changes can appear together. Changing the same preference to different values needs a choice. Open **Sync conflicts** beside Settings, then **Resolve sync conflicts**. Choose **This device** or **Google Drive** for each item and select **Apply choices**. You can leave the page and return to the unresolved changes later.
+C2Tab merges ordinary edits automatically. Moving a bookmark on one device and renaming it on another keeps both changes. When two devices change the same field to different values, C2Tab keeps the saved Drive value. A deletion takes effect when the other copy is unchanged. Editing a bookmark on one device while deleting it on another preserves the edit.
+
+If the linked Drive file disappears or a different file takes its place, C2Tab pauses sync and keeps the bookmarks and preferences on this device. Open **Sync paused** on the homepage or visit Preferences. Choose **Reconnect Google Drive** to merge with the new file or recreate a missing file from this device.
 
 On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Select the sync status beside Settings to see the last cloud update. If Google requires your authorization again, choose **Reconnect Google Drive**.
 

@@ -2,13 +2,14 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { onBeforeRouteUpdate, useRouter } from 'vue-router'
 import { NButton, NModal, useMessage } from 'naive-ui'
-import { preferenceFields } from '../preference-fields'
 import SettingSelection from './SettingSelection.vue'
 import AiConnections from './AiConnections.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import SettingsContextAction from './SettingsContextAction.vue'
-import { normalizeSettings } from '@/domain/settings'
+import { providerOptions } from '@/domain/search-launcher'
+import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
+import type { SettingChoice } from '@/domain/settings'
 import type { Settings } from '@/types'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -67,25 +68,30 @@ async function restoreDefaults() {
   }
 }
 
-const sections = [
-  { id: 'appearance-heading', title: ['语言与外观', 'Language & appearance'], fields: ['locale', 'theme', 'siteStyle'] },
-  { id: 'links-heading', title: ['书签与链接', 'Bookmarks & links'], fields: ['defaultProvider', 'catalogSource', 'iconStyle'] },
-] as const
+function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
+  return items.map(item => ({ label: t(item.zh, item.en), value: item.value }))
+}
 </script>
 
 <template>
   <section class="preferences" :aria-label="t('偏好设置', 'Preferences')" :aria-busy="restoring" :inert="restoring">
     <div class="preference-groups">
-      <section v-for="section in sections" :key="section.id" :aria-labelledby="section.id">
-        <h2 :id="section.id">
-          {{ t(section.title[0], section.title[1]) }}
+      <section aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading">
+          {{ t('语言与外观', 'Language & appearance') }}
         </h2>
-        <SettingSelection
-          v-for="field in section.fields" :key="field" :model-value="preferences[field]"
-          :title="t(...preferenceFields[field].title)"
-          :options="preferenceFields[field].options.map(item => ({ value: item.value, label: t(item.zh, item.en) }))"
-          @update:model-value="save({ [field]: $event })"
-        />
+        <SettingSelection :model-value="preferences.locale" :title="t('界面语言', 'Interface language')" :options="choices(languageChoices)" @update:model-value="save({ locale: $event })" />
+        <SettingSelection :model-value="preferences.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeChoices)" @update:model-value="save({ theme: $event })" />
+        <SettingSelection :model-value="preferences.siteStyle" :title="t('明暗模式', 'Appearance')" :options="choices(appearanceChoices)" @update:model-value="save({ siteStyle: $event })" />
+      </section>
+
+      <section aria-labelledby="links-heading">
+        <h2 id="links-heading">
+          {{ t('书签与链接', 'Bookmarks & links') }}
+        </h2>
+        <SettingSelection :model-value="preferences.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" @update:model-value="save({ defaultProvider: $event })" />
+        <SettingSelection :model-value="preferences.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" @update:model-value="save({ catalogSource: $event })" />
+        <SettingSelection :model-value="preferences.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" @update:model-value="save({ iconStyle: $event })" />
       </section>
       <BackupSettings class="preference-tools" />
       <section class="preference-tools" aria-labelledby="ai-settings-heading">

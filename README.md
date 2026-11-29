@@ -25,7 +25,8 @@ A minimal start page for the AI era.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day with a rotating landscape photo.
 - Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
-- By default, C2Tab stores your bookmarks and preferences in your browser. Connect Google Drive on your devices to sync bookmarks and preferences. [Google Drive sync](docs/google-drive-backup.md) explains how to resolve conflicting edits. You can also export or import JSON backups.
+- By default, C2Tab stores your bookmarks and preferences in your browser. Connect Google Drive to sync edits automatically across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. You can also export or import JSON backups. [Google Drive sync guide](docs/google-drive-backup.md)
+  <br>连接 Google Drive 后，书签与偏好设置会在设备间自动同步。如果已关联的云端文件消失或被替换，同步会暂停，本机数据会保留。
 
 ## Models and agents
 

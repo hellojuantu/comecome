@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
+import { driveProblems } from '../drive-messages'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
 
@@ -20,9 +21,7 @@ const status = computed(() => {
     case 'connecting': return t('正在检查同步状态', 'Checking sync')
     case 'saving': return t('正在同步', 'Syncing')
     case 'retry': return t('同步失败', 'Sync failed')
-    case 'reconnect': return drive.problem === 'conflict'
-      ? t('同步冲突', 'Sync conflicts')
-      : t('同步已暂停', 'Sync paused')
+    case 'reconnect': return t('同步已暂停', 'Sync paused')
     default: return settingStore.driveUsed ? t('同步已暂停', 'Sync paused') : ''
   }
 })
@@ -30,7 +29,7 @@ function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
 }
-const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phase === 'disconnected')
+const canReconnect = computed(() => drive.problem === 'auth' || drive.problem === 'file-changed' || drive.phase === 'disconnected')
 </script>
 
 <template>
@@ -61,7 +60,8 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
           </time>
         </div>
         <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
-        <button v-if="needsAuthorization" type="button" @click="drive.connect()">
+        <span v-if="drive.problem === 'file-changed'">{{ t(...driveProblems['file-changed']) }}</span>
+        <button v-if="canReconnect" type="button" @click="drive.connect()">
           {{ t('重新连接 Google Drive', 'Reconnect Google Drive') }}
         </button>
         <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
@@ -70,8 +70,8 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
         <button v-else-if="drive.phase === 'reconnect' && drive.problem === 'network'" type="button" @click="drive.connect()">
           {{ t('重试连接', 'Retry connection') }}
         </button>
-        <RouterLink v-else-if="drive.phase === 'reconnect'" :to="drive.conflicts.length ? '/setting#drive-conflicts' : '/setting'" @click="showDetails = false">
-          {{ drive.problem === 'conflict' ? t('处理同步冲突', 'Resolve sync conflicts') : t('查看同步设置', 'Open sync settings') }}
+        <RouterLink v-else-if="drive.phase === 'reconnect'" to="/setting" @click="showDetails = false">
+          {{ t('查看同步设置', 'Open sync settings') }}
         </RouterLink>
       </div>
     </NPopover>
