@@ -6,6 +6,7 @@ import { useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
+import { confirmUserAction } from '@/utils/confirm-user-action'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
@@ -37,7 +38,7 @@ async function restore(backup: Backup) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  if (!active || !window.confirm(prompt))
+  if (!active || !confirmUserAction(prompt))
     return
   try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
@@ -100,7 +101,7 @@ async function transfer(action: 'save' | 'load') {
       if (json === undefined)
         return
       const saved = await saveCloudBackup(credentials, json, () =>
-        active && window.confirm(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
+        active && confirmUserAction(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
       status.value = saved ? t('已保存加密备份。', 'Encrypted backup saved.') : ''
     }
     else {
