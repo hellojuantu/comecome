@@ -71,7 +71,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   async function readConnectionBackup(active: Session, local: Awaited<ReturnType<typeof site.readSavedState>>, attempt: number) {
     const receipt = offlineDrive ? local.record.driveRevision : undefined
     let cached: { id: string; etag: string; digest: string; json: string } | undefined
-    if (receipt?.digest) {
+    if (receipt) {
       const json = writeBackup(local.catalog, local.settings)
       if (receipt.digest === await backupDigest(json))
         cached = { id: receipt.id, etag: receipt.etag, digest: receipt.digest, json }

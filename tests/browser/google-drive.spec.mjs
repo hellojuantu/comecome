@@ -318,25 +318,6 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(drive.uploads).toEqual(['POST', 'PUT', 'PUT', 'PUT'])
   })
 
-  persistentTest('legacy receipts download once and preserve the last backup time', async ({ page, context, driveOrigin }) => {
-    const drive = await stubDrive(context)
-    await authorizeDevice(context)
-    await createBackup(page, driveOrigin)
-    const { driveRevision } = await readBrowserState(page)
-    const { id, etag, updatedAt } = driveRevision
-    await writeBrowserState(page, { driveRevision: { id, etag, updatedAt } })
-    const before = drive.requests
-    await page.goto(driveOrigin)
-    await expect(driveButton(page, 'Backed up')).toBeVisible()
-    expect(drive.requests - before).toBe(3)
-    expect((await readBrowserState(page)).driveRevision.updatedAt).toBe(updatedAt)
-    const afterMigration = drive.requests
-    await page.reload()
-    await expect(driveButton(page, 'Backed up')).toBeVisible()
-    expect(drive.requests - afterMigration).toBe(1)
-    expect(drive.uploads).toEqual(['POST'])
-  })
-
   for (const cloud of ['unchanged', 'edited on another device', 'saved by another tab']) {
     persistentTest(`retry after a failed local receipt with a backup ${cloud}`, async ({ page, context, driveOrigin }) => {
       const drive = await stubDrive(context)
@@ -490,8 +471,8 @@ persistentTest.describe('persistent Drive backup', () => {
     const drive = await stubDrive(context)
     await authorizeDevice(context)
     await createBackup(page, driveOrigin)
-    const { id, etag, updatedAt } = (await readBrowserState(page)).driveRevision
-    await writeBrowserState(page, { driveRevision: { id, etag, updatedAt } })
+    const { driveRevision, settings } = await readBrowserState(page)
+    await writeBrowserState(page, { settings: JSON.stringify({ ...JSON.parse(settings), theme: 'VastOcean' }) })
 
     const returning = await context.newPage()
     const media = '**/drive/v2/files/*?alt=media'
@@ -514,7 +495,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect(driveButton(returning, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
     await expect(returning.getByLabel('Theme palette')).toHaveValue('EarlySpring')
     expect(drive.backup.settings.theme).toBe('EarlySpring')
-    expect(drive.putAttempts).toEqual([etag])
+    expect(drive.putAttempts).toEqual([driveRevision.etag])
   })
 
   for (const change of ['local bookmark', 'backed-up bookmark', 'external cloud edit']) {
