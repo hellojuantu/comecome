@@ -169,21 +169,21 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 </style>
 
 <style>
-.preference-tools .preference-row {
+.preferences .preference-row {
   display: grid;
   grid-template-columns: var(--preference-columns);
   align-items: center;
   gap: 14px;
   min-height: var(--preference-row-height);
+  font-size: 14px;
 }
 @container (max-width: 21rem) {
-  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
+  .preferences .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
 }
 .preference-tools h3 { margin: 0; font: inherit; }
 .preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .preference-tools button { font: inherit; font-size: 14px; color: inherit; }
-.preference-tools button { flex: 1 1 auto; min-height: 36px; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }
+.preference-tools button { flex: 1 1 auto; min-height: var(--control-min-height); border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }
 .preference-tools button:hover:enabled { background: var(--control-hover-c); }
-@media (pointer: coarse) { .preference-tools button { min-height: 44px; } }
 .preference-tools button:disabled { opacity: .5; cursor: default; }
 </style>

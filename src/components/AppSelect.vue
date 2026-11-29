@@ -62,7 +62,7 @@ select {
   appearance: none;
   width: 100%;
   min-width: 0;
-  min-height: 2.25rem;
+  min-height: var(--control-min-height);
   padding: .3rem 1.8rem .3rem .7rem;
   color: inherit;
   background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c));
@@ -93,14 +93,7 @@ select:disabled { cursor: default; opacity: .6; }
   .app-select:not(.compact) select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
 }
 @media (pointer: coarse) {
-  select, .selection-face { min-height: 2.75rem; }
-}
-@media (pointer: coarse) and (forced-colors: none) {
-  .app-select:not(.compact) select {
-    border-block: var(--select-touch-inset, 0px) solid transparent;
-    border-radius: .375rem / calc(.375rem + var(--select-touch-inset, 0px));
-    background-clip: padding-box;
-  }
+  .selection-face { min-height: 2.75rem; }
 }
 @media (forced-colors: active) {
   .app-select::after, .selection-face { display: none; }
