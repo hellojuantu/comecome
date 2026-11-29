@@ -172,10 +172,7 @@ onBeforeRouteUpdate(async (to, from) => {
     padding: 13px 12px 24px;
   }
 
-  .legal-links { display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--text-c-1); }
-.legal-links a { text-decoration: underline; text-underline-offset: .2em; }
-
-.start-tools {
+  .start-tools {
     margin: 14px auto 22px;
   }
 }
