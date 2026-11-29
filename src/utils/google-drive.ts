@@ -105,7 +105,7 @@ export async function readDriveBackup(token: string): Promise<DriveBackup | null
   url.search = new URLSearchParams({
     spaces: 'appDataFolder',
     q: `trashed = false and title = '${filename}'`,
-    fields: 'items(id,etag),nextPageToken',
+    fields: 'items(id),nextPageToken',
     orderBy: 'modifiedDate desc',
     maxResults: '1',
   }).toString()
@@ -117,9 +117,18 @@ export async function readDriveBackup(token: string): Promise<DriveBackup | null
     if (!Array.isArray(list.items))
       throw new DriveError('invalid')
     if (list.items.length) {
-      const item = metadata(list.items[0])
-      const response = await request(token, `${files}/${encodeURIComponent(item.id)}?alt=media`, { headers: { 'If-Match': item.etag } })
-      return { ...item, json: await response.text() }
+      const id = list.items[0]?.id
+      if (typeof id !== 'string' || !id)
+        throw new DriveError('invalid')
+      const file = `${files}/${encodeURIComponent(id)}`
+      const readMetadata = async () => metadata(await (await request(token, `${file}?fields=id,etag`)).json())
+      // Drive serves metadata and media as separate HTTP representations.
+      const before = await readMetadata()
+      const json = await (await request(token, `${file}?alt=media`)).text()
+      const after = await readMetadata()
+      if (before.etag !== after.etag)
+        throw new DriveError('conflict')
+      return { ...after, json }
     }
     page = list.nextPageToken
   } while (page)
