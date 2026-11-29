@@ -1,5 +1,5 @@
 import type { Category, Group, Site } from '../types/site'
-import { addCategory, addGroup, addSite, createSiteIdAllocator } from './site-tree'
+import { addCategory, addGroup, addSite, createSiteIdAllocator } from './site-tree.ts'
 
 export interface BookmarkPosition {
   category: number
@@ -14,8 +14,11 @@ interface Destination {
 }
 
 export class BookmarkToolError extends Error {
-  constructor(readonly code: 'invalid-input' | 'conflict' | 'editing', message: string) {
+  readonly code: 'invalid-input' | 'conflict' | 'editing'
+
+  constructor(code: BookmarkToolError['code'], message: string) {
     super(message)
+    this.code = code
   }
 }
 
