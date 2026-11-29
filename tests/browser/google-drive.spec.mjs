@@ -646,6 +646,42 @@ persistentTest.describe('persistent Drive backup', () => {
     expect((await readBrowserState(returning)).driveRevision.etag).toBe('"v4"')
     expect(drive.putAttempts).toEqual(['"v2"', '"v3"'])
   })
+
+  persistentTest('cancelling OAuth after the Drive file changes keeps the pause until reconnect succeeds', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context, existingBackup)
+    const device = await authorizeDevice(context)
+    await connectDevice(page, driveOrigin)
+    const original = await readBrowserState(page)
+    drive.fileId = 'replacement-after-consent'
+    drive.backup.data[0].groupList[0].siteList = [{ id: 13, name: 'Replacement note', url: 'https://replacement.example/' }]
+    drive.version++
+    const replacement = structuredClone(drive.backup)
+    const writesBeforePause = [...drive.uploads]
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const pause = page.getByText('Your Drive sync file changed. Your local data is safe.')
+    await expect(pause).toBeVisible()
+
+    device.authorized = false
+    await context.route('**/api/drive/connect', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<script>location.replace("/setting?drive=denied")</script>',
+    }), { times: 1 })
+    const reconnect = driveButton(page, 'Reconnect Google Drive')
+    await reconnect.click()
+    await expect(page.getByText('Google Drive authorization is required.')).toBeVisible()
+    await page.reload()
+    await expect(pause).toBeVisible()
+    expect(await readBrowserState(page)).toMatchObject({ catalog: original.catalog, driveRevision: original.driveRevision })
+    expect(drive.backup).toEqual(replacement)
+    expect(drive.uploads).toEqual(writesBeforePause)
+
+    await reconnect.click()
+    await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
+    const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
+    expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])
+    expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
+    await expect(pause).toHaveCount(0)
+  })
 })
 
 test('a timed-out upload cannot land after its local edit has been reverted', async ({ page, context, driveOrigin }) => {
