@@ -78,7 +78,8 @@ function readRecord(value: unknown): BrowserState {
   const { catalog, settings, driveStatus, driveClient, driveRevision, drivePending } = value
   if ((driveStatus === 'enabled' || driveStatus === 'file-changed') && hasText(driveClient) && (driveRevision === null || isRevision(driveRevision)) && (drivePending === null || isPending(drivePending)))
     return { catalog, settings, driveStatus, driveClient, driveRevision, drivePending }
-  if (driveStatus === undefined && (driveClient === undefined || hasText(driveClient)) && driveRevision === undefined && drivePending === undefined)
+  // An inactive connection can still have a receipt from a previous release.
+  if (driveStatus === undefined && (driveClient === undefined || hasText(driveClient)) && drivePending === undefined)
     return { catalog, settings, driveClient }
   throw new Error('Invalid stored Drive sync state')
 }
