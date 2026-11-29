@@ -51,6 +51,8 @@
 
 ## Reviewed and closed
 
+- Keep one Drive sync file format. Previous development backups are outside the sync contract. An inactive local receipt cannot prevent the homepage opening. A confirmed cleanup of disposable cloud test data is a separate account action.
+
 - The launcher runs suggestions locally and only opens a provider after submission.
 - Skip a repository-wide `eslint --fix`. Existing lint findings include `==` comparisons alongside formatting issues, and a blanket rewrite could change behavior.
 - Keep the gray background on group headings in the editor. On the home page, the headings use plain text, as on 0x3.
@@ -62,8 +64,6 @@
 - Shared the site tree decoder between legacy browser data and backups, derived theme state from saved preferences, and verified the build on Node.js 22.
 
 ## Open work
-
-- Product decision for a device with a previously published, whole-file Google Drive backup. Its local bookmarks and settings open independently. The two-way sync reader requires a write journal in the remote file. Adopting the old file or starting a new remote file needs an explicit retention decision. The startup fix leaves the remote file intact.
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
