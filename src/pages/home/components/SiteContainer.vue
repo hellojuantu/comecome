@@ -11,7 +11,7 @@ const SiteModal = defineAsyncComponent(() => import('./SiteModal.vue'))
 </script>
 
 <template>
-  <div :class="{ 'bookmark-editor': settingStore.isEditingBookmarks }" text="$text-c-1 dark:$text-dark-c-1" z-8>
+  <div :class="{ 'bookmark-editor': settingStore.isEditingBookmarks }" text="$text-c-1 dark:inherit" z-8>
     <SiteNavBar />
     <SiteGroupList />
     <SiteModal v-if="settingStore.isEditingBookmarks || modalStore.action === 'quick-add'" />

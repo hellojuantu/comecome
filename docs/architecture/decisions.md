@@ -1,169 +1,77 @@
 # Architecture decisions
 
-## Factory defaults
+## Catalogs and preferences
 
-`src/preset.json` contains the built-in sites and daily bookmark IDs. Only `src/domain/preset.ts` reads the file. It gives the site store a copy of the catalog. Saving user data leaves the imported JSON unchanged.
+The homepage can show the built-in catalog or the saved custom catalog. Switching sources preserves the other catalog. The editor starts with the saved custom catalog if one exists and otherwise copies the built-in catalog. Saving an edit selects the custom catalog. In the browser, `src/domain/preset.ts` is the only module that reads `src/preset.json`, which also contains the daily bookmark IDs and image paths.
 
-`src/domain/settings.ts` owns preference defaults, choice IDs, labels, and appearance values. The preferences form uses its choices. The store normalizes saved values with the same function that the backup decoder uses. Missing settings take their default values. Backup import rejects a supplied setting when normalization would change it.
+`src/domain/settings.ts` owns preference defaults, option IDs, labels, and palette values. Preferences, saved state, and backup readers use the same choices. Missing preferences take their defaults. The backup reader rejects a supplied value that normalization would change.
 
-## Page width
+`AppProvider` reads the saved color mode and follows the system only in automatic mode. This prevents a system change from overriding an explicit choice, which could happen when the two modes were persisted separately. The palette colors homepage accents. Editor and backup controls use neutral surfaces, borders, and focus indicators.
 
-The outer container has a maximum width of 1240 pixels and must fit the viewport. A fixed width at the `lg` breakpoint clipped the sixth column in viewports 1024 to 1239 pixels wide. The `.page-frame` rule in `src/styles/page-layout.css` sets a 1240px width at this breakpoint and limits it to the viewport.
+## Home and settings
 
-## Group list refresh
+`src/router/index.ts` declares the homepage and four settings routes. They share one view and navigation guard. Settings subpages load on demand, and unknown routes return home. The header navigates between Home and Preferences. The Settings store derives the active panel from the route name, and Home keeps the clock to hours and minutes.
 
-The original group list needed a new Vue key to remount. Its render store owned a counter that started at zero and incremented on refresh. Later changes removed forced catalog redraws.
+The app and legal pages share `src/styles/page-layout.css`. At desktop widths it gives the page frame a width of 1240 pixels and caps it at the viewport. The old fixed width clipped the sixth bookmark column in viewports 1024 to 1239 pixels wide.
 
-## Edit targets
+The homepage and editor use the same catalog templates. The editor supplies a sortable renderer and owns the drag lifecycle. Dragging starts immediately at 640 pixels or wider and uses a 100 ms delay on narrower screens. Reordering updates the draft and the editor commits it when the drag ends. Bookmark and group labels stay on one line, with their full names available to assistive technology and on hover.
 
-The site store owns the selected category because navigation reads it. The edit dialog records the group and site indexes when it opens. An earlier change also passed indexes directly to the code that set the icon background color. This kept an icon load failure from changing the next edit target.
+The dialog stores the edit target when it opens. A bookmark edit loads its name, URL, icon, and existing fallback color. A folder or category edit needs only the name. The homepage and launcher resolve saved URLs for navigation. The catalog keeps the supplied URL unless the user changes it, and the editor validates the replacement.
 
-Group headings appear as plain text on the homepage. A gray or theme-colored background marks an editable heading in settings.
+## Launcher
 
-## Search launcher
+The destination starts with the saved preference, initially ChatGPT. The selector can switch to ChatGPT, Claude, Perplexity, or Google for the current visit. Enter submits ordinary text to the selected destination. Gemini is available as a bookmark. Its web composer opened empty when tested with two query parameters in fresh Chromium sessions.
 
-The launcher starts with the destination saved in Preferences, initially ChatGPT. Its selector can switch between ChatGPT, Claude, Perplexity, and Google for the current visit. With ordinary text, Enter submits the query to the selected destination. Only an explicit `@` opens bookmark matches. The launcher builds destination URLs at submission. Gemini stays in the AI bookmark group because its web composer opened empty in fresh Chromium sessions with either query parameter tested.
+Google supplies suggestions for ordinary text while the user types, regardless of the selected destination. Selecting a suggestion submits it to that destination. The Google autocomplete script runs in a sandboxed iframe with an opaque origin, which keeps C2Tab's saved data out of reach of the script.
 
-The launcher requests Google suggestions for ordinary input regardless of the selected destination. Google receives partial queries as the user types. The launcher submits a chosen suggestion to the selected destination. The Google script runs in a sandboxed frame with an opaque origin so it cannot access C2Tab's saved data.
+Typing `@` at the caret opens a local search of the active catalog. A picked bookmark adds a reference to the draft. The launcher tracks only the ranges it inserted, so email addresses and ordinary text are preserved. On submission it expands those references into Markdown links and sends them with the question. Attaching a bookmark while Google is selected switches the destination to ChatGPT.
 
-An `@` at the caret searches the active bookmark directory locally. Selecting a result inserts a reference in the draft. The draft tracks only selected bookmark ranges, so email addresses and retyped names stay as text. On submission, the launcher replaces each reference with a Markdown link and sends the full question to the selected AI destination. Attaching a bookmark with Google selected switches to ChatGPT.
+`/add` opens the bookmark form and saves to Quick saves on confirmation. `/settings` opens Preferences. Both actions stay inside C2Tab. The slash menu and bookmark picker use the same launcher input and suggestions list.
 
-The slash menu uses the same input and suggestions list. `/add` opens the same bookmark form used in the editor and saves to Quick saves after confirmation. `/settings` opens Preferences. Neither action sends text to a provider.
+`AppSelect` owns the native controls for the destination selector and settings dropdowns. It provides the caret, touch target, and keyboard focus treatment. The destination selector displays a packaged icon. The import checker enforces native dropdown ownership.
 
-`AppSelect` owns native dropdowns. The destination selector uses its icon slot and packaged provider images. Preferences and bookmark batch selection use text. The component supplies the caret, touch size, and focus indicator. The architecture check rejects private dropdown elements in Vue views.
+## Import and browser bookmark tools
 
-The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares consecutive batches of up to 50 bookmarks and 512 KiB of UTF-8 JSON after redaction. The companion enforces both limits. The range picker sends one batch after the user confirms it, and returns to the first range if the current range disappears after an edit.
+The bookmark editor links to **Import & organize**. The separate route keeps a pending editor draft from surviving a successful import. It lets users preview a browser HTML import or the removal of exact duplicates from a folder before saving. Once previewed, the catalog is still subject to the same revision checks as other saves.
 
-The browser companion client validates model suggestions before returning them to settings. The companion validates the provider's response before sending its suggestions.
+When an export repeats a folder name, import reserves matches by exact contents before pairing remaining folders in catalog order. An exact match compares titles, URLs, tags, and the number of repetitions without relying on bookmark order. This preserves existing folder IDs and order when an export rearranges folders with the same name. The HTML format can omit source IDs, so when several same-name folders change together, the contents alone may be insufficient to identify an occurrence.
 
-## Browser bookmark tools
+`useBookmarkTools.ts` registers `list_bookmarks`, `search_bookmarks`, `add_bookmark`, and `organize_bookmarks` through `document.modelContext` where available. The commands read the committed custom catalog. A write needs the latest revision and an idle editor. IndexedDB compares the revision again before saving so a stale position cannot act on a different bookmark. The command parsers use the field names and limits in the published schemas. Bookmark text limits count Unicode code points.
 
-`useBookmarkTools.ts` registers list, search, add and organize on the browser’s `document.modelContext` when available. The tab reads its committed catalog through the site store. Writes require its latest revision and an idle editor. The IndexedDB transaction compares the revision again before replacing the catalog. Users can exchange standard bookmark HTML through Import & organize when their browser cannot share the tools.
+Preferences supplies a copyable personalization prompt. It points assistants to the WebMCP tools in the shared C2Tab tab and to standard bookmark HTML when those tools are unavailable. The product uses existing bookmark groups and short launcher actions. Early workspace and prompt-library prototypes repeated capabilities that users already had in their browsers and AI tools. [Chrome tab groups](https://support.google.com/chrome/answer/2391819) · [Toby session capture](https://www.gettoby.com/save-session) · [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Gemini Skills](https://support.google.com/gemini/answer/18560919)
 
-## First-use navigation
+## Saved state and JSON backup
 
-The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. Preferences supplies the personalization prompt.
+The browser keeps the custom catalog and preferences in one IndexedDB record. The first write can start from defaults. An export or write that relies on saved data distinguishes an absent value from damaged JSON. A missing catalog can be initialized when selecting the custom source. Quick Add reads the latest committed catalog at the write boundary. An explicit restore replaces the catalog and preferences together, after confirmation. An aborted restore leaves the record intact.
 
-The prototype's workspace form required users to re-enter links that already fit in bookmark groups. Browsers can reopen saved groups, and dedicated tools can capture existing tabs. The prototype's prompt library required users to copy text and paste it into a new session, while major AI platforms can already reuse instructions. The first release uses short actions in the launcher. Revisit broader task resumption or saved instructions after observing repeated cross-platform use. [Chrome tab groups](https://support.google.com/chrome/answer/2391819) · [Toby session capture](https://www.gettoby.com/save-session) · [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Gemini Skills](https://support.google.com/gemini/answer/18560919)
+In Linux WebKit, a second tab could still read stale `localStorage` after a Web Lock changed owners. IndexedDB now reads, checks, and writes the record in the same transaction. A preference save applies changed fields to the current record. An editor save compares the revision captured when editing started. WebMCP and manual export read committed state.
 
-## Homepage shell
+Version 2 JSON backups allow partial preferences and repeated numeric IDs. Drive snapshots require complete preferences and unique IDs per record kind. Both formats validate the catalog with the same tree decoder. Manual export contains the custom catalog and preferences, with `data: null` when there is no custom catalog. Catalog-only reads can still work if stored preferences are damaged.
 
-`AppContainer.vue` supplies the page frame. The homepage renders its content inside the frame, and `styles/page-layout.css` adjusts the width and padding for narrow screens.
+New categories, groups, and bookmarks use random safe integers checked against the local catalog, which lets disconnected devices allocate IDs independently. Existing IDs survive moves and renames. When a catalog with repeated IDs enters Drive sync, the duplicate occurrences get unique IDs while keeping their positions and content. In the UI, `CatalogList.vue` assigns render keys to record objects so manual backups with repeated IDs can still be edited and reordered.
 
-## Settings store
+## Google Drive sync
 
-The `setting` Pinia store exposes saved preferences from `saved-state`. It derives the locale, theme, and icon presentation, and provides settings route flags and drag state. The domain settings module owns the available options.
+A browser stores the last agreed file, its ETag, and its contents. A hash can tell whether something changed. The three-way merge needs the previous values to combine independent edits, so it uses the agreed, local, and current Drive snapshots.
 
-## Drag delay
+If both devices edit the same field differently, the value currently saved in Drive wins. A concurrent edit keeps a bookmark that another device deleted. Unrelated changes, such as a rename on one device and a move on another, can both survive. C2Tab follows Chromium's choice of the saved remote value for competing edits. Firefox can compare individual bookmark ages, and C2Tab receives a modification time and revision for the whole Drive file. [Chromium bookmark reconciliation](https://chromium.googlesource.com/chromium/src/+/05fdb580cccd27c30d132ddae36e4fdd412a0837/components/sync_bookmarks/bookmark_remote_updates_handler.cc#608) · [Firefox bookmark reconciliation](https://github.com/mozilla-firefox/firefox/blob/f6fd4acd62d41edb115e8ba4c55660d241a67d5d/third_party/rust/dogear/src/merge.rs#L1022-L1045)
 
-Dragging starts immediately on screens at least 640 pixels wide. Narrower screens use a 100-millisecond delay. The bookmark editor owns this media query, the sortable renderer and the drag lifecycle. Each list supplies its handle, grouping and reorder behavior.
+Order belongs to each folder. A reorder on one device survives. If both devices reorder the same folder, Drive's order wins and the merge keeps new entries from both devices. The ordering pass is linear in the number of children.
 
-## Color mode
+Before a conditional upload, the browser records the attempted write in IndexedDB. The private Drive file stores the latest opaque write ID per device. After a lost response, that ID lets the browser recognize a completed write even if another device has since updated the file. The browser records the accepted Drive version and applies its bookmarks and preferences in one transaction.
 
-The first cleanup made `toggleSiteStyle` the only function that wrote to `isDark`. It removed the unused `toggleDark` and `useSiteStyle` functions and corrected the spelling `toggleSiteSytle`. The app shell now derives `isDark` from the saved color mode and, in automatic mode, the system preference.
+If the linked file is missing or replaced, sync pauses and keeps local data. Reconnecting runs the first-connection merge. The cloud menu can also pause a healthy connection for the current browser. A manual pause preserves the linked file, pending write, and merge base, so resuming can account for any edits or completed write that occurred while paused. Settings owns disconnection and its confirmation.
 
-## User feedback
+## Bookmark icons
 
-The reset dialog asks for confirmation. Settings actions use Naive UI's `useMessage()` for toast messages. `AppProvider` supplies the message provider. The backup panel shows results in its own status region.
+The bookmark icon resolver tries the custom image URL, a packaged icon, 0x3, then Google's favicon service. The request omits the referrer. If every image fails, C2Tab shows the bookmark's initial on its saved or computed background color. The previous icon service was dropped after its certificate expired.
 
-## Settings navigation
+Known bundled monochrome icons follow C2Tab's own appearance so an embedded SVG's system preference cannot leave a black icon on a dark page. The browser tab uses `public/svg/favicon.svg`, and the header uses `public/svg/logo.svg` at its wider proportions.
 
-The settings store derives `isSetting` from the active settings route. Groups, categories, and the header read this flag. The header button opens `/setting` from the homepage and returns home from settings.
+## Build and verification
 
-## Settings route
+Vite uses the Vue and UnoCSS plugins. Vue files use the standard single-file component macros and explicit imports. UnoCSS provides its utility, attribute, and Carbon icon presets. Shared page geometry lives in CSS. npm and the lockfile supply the same dependencies in development and CI. [Vite support policy](https://vite.dev/releases)
 
-`src/router/index.ts` registers the home page and its four settings routes. They share the parent view and its navigation guard. Home renders the active panel using the settings store. Explicit routes remove the component paths that the file scanner exposed. Unknown URLs return to the home page.
+The import checker parses TypeScript and Vue to enforce dependency direction and reject cycles. Types and domain code have no browser framework dependencies. Stores use domain rules and integration utilities. UI and composables use those layers. Pages Functions use their own code and can share domain and type modules. See the [architecture map](map.md) for entry points and owners.
 
-## Build plugin ownership
-
-The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router helpers, and Naive UI components are imported where they are used. This keeps the compiled dependency graph visible in the source. Vite 6 preserves the previous browser target and receives security patches. The lockfile uses the official npm registry. [Vite support policy](https://vite.dev/releases)
-
-## Browser storage
-
-The saved state module stores the custom catalog and preferences together in IndexedDB. A missing record uses the defaults. The first save writes the record. The module parses saved JSON through `src/domain/stored-json.ts`.
-
-Linux WebKit could give a second tab stale `localStorage` values after a Web Lock changed owners. IndexedDB now reads, compares, and writes the saved state within one transaction. Preference saves merge changed fields into the current record. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. An aborted restore leaves both the catalog and preferences intact. Backup exports and WebMCP reads use committed snapshots.
-
-## New record IDs
-
-The site tree assigns available IDs for the editor, import, organization previews, and browser bookmark tools. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
-
-## Catalog list keys
-
-Browser storage and version 2 backup files preserve supplied numeric IDs, including distinct bookmarks with the same ID. WebMCP operations select rows by position and check catalog revisions before writing. `CatalogList.vue` assigns its own keys to record objects and passes the same key function to the start page and the drag editor. Those keys live only as long as the list component.
-
-## Matching imported folders
-
-The import review reserves exact matches among folders with the same displayed name before pairing the remaining folders in catalog order. An exact match compares bookmark titles, URLs, tags, and repeat counts independent of bookmark order. This keeps existing group IDs and order even when a subsequent export reorders same-name folders or paths with the same flattened label. Browser exports can contain several folders with the same name and no source ID. If several change together, exact contents can match a different occurrence. The review shows the additions before saving them.
-
-## Site icons
-
-The icon resolver tries the user-supplied icon, a bundled icon if available, `0x3.com`, and finally gstatic. Image requests omit the `Referer` header. The project removed `api.iowen.cn` after its certificate expired.
-
-## Icon background color
-
-When all icon sources fail, the site displays an initial. Its background color comes from `src/utils/favicon.ts`, the only module that needs the color calculation.
-
-## Pre-commit checks
-
-The pre-commit hook runs the architecture checks. The proposed `lint-staged` configuration ran `eslint --fix` across the repository. Existing lint errors covered formatting and `==` comparisons, so enabling that configuration risked changing comparison behavior. Developers can run `npm run lint` separately.
-
-## Style tools
-
-UnoCSS uses the Uno, Attributify and Carbon icon presets. Page geometry and shared layout rules live in CSS.
-
-## Build tools
-
-Pages use Vue single-file components and SCSS. With no JSX, TSX, or Less files, the project removed the corresponding plugins and the `less` dependency.
-
-The app uses the standard Vue single-file component macros. Removing the extra macro plugin let the current Vue renderer build with the existing Vite configuration. App code imports its own components, stores, and composables directly, so the dependency check can read the import statements that the build uses.
-
-The palette colors interactive accents on the home page. Bookmark editing and backup controls use neutral borders, surfaces, and focus indicators that follow light or dark appearance. Error and deletion states use their own colors.
-
-## Homepage clock
-
-The clock displays hours and minutes. The project removed unused lunar and Gregorian calendar calculations and the day of the week. It also removed `solarlunar-es`, `default-passive-events`, and `uuid` from the dependencies and the npm lockfile because no module imported them.
-
-## Continuous integration
-
-Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and tests that build in Chromium and WebKit. The simulated long-press drag runs in Chromium because it uses the Chrome DevTools Protocol. Development and CI use npm and the same `package-lock.json`.
-
-## Dependency direction
-
-Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. The companion uses shared domain and type modules. The architecture check reads explicit imports and rejects dependency cycles.
-
-## Edit forms
-
-The dialog store fills in a site's name, link, icon, and background color when editing starts. For a group or category, it fills in only the name. Assigning those fields directly removed a generic helper that copied fields by matching keys.
-
-## Catalogs, editing, and appearance
-
-- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The custom catalog survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
-- The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering updates the draft and the editor commits it after the drag ends. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
-- The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Browser storage and JSON backups retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
-- The preferences page saves each selection as a field update. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
-- Manual backup exports the current catalog and preferences to JSON. Import uses the same catalog decoder as browser storage and asks for confirmation before replacing local data.
-
-## Drive reconciliation and bookmark identity
-
-Each device stores the last agreed file content and its ETag. A content hash can identify unchanged data, but merging two independent edits requires the values that preceded them. A pure merge takes the agreed snapshot, the local snapshot, and the current cloud snapshot and returns one result. Explicit JSON restore replaces the saved catalog and preferences as one operation.
-
-New bookmarks, groups and categories use random safe integers, checked against the local catalog. This retains the numeric public contract and lets disconnected devices allocate independently. Supplied IDs survive moves and renames. An imported JSON catalog can contain two same-kind records with the same ID. On entry into sync each occurrence gets its own identity and retains its content and position. The Drive input boundary rejects duplicate identities.
-
-When two devices assign different values to one field, use the current cloud value. Concurrent deletion and editing retain the edited bookmark. Chromium applies these rules to a bookmark entity. C2Tab applies the same precedence per field to retain unrelated edits, including a rename on one device and a move on another. Firefox also resolves updates automatically and can compare individual bookmark ages. Drive gives C2Tab a file revision and modification time for the entire file. [Chromium bookmark reconciliation](https://chromium.googlesource.com/chromium/src/+/05fdb580cccd27c30d132ddae36e4fdd412a0837/components/sync_bookmarks/bookmark_remote_updates_handler.cc#608) · [Firefox bookmark reconciliation](https://github.com/mozilla-firefox/firefox/blob/f6fd4acd62d41edb115e8ba4c55660d241a67d5d/third_party/rust/dogear/src/merge.rs#L1022-L1045)
-
-The order of existing siblings belongs to their folder. A single-device reorder survives. If both devices reorder the same folder, the saved cloud order wins, with new entries from either device retained. This keeps ordering linear in the number of children.
-
-A lost HTTP response can mean Drive accepted a conditional write. The private file carries the most recent opaque operation ID for each writer so its browser can recognize that write even after another device edits the file. The public JSON export contains only bookmarks and preferences. If the previously connected file disappears or is replaced, sync pauses with local data intact. An explicit reconnect uses the ordinary first-connection merge.
-
-The home cloud can also pause a healthy connection. This choice belongs to the current browser. Its IndexedDB record keeps the acknowledged file and any pending upload, so resuming can reconcile a completed write with edits made while paused. Other devices keep their own connection state. Settings owns account disconnection and its confirmation.
-
-## Saved-state reads at write boundaries
-
-The homepage can render a default presentation if stored JSON is malformed. A command that exports data, modifies an existing value or publishes a catalog must distinguish a missing value from an unreadable value. The saved-state store makes that decision from a committed record. Quick Add checks the current catalog inside the write transaction. A preference change can initialize a catalog only when the stored catalog is absent. An explicit restore replaces the selected data.
-
-Manual backup files allow partial preferences and repeated bookmark IDs. Drive snapshots have fully specified preferences and unique identities for three-way merging. Both formats share the bookmark and preference validators. The manual backup UI receives only the public backup fields. Readers requesting only a catalog can still work when unrelated preferences are damaged.
-
-## Model and tool input contracts
-
-The model provider returns group assignments and the browser receives a companion HTTP response. Each adapter decodes its own envelope. The domain checks names, membership and complete coverage of the selected items for both. The WebMCP command parsers use the field names and limits in the published tool schemas. Bookmark text limits count Unicode code points. The separate model transfer limit measures the UTF-8 size of the serialized request.
+Pre-commit runs the architecture checks. CI runs lint, type checks, the production build, Pages Function tests, static preview tests, and browser tests in Chromium and WebKit. The long-press drag test uses Chromium because it injects touch input through the Chrome DevTools Protocol. The README screenshot check uses a pinned Chromium build.

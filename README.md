@@ -1,4 +1,3 @@
-
 # C2Tab
 
 Less noise. More focus.
@@ -15,36 +14,36 @@ Open your bookmarks, search the web, or ask an AI assistant from your start page
 
 *Preferences on a fresh browser profile.*
 
-## Features
+## Use the start page
 
-- Edit bookmarks or drag them into a new order.
-- The launcher starts with ChatGPT. Choose your default in Preferences or use the icon selector to switch to Claude, Perplexity, or Google for this visit. Press Enter to open the selected service with your question.
-- Get Google suggestions as you type. Google receives partial queries, and your chosen destination receives the submitted query.
-- Type `@` to find a bookmark and attach its link to an AI question. For example, select `@Vercel` and ask how to deploy a static site. Type `/` to add a bookmark or open preferences.
-- Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
-- Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
-- Discover one bookmark a day with a rotating landscape photo.
-- Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your custom bookmarks.
-- By default, C2Tab stores your bookmarks and preferences in your browser. Connect Google Drive to sync edits automatically across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. You can also export or import JSON backups. [Google Drive sync guide](docs/google-drive-backup.md)
+Type a question or a search term and press Enter. The launcher opens ChatGPT by default. Use the icon beside the search box to switch to Claude, Perplexity, or Google for this visit. To save a default, choose it in **Preferences**. Google receives partial queries for autocomplete as you type. The selected service receives the query you submit.
 
-## Models and agents
+Type `@` to include a bookmark link in a question. For example, select Vercel and ask how to deploy a static site. Type `/` to add a bookmark or open **Preferences**.
 
-Open **Settings → Preferences** to copy a personalization prompt into Codex or Claude. A compatible AI browser can update the open page through [WebMCP bookmark tools](docs/browser-tools.md). You can also import a bookmark HTML file prepared by your AI.
+Browse the built-in catalog or switch to your own bookmarks. In **Settings → Edit bookmarks**, you can edit links and drag them into order. Choose **Import & organize** to import a bookmark HTML file or review duplicates.
 
-Run the local model service to preview suggested groups, titles, and tags in the bookmark import tool. [Ollama and OpenAI setup](docs/bookmark-models.md)
+The daily banner shows a featured bookmark and a rotating landscape photo. In **Preferences**, choose one of four palettes and set the appearance to light, dark, or automatic.
+
+## Sync and back up
+
+C2Tab saves bookmarks and preferences in your browser. Connect Google Drive to sync edits across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. To save a separate copy or restore one, use **Export JSON** or **Import JSON** in **Preferences**. [Google Drive sync guide](docs/google-drive-backup.md)
+
+## Organize bookmarks with an AI assistant
+
+In **Settings → Preferences**, select **Copy prompt**. Paste it into Codex or Claude. An assistant in a supported browser can update your bookmarks through WebMCP while C2Tab is open. You can also import a bookmark HTML file the assistant prepares. [Browser AI tools](docs/browser-tools.md)
 
 ## Development
 
-Use Node.js 22.18 or later in the 22.x series. Install dependencies with npm using `package-lock.json`.
+Use Node.js 22.18 or a later 22.x release. Install the dependencies from `package-lock.json` with npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:1890/](http://127.0.0.1:1890/) to use the local site. Development and production preview use the same address.
+Development and production preview both use [http://127.0.0.1:1890/](http://127.0.0.1:1890/).
 
-Run lint, the architecture and type checks, and the build before committing.
+Run these checks and build the site before committing.
 
 ```sh
 npm run lint
@@ -53,7 +52,7 @@ npm run check:types
 npm run build
 ```
 
-The browser tests use the production build. Install the browsers once, then run the tests after building.
+Install the browsers once. Run the browser tests after building the site.
 
 ```sh
 npx playwright install --only-shell chromium webkit
@@ -61,11 +60,11 @@ npm run check:browser
 npm run check:browser -- --browser=webkit
 ```
 
-Set `C2TAB_TEST_PORT` to a different port in each worktree when running browser suites in parallel. The default is 4173.
+The tests use port 4173 by default. Set a different `C2TAB_TEST_PORT` for each worktree when running suites in parallel.
 
-The README screenshots use a fixed clock and English locale. The homepage connects to a simulated Google Drive account. With Docker running, use `npm run screenshots:update` to capture both from a production build. CI runs `npm run check:screenshots` with the same Chromium image.
+To refresh the README screenshots, start Docker and run `npm run screenshots:update`. The command builds the site and captures both screens with a fixed clock, an English locale, and simulated Drive on the home page. CI runs `npm run check:screenshots` with the same Chromium image.
 
-See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
+For module ownership, saved data, and test entry points, see the [architecture map](docs/architecture/map.md).
 
 ## Credits
 

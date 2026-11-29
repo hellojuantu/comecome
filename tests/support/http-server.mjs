@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { openLocalSite } from '../../companion/local-site.mjs'
+import { openStaticSite } from './static-site.mjs'
 
 function testServer(server) {
   return {
@@ -25,13 +25,8 @@ export async function startTestServer(handle) {
   return testServer(server)
 }
 
-export async function startTestCompanion(options) {
-  const { startCompanion } = await import('../../companion/server.mjs')
-  return testServer(await startCompanion({ ...options, port: 0 }))
-}
-
 export async function startStaticSite(root) {
-  return startTestServer(await openLocalSite(root))
+  return startTestServer(await openStaticSite(root))
 }
 
 export async function startBuiltTestSite(directory, { offlineDrive = false, clientId = '' } = {}) {

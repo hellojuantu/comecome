@@ -1,132 +1,98 @@
 # C2Tab architecture map
 
-Cloudflare Pages serves the Vue app and a separate Drive authorization function. The browser stores bookmarks and preferences. The C2Tab tab exposes bookmark tools through browser WebMCP. An optional loopback HTTP server connects the bookmark organizer to a model.
+Cloudflare Pages serves the Vue app and the static legal pages. The browser stores bookmarks and preferences in IndexedDB and can expose bookmark tools through WebMCP. Google Drive sync reads and writes a private app-data file. The Pages Function handles OAuth for deployments that enable offline access.
 
-## Entry points and dependencies
+## Entry points
 
-`index.html` loads `src/main.ts`, which registers Pinia and Vue Router. The main routes share the home page component. The settings store derives the active view from the route name.
+`index.html` loads `src/main.ts`. The entry point loads saved state before mounting the app with Pinia and Vue Router. The routes share the home view, which chooses the active panel through the settings store.
 
 | Route | View |
 | --- | --- |
-| `/` | Search and the selected bookmark catalog |
-| `/setting` | Preferences, catalog source, and backups |
-| `/setting/bookmarks` | Bookmark editor with import and duplicate review in its action bar |
-| `/setting/about` | Project description and source link |
-| `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
+| `/` | Launcher, current bookmark catalog, and daily bookmark |
+| `/setting` | Preferences, catalog source, Google Drive sync, JSON backup, and the AI personalization prompt |
+| `/setting/bookmarks` | Bookmark editor with editing and drag actions |
+| `/setting/bookmarks/import` | HTML import and duplicate review, reached through **Import & organize** |
+| `/setting/about` | Project information and source link |
 
-Preferences save each selection immediately. The bookmark editor saves confirmed changes and drag-and-drop reordering. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
+Preferences save each selection as a field update. The bookmark editor commits confirmed edits and finished drag operations. The **Restore defaults** action confirms before clearing the custom catalog and resetting preferences.
 
-Preferences includes the AI personalization prompt. Bookmark import links back to the bookmark editor.
+The four legal pages have their own HTML entries in Vite. The English privacy and terms pages use `public/legal-legacy.js` to route existing `#zh` links to the Chinese translations. The browser legal-page tests exercise those links.
 
 ```mermaid
 flowchart TD
-    App["main.ts and App.vue"] --> Router["router/index.ts"]
-    Router --> Home["pages/home"]
-    App --> Composables["useBookmarkTools.ts • browser WebMCP"]
-    Home --> Stores["stores"]
-    Home --> Domain["domain"]
-    Home --> Integrations["utils"]
-    Composables --> Stores
-    Stores --> Domain
-    Stores --> Integrations
-    Composables --> Domain
-    Home --> ModelClient["Local organization preview"]
-    ModelClient -->|HTTP| Companion["Loopback model server"]
-    Companion --> Model["Selected model provider"]
-    Companion --> Domain
-    Companion --> Types
-    Domain --> Types["types"]
-    Domain --> Preset["preset.json, read only by domain/preset.ts"]
-    Integrations --> Types
-    DriveSettings[Drive sync controls] --> DriveStore[Drive sync session]
-    DriveStore --> Merge[Three-way merge]
-    DriveStore --> Saved[Saved state and IndexedDB]
-    DriveStore --> DriveAPI[Drive file and conditional writes]
-    DriveAPI --> Google[Google Drive app folder]
-    DriveAPI --> OAuth[Pages Functions for offline authorization]
-    OAuth --> Consent[Google OAuth]
+    App["main.ts and App.vue"] --> Home["Router and home view"]
+    App --> WebMCP["useBookmarkTools.ts"]
+    Home --> Site["Site and setting stores"]
+    WebMCP --> Site
+    WebMCP --> Commands["Bookmark command schemas and operations"]
+    Site --> Saved["Saved-state store"]
+    Site --> Domain["Catalog and preference rules"]
+    Saved --> IndexedDB["IndexedDB transaction"]
+    Saved --> Domain
+    Home --> DriveStore["Drive sync store"]
+    DriveStore --> Saved
+    DriveStore --> Merge["Three-way merge"]
+    DriveStore --> Client["Drive API and OAuth client"]
+    Client --> Drive["Google Drive app-data file"]
+    Client --> Pages["Pages OAuth Function"]
+    Pages --> Google["Google OAuth"]
 ```
+
+## Production modules
+
+Frontend paths in the table start at `src/`. The Pages Function and UnoCSS configuration paths start at the repository root.
 
 | Module | Responsibility |
 | --- | --- |
-| Pages and shared components | Display search and bookmarks, let users edit and reorder bookmarks, and provide controls for preferences, catalog selection, and backups. |
-| `pages/home/components/CatalogList.vue` | Owns render identity for categories, groups and bookmarks. The editor supplies the sortable renderer and its drag lifecycle. The homepage uses the static renderer. |
-| `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
-| `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
-| `stores/saved-state.ts` | Owns committed settings and catalogs, catalog revision checks, and writes that merge current data. |
-| `stores/browser-state.ts` | Owns the IndexedDB record and transaction boundaries. |
-| `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Each open dialog owns its visibility, validation errors, and pending save. Calls the site store to change the tree. |
-| `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
-| `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
-| `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the current bookmark tree. |
-| `domain/sync-merge.ts` and `domain/sync-order.ts` | Compare the agreed snapshot to each device’s edits. Merge independent edits and choose the saved cloud value when concurrent changes disagree on a field. |
-| `stores/drive-backup.ts` and `utils/google-drive.ts` | The store schedules synchronization and handles changes to the identity of the connected Drive file. The client handles Drive metadata, content, authorization requests and conditional writes. |
-| `functions/api/drive/[action].js` | Exchanges OAuth codes, validates browser state, renews access and clears the connection. |
-| `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Manual import, export and Drive validate the content using the rules of their file format before transferring data. |
-| `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Build destination URLs and rank bookmark matches for `@` mentions. |
-| `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
-| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse exported folders and prepare import or organization previews. Import matches exact contents for same-name folders before pairing remaining folders in order. |
-| `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the item, UTF-8 byte, title, and URL limits for model requests. The domain module prepares model input, calculates ordered batch ranges and checks that suggested groups partition the selected bookmarks exactly once. |
-| `pages/home/local-companion.ts` | Reads companion status and validates model suggestions for the settings panels. |
-| `composables/useBookmarkTools.ts` and `domain/bookmark-tools.ts` | Register browser WebMCP tools, validate their inputs, and apply bookmark operations through saved state. |
-| `utils/favicon.ts` | Resolves bookmark icon sources and the color of the letter fallback. |
-| `companion/` | Serves the local app and model status and organization endpoints over loopback HTTP. The browser reads `GET /api/c2tab/status` and sends the confirmed batch to `POST /api/c2tab/model/organize`. |
-| `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
+| `pages/home/index.vue` and `pages/home/components/` | Render launcher, catalog, settings, and review panels. The editor supplies the drag renderer, while `CatalogList.vue` owns render keys for both the editor and homepage. |
+| `stores/site.ts` | Selects the visible catalog, tracks the current category and editor draft, and sends edits to saved state. |
+| `stores/setting.ts` | Resolves locale, appearance choices, settings routes, and drag state from the browser and saved preferences. |
+| `stores/modal.ts` | Tracks the current edit target, form, validation state, and save operation. |
+| `stores/saved-state.ts` | Owns the committed snapshot, checks catalog revisions, and applies changes to the latest record. |
+| `stores/browser-state.ts` | Reads and writes the IndexedDB record and owns transaction boundaries. |
+| `domain/preset.ts` and `domain/settings.ts` | Supply the built-in catalog, daily picks, preference choices, defaults, and validation. |
+| `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the bookmark tree and define catalog display limits. |
+| `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and browser storage. Manual JSON and Drive share validation rules where their formats agree. |
+| `stores/drive-backup.ts` and `utils/google-drive.ts` | The store schedules sync and tracks the linked file. The client handles authorization, file reads, metadata, and conditional writes. |
+| `domain/sync-merge.ts` and `domain/sync-order.ts` | Merge independent edits from local and Drive snapshots against their agreed base. Drive wins when both devices change the same field to different values. |
+| `functions/api/drive/[action].js` | Validates OAuth callback state, exchanges the authorization code, refreshes tokens, and ends the browser's authorization session. |
+| `domain/search-launcher.ts`, `domain/bookmark-search.ts`, and `domain/bookmark-mention.ts` | Parse launcher commands, build destination URLs, and manage the local search and selected ranges for `@` references. |
+| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse browser bookmark HTML and prepare import and duplicate-removal previews. |
+| `composables/useBookmarkTools.ts` and `domain/bookmark-tools.ts` | Register browser bookmark tools, validate requests, and apply revision-checked catalog operations. |
+| `utils/favicon.ts` and `utils/bundled-favicons.js` | Resolve bookmark icon candidates, map bundled assets to hosts, and choose initial colors when image loading fails. |
+| `components/AppProvider/`, `styles/`, and `uno.config.ts` | Apply locale and theme variables, define shared layout and controls, and configure UnoCSS utilities. |
 
-Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. The companion shares first-party code through the domain and type modules. Browser modules cannot import the companion or Node built-ins. The checked graph includes Pages Functions. The companion and Pages Functions can import their own modules and shared domain or type modules. Only the companion uses Node built-ins. The checker reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
+`scripts/check-imports.mjs` checks layer boundaries and cycles by reading TypeScript and Vue imports, including imports relative to the Vite project root. Types only depend on types. Domain and utility modules stay independent of the browser framework. Pages Functions can import their own modules and shared domain or types. Production modules cannot import Node built-ins. The checker also enforces ownership of the preset catalog, dropdown controls, stored JSON decoding, and settings route decisions.
 
-Run `node scripts/check-imports.mjs --dot > dependencies.dot` to regenerate the complete first-party import graph for `src/`, `companion/` and `functions/`, including type imports. CI checks the same graph for cycles. The four standalone legal pages use a plain script in `public/` to resolve old language links. Vite declares their HTML entry points and the browser legal-page tests exercise those links.
+Run `node scripts/check-imports.mjs --dot > dependencies.dot` to regenerate the production import graph for `src/` and `functions/`, including type imports.
 
-## State ownership and data contracts
+## Saved state and contracts
 
-| State | Owner | Behavior and compatibility |
+| State | Owner | Contract |
 | --- | --- | --- |
-| Built-in bookmarks | `src/preset.json` and `domain/preset.ts` | The site store receives a fresh catalog copy. |
-| Preference choices and defaults | `domain/settings.ts` | The editor, saved settings, and backup import use one set of choices. |
-| Custom catalog | Saved state store and the browser's IndexedDB record | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. The site store records the original tree and revision at the start of an edit. Saved state compares the revision in the same transaction that writes the catalog. Backup restore can replace the catalog after confirmation. Browser storage and backup import share a tree decoder. |
-| Saved preferences | Saved state store and the same IndexedDB record | Each preference selection merges its field into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
-| Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
-| Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. Export reads a committed snapshot and rejects damaged stored values before creating a file. The export contains bookmarks and preferences. |
-| Google Drive sync | One Drive app-data file and one IndexedDB record per browser | Manual pause belongs to the browser record. It applies across tabs and retains the connection, pending write and merge base. The receipt contains the last observed Drive file ID, ETag and normalized content. Before a conditional upload, the store saves its intent in IndexedDB. After Drive acknowledges the write, one transaction applies the merged catalog and settings and advances the receipt. An opaque write marker in the private Drive file lets a device recognize a completed request after a connection loss. |
-| Paused Drive connection | The browser’s saved Drive state | If the previously connected file is missing or replaced, the connection pauses and retains local data. Resume syncing from the home cloud icon starts a new synchronization. The settings row can disconnect the device even while paused. |
+| Default catalog and daily picks | `src/preset.json` and `domain/preset.ts` | The site store gets a fresh catalog copy. The selected daily bookmark changes at local midnight. |
+| Custom catalog | Saved-state store and IndexedDB | Switching to the built-in catalog preserves the custom catalog and order. Quick Add reads the latest committed data. The editor and WebMCP use revision checks to avoid overwriting newer catalog changes. |
+| Preferences | Saved-state store and the same IndexedDB record | A selection merges into the latest preferences. The route, active category, edit target, and launcher input belong to the current page session. |
+| Manual backup | Version 2 JSON with `version`, `data`, and `settings` | Export validates a committed record. `data` is null when no custom catalog exists. Restore replaces the catalog and preferences after confirmation. |
+| Drive sync snapshot | A private Drive app-data file and a local receipt | The browser saves the agreed file ID, ETag, and content for the next three-way merge. A pending upload survives reload. An opaque write ID lets the browser identify an accepted upload whose response was lost. One IndexedDB transaction advances the receipt and applies accepted bookmarks and preferences. |
+| Drive pause | The browser's saved Drive state | A manual pause applies across tabs and retains the connection, pending write, and merge base. A missing or replaced file also pauses sync and keeps the local data. Resume or retry is available from the cloud control. Preferences handles disconnect. |
 
-## External services and errors
+See [architecture decisions](decisions.md) for reasons behind these contracts and [Google Drive sync](../google-drive-backup.md) for deployment settings and authorization flows.
 
-- The launcher sends ordinary text to the selected destination on submission. Selecting an `@` result adds a bookmark to the current draft. The selected AI receives the question and its links after submission. ChatGPT is the default AI destination. Daily bookmarks rotate at local midnight.
-- Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. When all icon requests fail, the bookmark shows an initial. The image sets its referrer policy before loading the URL. Chromium and WebKit tests inspect the request received by a real HTTP server.
-- Drive synchronization reads the private app-data file via the browser. The Cloudflare Pages function handles credentials. Deployment variables and the two authorization entry points are described in [Google Drive sync](../google-drive-backup.md).
-- Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
+## External services
 
-## Configuration and operational boundaries
+The launcher sends text to the selected destination on submission. Selecting an `@` result adds a bookmark reference to the local draft. The selected AI receives the links when the user submits. Google supplies ordinary autocomplete in a sandboxed iframe.
 
-| Runtime | Configuration and failures |
-| --- | --- |
-| Static app | Vite provides the public Drive client ID and authorization mode to `utils/google-drive.ts`. UI components render operation errors and explicit retry actions. The startup error page handles a failed IndexedDB read. |
-| Pages Functions | Deployment bindings supply the OAuth client credentials and cookie encryption key. `functions/api/drive/[action].js` owns the callback, token renewal and disconnect. Its tests use a synthetic authorization session. |
-| Local companion | The loopback server checks browser origins. The model adapter reads provider configuration from the process environment. The server translates expected input errors into HTTP responses and reports unexpected handler failures with a generic message. |
-| Build and test | Vite owns the application and legal-page builds. GitHub Actions runs the browser suite on Chromium and WebKit. The README image check uses a pinned Chromium container. Separate worktrees can select independent preview ports through `C2TAB_TEST_PORT`. |
+The home grid tries a supplied bookmark icon, a bundled asset, then 0x3 and Google's favicon service. Its requests omit the referrer. When the candidates fail, the link shows its initial. Browser tests inspect the request received by a real HTTP server.
 
-## Build and automated checks
+The browser calls Drive directly for file content. The Pages Function handles offline authorization with deployment bindings for the OAuth credentials and cookie encryption key. Its tests use a synthetic authorization session. UI components report storage and network errors and offer retry where supported. Startup has its own error page for a failed IndexedDB read.
 
-- `npm ci` installs dependencies from the official npm registry using the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. Vite uses the Vue and UnoCSS plugins. The Vue compiler handles single-file component macros, and source files import framework functions and components.
-- Squash each pull request into `main`. Keep the independent commits on the work branch during review.
-- Interactive launcher and Drive previews serve a temporary production build with `tests/support/http-server.mjs`. The static preview test verifies the shell and packaged assets and checks that the model API is unavailable.
-- The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also runs lint and checks TypeScript and Vue templates before building the site. Chromium and WebKit check the page shell, bookmark columns, shared save controls, directory switching, and backup restoration. Chromium also injects touch events to verify long-press dragging.
-- The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
+## Build and verification
 
-## Architecture review findings
+Use Node 22.18 or a later 22.x release and `npm ci` to install the lockfile dependencies. `npm run dev` starts Vite, and `npm run build` writes the production site into `dist/`. Node 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs` during the toolchain upgrade. Node 22.23.3 passed that check, and Node 22.18.0 enables type stripping by default. [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping)
 
-The ownership review traced the homepage and editor, preferences, browser storage, JSON backup, Drive sync, model requests, browser WebMCP, static assets and legal pages through their production entry points. The state and runtime tables cover IndexedDB, WebMCP registration, HTTP and OAuth.
+Pre-commit and GitHub Actions run `npm run check:architecture`. CI also runs lint, Vue type checks, the production build, the Drive Function tests, `npm run check:static-site`, and browser coverage in Chromium and WebKit. The suites cover mobile layout, bookmark editing and import, state and backup restore, and appearance. Chromium runs the long-press drag test through the Chrome DevTools Protocol.
 
+The launcher and Drive fixtures use the test HTTP helper to serve temporary production builds. The static-site checks cover the app shell, packaged assets, unmatched routes, and server shutdown. `C2TAB_TEST_PORT` lets separate worktrees run browser tests in parallel. `npm run check:screenshots` verifies README images in a pinned Chromium container.
 
-| Area | Finding | Current implementation |
-| --- | --- | --- |
-| Browser cache and backup import | The cache used to accept any valid JSON. An object could reach code that expected an array. Backup import already validated the tree. | Both inputs use `readSiteTree`, which accepts older fields and valid empty arrays. |
-| Appearance | `siteStyle` and VueUse used to persist appearance separately. Switching the system to dark mode could override an explicit light preference. | `AppProvider` derives appearance from `settings.siteStyle`. Chrome checks confirmed that explicit choices take precedence and automatic mode responds to system changes. |
-| Architecture checks | Text matches depended on CSS classes, component names, and the spelling of route expressions. | Browser tests measure the shell, exercise drag at the breakpoint, and observe icon requests. The parser checks dependencies and state ownership. |
-| Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
-| Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
-| Bookmark tools | A stale catalog revision can make a bookmark position refer to a different item. | The WebMCP adapter reads the committed catalog, validates the supplied revision and passes the expected value to the IndexedDB write transaction. |
-| Configuration and permissions | The static client and an offline-enabled Pages deployment have different authorization lifetimes. | Vite chooses the public flow at build time; the Pages function validates its environment server-side. The sync store reports authorization, transport, invalid file and local storage errors to the UI. |
-
-See [architecture decisions](decisions.md) for design rationale, [progress](progress.md) for changes and verification, and the [task list](tasks.md) for open work and pending decisions.
+Keep independent commits on the work branch for review and squash the pull request into `main`. See [progress](progress.md) for the change and verification history and [tasks](tasks.md) for pending decisions.

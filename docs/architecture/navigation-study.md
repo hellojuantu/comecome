@@ -1,28 +1,35 @@
-# Navigation product comparison
+# Start page comparison
 
-We tested 0x3 and C2Tab, then called ComeCome, in Chromium at widths of 1440, 390, and 320 pixels. Both show six bookmarks per row on desktop and three on mobile. We loaded nine long category names and could scroll to and select the last one on both sites at 390 pixels. [0x3 homepage](https://0x3.com/) · [0x3 settings](https://0x3.com/setting)
+We compared 0x3 with an earlier version of C2Tab, then called ComeCome. We used Chromium at 1440, 390 and 320 pixels. For C2Tab's current launcher, catalog and editor, see the [architecture map](map.md).
 
-| Area | 0x3 | C2Tab |
+## Using the two pages
+
+| Interaction | 0x3 at the time of the study | C2Tab at the time of the study |
 | --- | --- | --- |
-| Home catalog | The first category showed eight groups and 48 links in the test. | The first six groups show 36 links. **More** reveals the remaining groups. The page also shows a clock and an optional daily bookmark. |
-| Search | The picker had 19 destinations. Typing `#gh` and pressing Tab switched to GitHub and kept the input focused. Escape cleared the query in the tested flow. | The picker has nine engines. Suggestions support arrow key navigation. Escape closes suggestions and preserves the query. |
-| Catalog sources | Switches whole catalogs. Editing a bookmark or choosing another source updates the preview. The page-level Save persists the change. | Follows the display language by default. Switching sources preserves the custom catalog for later use. |
-| Bookmark editing | Bookmark dialogs update the draft. The settings page's Save persists it. An unsaved draft can remain in memory across page navigation until reload. | Preferences and bookmarks are separate tabs under one Settings entry. Both use the same fixed action bar. **Apply** updates a bookmark draft, **Save** persists it, and **Cancel** discards it. |
-| Mobile density | The measured mobile bookmark row was 26 pixels high. | The measured mobile bookmark row was 36 pixels high. The edit toolbar stays visible while the catalog scrolls. |
+| Opening the home page | The first category showed eight groups and 48 links. | Six groups of six links appeared first. **More** opened the remaining groups. |
+| Choosing a search destination | The picker had 19 destinations. Typing `#gh` and pressing Tab selected GitHub and kept focus in the input. Escape cleared the query. | The picker had nine engines. Arrow keys moved through suggestions. Escape closed the suggestions and kept the query. |
+| Switching catalogs | Switching selected a whole catalog. The settings preview showed edits before Save. | The default catalog followed the display language. The custom catalog survived a switch. |
+| Editing a bookmark | The dialog updated a draft. Save persisted it. An unsaved draft could survive navigation within the page until reload. | Preferences and bookmarks had separate tabs. Apply updated the draft, Save persisted it, and Cancel discarded it. |
+| Touch layout | Bookmark rows measured 26 pixels high. | Bookmark rows measured 36 pixels high. The edit toolbar stayed visible while scrolling. |
 
-The 0x3 bookmark label uses clipping with an inset edge shadow. C2Tab uses a mask on its single-line labels and retains its own typography, color palettes, and clock. [0x3 public styles](https://0x3.com/css/app.6da5d30c.css)
+Both pages fit six bookmarks per row on desktop and three on mobile. At 390 pixels, we tested nine long category names and could scroll to the last one on each site. The 0x3 stylesheet clips long bookmark labels with an inset shadow. C2Tab used a mask on a single line. [0x3 homepage](https://0x3.com/) · [0x3 settings](https://0x3.com/setting) · [0x3 stylesheet](https://0x3.com/css/app.6da5d30c.css)
 
-## Homepage loading
+## What the home pages downloaded
 
-We made three visits to each public site with fresh Chromium processes and an empty cache, alternating the sites on the same machine at 1440 × 900. C2Tab made 33 requests and transferred about 339 KB. 0x3 made 61–62 requests and transferred about 699 KB. C2Tab uses a compressed, same-origin icon atlas. 0x3 made 45 separate icon requests in this sample. All six visits rendered visible search and bookmarks without request or page errors.
+We alternated three visits to each site on the same machine. Each visit started a fresh Chromium process with an empty cache at 1440 × 900. All six loaded the search box and bookmarks without page or request errors.
 
-The largest painted element on C2Tab was its daily image, which transferred about 133 KB. 0x3's was text. The sites show different content and the visits used public networks, so the timings are a local observation. [C2Tab live site](https://c2tab.com/) · [0x3 live site](https://0x3.com/)
+| Measurement | C2Tab | 0x3 |
+| --- | --- | --- |
+| Requests per visit | 33 | 61–62 |
+| Approximate transfer per visit | 339 KB | 699 KB |
+| Bookmark icons | Compressed, same-origin icon sheet | 45 individual icon requests |
+| Largest painted element | Daily photo, about 133 KB | Text |
 
-## Other start pages and bookmark tools
+These figures describe the pages and public network during those visits. [C2Tab](https://c2tab.com/) · [0x3](https://0x3.com/)
 
-| Product | Observed behavior |
-| --- | --- |
-| nightTab | One input can search the web or find saved links by name or host. Editing has a dedicated entry. [Online demo](https://zombiefox.github.io/nightTab/) |
-| Bonjourr | The clock and settings work with third-party requests blocked. Quick links can be edited with a context menu. [Online demo](https://online.bonjourr.fr/) · [Quick links documentation](https://bonjourr.fr/docs/widgets/quick-links/) |
-| Tabliss | Its documentation treats search, quick links, and backgrounds as independent widgets. Its public demo did not render in the test environment. [Feature overview](https://tabliss.io/) |
-| Raindrop.io | Search starts in one place. Collections and filters appear when needed. [Search documentation](https://help.raindrop.io/using-search) |
+## Other bookmark tools
+
+- **nightTab** offered one input for web search and lookup by bookmark name or host. It had a separate editing entry. [Demo](https://zombiefox.github.io/nightTab/)
+- **Bonjourr** displayed its clock and settings with third-party requests blocked. Quick links had an edit action in their context menu. [Demo](https://online.bonjourr.fr/) · [Quick links](https://bonjourr.fr/docs/widgets/quick-links/)
+- **Tabliss** documented independent widgets for search, links and backgrounds. Its demo did not render in our test environment. [Features](https://tabliss.io/)
+- **Raindrop.io** documented a single search entry that can narrow results by collection and filter. [Search guide](https://help.raindrop.io/using-search)

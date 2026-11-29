@@ -11,13 +11,9 @@ node_modules
 .audit
 .DS_Store
 dist
-dist-ssr
 coverage
 /test-results/
 *.local
-
-/cypress/videos/
-/cypress/screenshots/
 
 # Editor directories and files
 !.vscode/extensions.json

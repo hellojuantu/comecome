@@ -1,9 +1,8 @@
-import type { Category, Group, ModelSuggestion, Site } from '../types/site'
-import { toModelBookmark } from './model-bookmark'
+import type { Category, Group, Site } from '../types/site'
 import { builtInDestinationIds, copySiteTree, createSiteIdAllocator } from './site-tree'
 
 export interface ReviewRow {
-  kind: 'add' | 'folder' | 'duplicate' | 'move' | 'rename' | 'tag'
+  kind: 'add' | 'folder' | 'duplicate'
   title: string
   detail: string
   url?: string
@@ -104,14 +103,6 @@ export function previewImport(base: Category[], folders: BookmarkFolder[], label
   return { catalog, changes }
 }
 
-function entries(catalog: Category[]) {
-  return catalog.flatMap(category => category.groupList.flatMap(group => group.siteList.map(site => ({ category, group, site }))))
-}
-
-export function modelBookmarks(catalog: Category[], label: Label) {
-  return entries(catalog).map(({ site }, id) => toModelBookmark({ id, title: label(site), url: site.url }))
-}
-
 export function previewDuplicates(base: Category[], label: Label): BookmarkReview {
   const catalog = copySiteTree(base)
   const changes: ReviewRow[] = []
@@ -129,49 +120,5 @@ export function previewDuplicates(base: Category[], label: Label): BookmarkRevie
       })
     }
   }
-  return { catalog, changes }
-}
-
-export function previewOrganization(base: Category[], suggestions: ReadonlyMap<number, ModelSuggestion>, label: Label): BookmarkReview {
-  const catalog = copySiteTree(base)
-  const allocate = createSiteIdAllocator(catalog)
-  const changes: ReviewRow[] = []
-  const rows = entries(catalog)
-  const moving = new Set<Site>()
-  const arrivals: { target: Group; site: Site }[] = []
-  rows.forEach(({ category, group, site }, id) => {
-    const suggestion = suggestions.get(id)
-    if (!suggestion)
-      return
-    const title = label(site)
-    if (suggestion.title && suggestion.title !== title) {
-      changes.push({ kind: 'rename', title, detail: suggestion.title, url: site.url })
-      if (site.enName && title === site.enName)
-        site.enName = suggestion.title
-      else
-        site.name = suggestion.title
-    }
-    const addedTags = [...new Set(suggestion.tags)].filter(tag => !site.tags?.includes(tag))
-    if (addedTags.length) {
-      changes.push({ kind: 'tag', title, detail: addedTags.join(', '), url: site.url })
-      site.tags = [...site.tags ?? [], ...addedTags]
-    }
-    if (suggestion.group === label(group))
-      return
-    let target = category.groupList.find(item => label(item) === suggestion.group)
-    if (!target) {
-      target = { id: allocate(), name: suggestion.group, siteList: [] }
-      category.groupList.push(target)
-    }
-    changes.push({ kind: 'move', title, detail: `${label(group)} → ${suggestion.group}`, url: site.url })
-    moving.add(site)
-    arrivals.push({ target, site })
-  })
-  for (const category of catalog) {
-    for (const group of category.groupList)
-      group.siteList = group.siteList.filter(site => !moving.has(site))
-  }
-  for (const { target, site } of arrivals)
-    target.siteList.push(site)
   return { catalog, changes }
 }

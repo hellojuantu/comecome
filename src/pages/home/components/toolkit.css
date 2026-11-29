@@ -8,15 +8,12 @@
   align-content: start;
   gap: 1.5rem;
   min-width: 0;
-}
-
-.tool-panel {
   width: min(100%, 48rem);
   font-size: .9375rem;
   line-height: 1.5;
 }
 
-.tool-panel :where(h2, h3, p, ul) { margin: 0; }
+.tool-panel :where(h2, p, ul) { margin: 0; }
 .tool-header, .tool-actions, .tool-footer {
   display: flex;
   flex-wrap: wrap;
@@ -32,7 +29,6 @@
   letter-spacing: -.035em;
 }
 
-.tool-panel h3 { font-size: 1rem; font-weight: 650; }
 .tool-description { max-width: 64ch; color: var(--text-c-1); }
 .tool-field { display: grid; min-width: 0; gap: .35rem; font-size: .875rem; font-weight: 550; }
 .tool-button {
@@ -69,5 +65,3 @@
   border-top: 1px solid var(--tool-line);
   background: var(--main-bg-c);
 }
-
-.tool-panel [role='status']:empty { display: none; }
