@@ -4,13 +4,13 @@ import { useSettingStore } from './setting'
 import { useSiteStore } from './site'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
-import type { DriveBackup } from '@/utils/google-drive'
-import { DriveError, authorizeDrive, readDriveBackup, saveDriveBackup } from '@/utils/google-drive'
+import type { DriveBackup, DriveToken } from '@/utils/google-drive'
+import { DriveError, authorizeDrive, endDriveSession, offlineDrive, readDriveBackup, refreshDriveToken, saveDriveBackup } from '@/utils/google-drive'
 
 export type DriveProblem = DriveError['code'] | 'storage'
 type Phase = 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
 interface Session {
-  token: string
+  token: DriveToken
   remote: DriveBackup | null
   savedJson: string | null
 }
@@ -25,6 +25,34 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   let expiredFile: Pick<DriveBackup, 'id' | 'etag'> | undefined
   let notifyProblem: ((problem: DriveProblem) => void) | undefined
   let dirty = false
+  let generation = 0
+  const tabs = (offlineDrive && typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('c2tab-drive') : undefined
+  tabs?.addEventListener('message', (event) => {
+    if (event.data === 'disconnected') {
+      clearSession()
+      void site.refreshSavedState().catch(() => fail(new Error('storage')))
+    }
+  })
+
+  async function useToken<T>(active: Pick<Session, 'token'>, operation: (value: string) => Promise<T>) {
+    const attempt = generation
+    async function renew() {
+      active.token = await refreshDriveToken()
+      if (generation !== attempt)
+        throw new DriveError('auth')
+    }
+    if (offlineDrive && active.token.expiresAt <= Date.now() + 30000)
+      await renew()
+    try {
+      return await operation(active.token.value)
+    }
+    catch (error) {
+      if (!offlineDrive || !(error instanceof DriveError) || error.code !== 'auth')
+        throw error
+      await renew()
+      return operation(active.token.value)
+    }
+  }
 
   async function snapshot() {
     const { catalog, settings } = await site.readSavedState()
@@ -32,6 +60,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   }
 
   function clearSession() {
+    generation++
     session = undefined
     expiredFile = undefined
     notifyProblem = undefined
@@ -55,6 +84,36 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     notifyProblem?.(problem.value)
   }
 
+  async function saveChanges(active: Session) {
+    const state = await site.readSavedState()
+    if (session !== active)
+      return
+    if (offlineDrive && !state.driveUsed) {
+      clearSession()
+      return
+    }
+    const json = writeBackup(state.catalog, state.settings)
+    // A different tab on this device may have finished a backup since our last write.
+    const known = state.driveRevision
+    if (offlineDrive && known && (known.id !== active.remote?.id || known.etag !== active.remote.etag)) {
+      const remote = await useToken(active, readDriveBackup)
+      if (!remote || remote.id !== known.id || remote.etag !== known.etag)
+        throw new DriveError('conflict')
+      active.remote = remote
+      active.savedJson = remote.json
+    }
+    if (session !== active || json === active.savedJson)
+      return
+    const remote = await useToken(active, value => saveDriveBackup(value, json, active.remote))
+    if (session !== active)
+      return
+    active.remote = remote
+    active.savedJson = json
+    lastSaved.value = new Date()
+    if (offlineDrive)
+      await preferences.rememberDrive(true, remote)
+  }
+
   async function save() {
     const active = session
     if (!active)
@@ -67,18 +126,13 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     problem.value = undefined
     try {
       while (dirty) {
-        dirty = false
-        const json = await snapshot()
         if (session !== active)
           return
-        if (json !== active.savedJson) {
-          const remote = await saveDriveBackup(active.token, json, active.remote)
-          if (session !== active)
-            return
-          active.remote = remote
-          active.savedJson = json
-          lastSaved.value = new Date()
-        }
+        dirty = false
+        if (offlineDrive && navigator.locks)
+          await navigator.locks.request('c2tab-drive-write', () => saveChanges(active))
+        else
+          await saveChanges(active)
       }
       if (session === active)
         phase.value = 'connected'
@@ -89,17 +143,37 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     }
   }
 
-  async function connect(confirmRestore: (backup: Backup) => boolean, onProblem: (problem: DriveProblem) => void) {
+  async function connect(
+    confirmRestore?: (backup: Backup) => boolean,
+    onProblem?: (problem: DriveProblem) => void,
+    mode: 'interactive' | 'automatic' | 'callback' = 'interactive',
+  ) {
     if (phase.value !== 'disconnected' && phase.value !== 'reconnect')
       return
+    const attempt = ++generation
     notifyProblem = onProblem
     phase.value = 'connecting'
     problem.value = undefined
     lastSaved.value = undefined
     try {
-      const token = await authorizeDrive()
-      const remote = await readDriveBackup(token)
-      let savedJson: string | null = null
+      let token: DriveToken
+      try {
+        token = offlineDrive ? await refreshDriveToken() : await authorizeDrive()
+      }
+      catch (error) {
+        if (attempt !== generation)
+          return
+        if (offlineDrive && mode === 'interactive' && error instanceof DriveError && error.code === 'auth') {
+          window.location.assign('/api/drive/connect')
+          return
+        }
+        throw error
+      }
+      const active: Session = { token, remote: null, savedJson: null }
+      const remote = await useToken(active, readDriveBackup)
+      if (attempt !== generation)
+        return
+      const known = offlineDrive ? preferences.driveRevision : expiredFile
       if (remote) {
         let backup: Backup
         try {
@@ -108,25 +182,38 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
         catch {
           throw new DriveError('invalid')
         }
-        savedJson = writeBackup(backup.data ?? undefined, backup.settings)
-        // Renewing an expired token can resume pending local edits if Drive still has the acknowledged file.
-        const sameFile = remote.id === expiredFile?.id && remote.etag === expiredFile.etag
-        if (!sameFile && savedJson !== await snapshot()) {
+        active.savedJson = writeBackup(backup.data ?? undefined, backup.settings)
+        const sameFile = remote.id === known?.id && remote.etag === known.etag
+        if (!sameFile && active.savedJson !== await snapshot()) {
+          if (!confirmRestore)
+            throw new DriveError('conflict')
           if (!confirmRestore(backup)) {
             clearSession()
+            if (offlineDrive && !preferences.driveUsed)
+              await endDriveSession()
             return
           }
           await site.restoreSavedState(backup.data ?? undefined, backup.settings)
         }
       }
-      if (!preferences.driveUsed)
-        await preferences.rememberDrive(true)
+      else if (mode === 'automatic' || (mode === 'callback' && known)) {
+        // A deleted or missing cloud file needs an explicit decision before re-creation.
+        throw new DriveError('conflict')
+      }
+      if (attempt !== generation)
+        return
+      if (!preferences.driveUsed || (offlineDrive && (remote?.etag !== known?.etag || remote?.id !== known?.id)))
+        await preferences.rememberDrive(true, remote ?? undefined)
+      if (attempt !== generation)
+        return
       expiredFile = undefined
-      session = { token, remote, savedJson }
+      active.remote = remote
+      session = active
       await save()
     }
     catch (error) {
-      fail(error)
+      if (attempt === generation)
+        fail(error)
     }
   }
 
@@ -134,11 +221,24 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     const notify = notifyProblem
     clearSession()
     try {
+      if (offlineDrive)
+        await endDriveSession()
       await preferences.rememberDrive(false)
+      tabs?.postMessage('disconnected')
     }
-    catch {
-      notify?.('storage')
+    catch (error) {
+      notifyProblem = notify
+      fail(error)
     }
+  }
+
+  function resume() {
+    if (phase.value === 'retry') {
+      void save()
+      return
+    }
+    if (offlineDrive && preferences.driveUsed)
+      void connect(undefined, undefined, 'automatic')
   }
 
   function handleChange() {
@@ -152,12 +252,15 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     if (document.visibilityState === 'visible')
       handleChange()
   }
+  window.addEventListener('online', resume)
   window.addEventListener('focus', checkOnReturn)
   document.addEventListener('visibilitychange', checkOnReturn)
   onScopeDispose(() => {
+    tabs?.close()
+    window.removeEventListener('online', resume)
     window.removeEventListener('focus', checkOnReturn)
     document.removeEventListener('visibilitychange', checkOnReturn)
   })
 
-  return { phase, lastSaved, problem, connect, disconnect, retry: save }
+  return { phase, lastSaved, problem, connect, resume, disconnect, retry: save }
 })

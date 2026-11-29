@@ -6,30 +6,35 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import { startTestCompanion } from '../support/http-server.mjs'
-import { readBrowserState, watchWrites } from './support/browser-state.mjs'
+import { readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 const clientId = 'drive-tests.apps.googleusercontent.com'
 const scope = 'https://www.googleapis.com/auth/drive.appdata'
 const fileId = 'private-backup'
-const test = base.extend({
-  driveOrigin: [async ({ browserName }, use) => {
-    const folder = await mkdtemp(join(tmpdir(), `c2tab-drive-${browserName}-`))
-    let server
-    try {
-      const root = join(folder, 'dist')
-      const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url))
-      await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', root, '--logLevel', 'error'], {
-        env: { ...process.env, VITE_GOOGLE_DRIVE_CLIENT_ID: clientId },
-      })
-      server = await startTestCompanion({ root, file: join(folder, 'catalog.sqlite') })
-      await use(server.origin)
-    }
-    finally {
-      await server?.close()
-      await rm(folder, { recursive: true, force: true })
-    }
-  }, { scope: 'worker', timeout: 60000 }],
-})
+function driveTests(offlineAuthorization) {
+  return base.extend({
+    driveOrigin: [async ({ browserName }, use) => {
+      const folder = await mkdtemp(join(tmpdir(), `c2tab-drive-${browserName}-`))
+      let server
+      try {
+        const root = join(folder, 'dist')
+        const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url))
+        await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', root, '--logLevel', 'error'], {
+          env: { ...process.env, VITE_GOOGLE_DRIVE_CLIENT_ID: clientId, VITE_GOOGLE_DRIVE_OFFLINE: String(offlineAuthorization) },
+        })
+        server = await startTestCompanion({ root, file: join(folder, 'catalog.sqlite') })
+        await use(server.origin)
+      }
+      finally {
+        await server?.close()
+        await rm(folder, { recursive: true, force: true })
+      }
+    }, { scope: 'worker', timeout: 60000 }],
+  })
+}
+
+const test = driveTests(false)
+const persistentTest = driveTests(true)
 
 const existingBackup = {
   version: 2,
@@ -259,4 +264,143 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   await other.reload()
   await expect(driveButton(other)).toBeVisible()
   expect(drive.uploads).toEqual(['POST'])
+})
+
+persistentTest.describe('persistent Drive backup', () => {
+  async function authorizeDevice(context) {
+    const device = { authorized: false, consents: 0, tokens: 0 }
+    await context.route('**/api/drive/connect', (route) => {
+      device.authorized = true
+      device.consents++
+      return route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/setting?drive=connected")</script>' })
+    })
+    await context.route('**/api/drive/token', (route) => {
+      expect(route.request().method()).toBe('POST')
+      if (!device.authorized)
+        return route.fulfill({ status: 401, json: {} })
+      device.tokens++
+      return route.fulfill({ json: { access_token: 'test-drive-token', expires_in: 3600 } })
+    })
+    await context.route('**/api/drive/disconnect', (route) => {
+      expect(route.request().method()).toBe('POST')
+      device.authorized = false
+      return route.fulfill({ status: 204 })
+    })
+    return device
+  }
+
+  persistentTest('opening the homepage next day resumes automatically and renews before later saves', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    await page.close()
+    const tomorrow = await context.newPage()
+    const start = new Date('2030-01-02T12:00:00Z')
+    await tomorrow.clock.setFixedTime(start)
+    await tomorrow.goto(driveOrigin)
+    await expect(tomorrow.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    expect(device.consents).toBe(1)
+    expect(drive.uploads).toEqual(['POST'])
+    const tokens = device.tokens
+    await tomorrow.clock.setFixedTime(new Date(start.getTime() + 86400000))
+    await tomorrow.getByRole('link', { name: 'Settings', exact: true }).click()
+    await tomorrow.getByLabel('Theme palette').selectOption('EarlySpring')
+    await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
+    expect(device.tokens).toBeGreaterThan(tokens)
+    expect(device.consents).toBe(1)
+
+    const other = await context.newPage()
+    await other.goto(driveOrigin)
+    await expect(other.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    await other.getByRole('link', { name: 'Settings', exact: true }).click()
+    await other.getByLabel('Theme palette').selectOption('EndlessDesert')
+    await expect.poll(() => drive.backup.settings.theme).toBe('EndlessDesert')
+    await tomorrow.getByLabel('Theme palette').selectOption('VastOcean')
+    await expect.poll(() => drive.backup.settings.theme).toBe('VastOcean')
+    await other.getByRole('link', { name: 'Back', exact: true }).click()
+    await driveButton(tomorrow, 'Disconnect Google Drive').click()
+    await expect(driveButton(tomorrow)).toBeVisible()
+    await expect(other.getByRole('button', { name: 'Backed up to Google Drive' })).toHaveCount(0)
+    await other.reload()
+    const afterDisconnect = device.tokens
+    await other.getByRole('link', { name: 'Settings', exact: true }).click()
+    await expect(driveButton(other)).toBeVisible()
+    expect(device.tokens).toBe(afterDisconnect)
+    expect(drive.uploads).toEqual(['POST', 'PUT', 'PUT', 'PUT'])
+  })
+
+  persistentTest('a browser previously using temporary authorization requests offline consent only on click', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context, existingBackup)
+    const device = await authorizeDevice(context)
+    await page.goto(driveOrigin)
+    await writeBrowserState(page, { driveUsed: true })
+    await page.reload()
+    await page.getByRole('button', { name: 'Backup paused' }).click()
+    await page.getByRole('link', { name: 'Open backup settings' }).click()
+    expect(device.consents).toBe(0)
+    const before = await readBrowserState(page)
+    page.once('dialog', dialog => dialog.dismiss())
+    await driveButton(page, 'Reconnect Google Drive').click()
+    await expect(driveButton(page, 'Resume Google Drive backup')).toBeVisible()
+    expect(await readBrowserState(page)).toEqual(before)
+    expect(device.consents).toBe(1)
+    expect(drive.uploads).toEqual([])
+  })
+
+  persistentTest('revoked permission pauses on the homepage and local edits survive reconnection', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    device.authorized = false
+    await page.goto(driveOrigin)
+    await expect(page.getByRole('button', { name: 'Backup paused' })).toBeVisible()
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('Theme palette').selectOption('EarlySpring')
+    expect(drive.uploads).toEqual(['POST'])
+    await driveButton(page, 'Reconnect Google Drive').click()
+    await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
+    expect(device.consents).toBe(2)
+    expect(drive.uploads).toEqual(['POST', 'PUT'])
+  })
+
+  persistentTest('reopening uploads pending local edits only against the previously acknowledged cloud revision', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    drive.uploadError = 503
+    await page.getByLabel('Theme palette').selectOption('EarlySpring')
+    await expect(driveButton(page, 'Retry backup')).toBeVisible()
+    drive.uploadError = null
+    await page.goto(driveOrigin)
+    await expect(page.getByRole('button', { name: 'Backed up to Google Drive' })).toBeVisible()
+    expect(drive.backup.settings.theme).toBe('EarlySpring')
+    expect(device.consents).toBe(1)
+    expect(drive.uploads).toEqual(['POST', 'PUT'])
+
+    drive.backup = null
+    await page.reload()
+    await page.getByRole('button', { name: 'Cloud backup has changed' }).click()
+    await page.getByRole('link', { name: 'Open backup settings' }).click()
+    expect(drive.backup).toBeNull()
+    await driveButton(page, 'Disconnect Google Drive').click()
+    await expect(driveButton(page)).toBeVisible()
+    expect(drive.uploads).toEqual(['POST', 'PUT'])
+  })
+
+  persistentTest('a changed cloud backup opens for review only on explicit request', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const local = await readBrowserState(page)
+    drive.backup = existingBackup
+    drive.version++
+    await page.goto(driveOrigin)
+    const warning = page.getByRole('button', { name: 'Cloud backup has changed' })
+    await warning.click()
+    await page.getByRole('link', { name: 'Open backup settings' }).click()
+    await expect(driveButton(page, 'Review cloud backup')).toBeVisible()
+    expect(await readBrowserState(page)).toEqual(local)
+    expect(drive.uploads).toEqual(['POST'])
+    expect(device.consents).toBe(1)
+  })
 })

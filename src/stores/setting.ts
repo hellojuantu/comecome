@@ -12,6 +12,12 @@ export const useSettingStore = defineStore('setting', () => {
   const isBookmarkImport = computed(() => route.name === 'bookmark-import')
   const isAbout = computed(() => route.name === 'settings-about')
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value)
+  const driveCallback = computed(() => {
+    const result = route.query.drive
+    if (route.name === 'setting' && (result === 'connected' || result === 'denied' || result === 'error'))
+      return result
+    return undefined
+  })
   const saved = useSavedStateStore()
   const languages = usePreferredLanguages()
   function resolveLocale(value: Settings['locale']): Language {
@@ -40,6 +46,8 @@ export const useSettingStore = defineStore('setting', () => {
   const isWhiteTheme = computed(() => saved.settings.theme === 'MoonWhite')
 
   return {
+    driveRevision: computed(() => saved.driveRevision),
+    driveCallback,
     driveUsed: computed(() => saved.driveUsed),
     rememberDrive: saved.rememberDrive,
     isWhiteTheme,

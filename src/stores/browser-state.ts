@@ -1,7 +1,13 @@
+export interface DriveRevision {
+  id: string
+  etag: string
+}
+
 export interface BrowserState {
   catalog: string | null
   settings: string | null
   driveUsed?: boolean
+  driveRevision?: DriveRevision | null
 }
 
 export interface StateChange<T> {
@@ -32,6 +38,13 @@ function readRecord(value: unknown): BrowserState {
   const record: BrowserState = { catalog: value.catalog, settings: value.settings }
   if ('driveUsed' in value && value.driveUsed === true)
     record.driveUsed = true
+  if (record.driveUsed && 'driveRevision' in value) {
+    const revision = value.driveRevision
+    if (revision && typeof revision === 'object'
+      && 'id' in revision && typeof revision.id === 'string'
+      && 'etag' in revision && typeof revision.etag === 'string')
+      record.driveRevision = { id: revision.id, etag: revision.etag }
+  }
   return record
 }
 
