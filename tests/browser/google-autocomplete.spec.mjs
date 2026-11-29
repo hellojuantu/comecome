@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { writeBrowserState } from './support/browser-state.mjs'
 
 const googleSuggestions = 'https://www.google.com/complete/search?*'
 
@@ -13,7 +12,7 @@ async function returnSuggestions(route, suggestions) {
   })
 }
 
-test('Google autocomplete is off by default and can be turned on in Preferences', async ({ page }) => {
+test('Google autocomplete works without a preference and submits to ChatGPT', async ({ page }) => {
   const requests = []
   await page.route(googleSuggestions, async (route) => {
     requests.push(route.request())
@@ -22,20 +21,14 @@ test('Google autocomplete is off by default and can be turned on in Preferences'
   await page.route('https://chatgpt.com/**', route => route.fulfill({ body: 'Destination' }))
   await page.goto('/')
 
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByText('Google autocomplete', { exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   const query = page.getByRole('combobox', { name: 'Ask ChatGPT' })
-  await query.fill('typ')
-  await page.waitForTimeout(450)
+  await query.focus()
   await expect(page.getByRole('listbox')).toBeHidden()
   expect(requests).toHaveLength(0)
-
-  await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  const preference = page.getByRole('switch', { name: 'Google autocomplete' })
-  await expect(preference).not.toBeChecked()
-  await expect(preference).toHaveAccessibleDescription(/Google receives/)
-  await preference.check()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await page.reload()
   await query.fill('typ')
 
   const options = page.getByRole('listbox').getByRole('option')
@@ -47,13 +40,11 @@ test('Google autocomplete is off by default and can be turned on in Preferences'
   await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === 'typing test')
 })
 
-test.describe('with Google autocomplete enabled', () => {
+test.describe('launcher autocomplete', () => {
   test.use({ locale: 'ja-JP' })
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
-    await writeBrowserState(page, { settings: JSON.stringify({ locale: 'en', googleAutocomplete: true }) })
-    await page.reload()
   })
 
   test('uses the browser language and sends the highlighted suggestion to Google', async ({ page }) => {
@@ -91,6 +82,8 @@ test.describe('with Google autocomplete enabled', () => {
     await page.waitForTimeout(350)
     await query.fill('/settings')
     await expect(page.getByRole('option', { name: /\/settings/ })).toBeVisible()
+    await page.waitForTimeout(350)
+    await query.fill('docs.example.org/private?token=demo')
     await page.waitForTimeout(350)
     await query.dispatchEvent('compositionstart')
     await query.fill('动')

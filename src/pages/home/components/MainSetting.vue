@@ -93,15 +93,8 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
           {{ t('书签与链接', 'Bookmarks & links') }}
         </h2>
         <SettingSelection v-model="draft.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" />
-        <label class="switch-row">
-          <span>{{ t('Google 联想', 'Google autocomplete') }}</span>
-          <input v-model="draft.googleAutocomplete" type="checkbox" role="switch" aria-describedby="google-autocomplete-note">
-        </label>
-        <p id="google-autocomplete-note" class="preference-note">
-          {{ t('开启后，Google 会收到部分输入内容以提供联想，即使你选了其他平台。', 'When enabled, Google receives partial queries to suggest completions for any destination.') }}
-        </p>
         <SettingSelection v-model="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" />
-        <p v-if="draft.catalogSource === 'custom'" class="preference-note">
+        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
@@ -167,38 +160,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   font-weight: 650;
   letter-spacing: -.02em;
 }
-.preference-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
-.switch-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.switch-row input {
-  flex: none;
-  appearance: none;
-  position: relative;
-  width: 34px;
-  height: 20px;
-  margin: 0;
-  background: color-mix(in srgb, var(--text-c) 35%, var(--main-bg-c));
-  border-radius: 12px;
-  cursor: pointer;
-}
-.switch-row input::before {
-  content: '';
-  position: absolute;
-  inset: 3px auto auto 3px;
-  width: 14px;
-  height: 14px;
-  background: var(--main-bg-c);
-  border-radius: 50%;
-}
-.switch-row input:checked { background: var(--text-c); }
-.switch-row input:checked::before { left: 17px; }
-.switch-row:has(input:focus-visible) > span { text-decoration: underline; text-underline-offset: .2em; }
+.catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
 .preference-backup {
   margin-top: 27px;
   padding-top: 25px;
@@ -211,9 +173,5 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
   .preference-backup { margin-top: 22px; padding-top: 20px; }
-}
-@media (forced-colors: active) {
-  .switch-row input { appearance: auto; }
-  .switch-row input::before { display: none; }
 }
 </style>

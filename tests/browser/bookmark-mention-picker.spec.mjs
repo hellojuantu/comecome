@@ -10,6 +10,7 @@ const eligible = groups.filter(group => group !== aiGroup).flatMap(group => grou
 for (const width of [390, 1280]) {
   test(`@ browses the entire directory and scrolls to the selected bookmark at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
+    await page.route('https://www.google.com/complete/search?*', route => route.abort())
     await page.goto('/')
     const input = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
     await input.click()

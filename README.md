@@ -15,7 +15,7 @@ A minimal start page for the AI era.
 
 - Edit bookmarks or drag them into a new order.
 - The launcher starts with ChatGPT. Choose your default in Preferences or use the icon selector to switch to Claude, Perplexity, or Google for this visit. Press Enter to open the selected service with your question.
-- Turn on Google autocomplete in Preferences to get suggestions for any destination. Google receives partial queries while autocomplete is on.
+- Get Google suggestions as you type. Google receives partial queries, and your chosen destination receives the submitted query.
 - Type `@` to find a bookmark and attach its link to an AI question. For example, select `@Vercel` and ask how to deploy a static site. Type `/` to add a bookmark or open preferences.
 - Switch between the Moon White, Early Spring, Vast Ocean, and Endless Desert palettes. Choose light, dark, or system appearance.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.

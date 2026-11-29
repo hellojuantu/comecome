@@ -6,7 +6,6 @@ const factory = {
   theme: 'MoonWhite',
   locale: 'auto',
   defaultProvider: 'chatgpt',
-  googleAutocomplete: false,
   catalogSource: 'global',
   iconStyle: 'Plain',
   siteStyle: 'auto',
@@ -32,8 +31,6 @@ assert.deepEqual(normalizeSettings({ showBanner: false, openInNewTab: true }), f
 for (const defaultProvider of providers)
   assert.equal(normalizeSettings({ defaultProvider }).defaultProvider, defaultProvider)
 assert.equal(normalizeSettings({ defaultProvider: 'github' }).defaultProvider, factory.defaultProvider)
-assert.equal(normalizeSettings({ googleAutocomplete: true }).googleAutocomplete, true)
-assert.equal(normalizeSettings({ googleAutocomplete: 'true' }).googleAutocomplete, false)
 
 const choices = {
   theme: themeChoices,

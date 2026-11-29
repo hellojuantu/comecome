@@ -47,12 +47,12 @@ const activeMention = computed(() => {
   return undefined
 })
 const autocompleteTerm = computed(() => {
-  if (!settings.settings.googleAutocomplete || !active.value || composing.value || mentions.value.length)
+  if (!active.value || composing.value || mentions.value.length)
     return undefined
 
   const search = parsed.value
   if (search.kind === 'text' && search.term && search.term.length <= 200
-    && !search.term.includes('@') && !/(?:\b[a-z][a-z\d+.-]*:\/\/|\bwww\.)/i.test(search.term))
+    && !search.term.includes('@') && !/(?:\b[a-z][a-z\d+.-]*:\/\/|\bwww\.|\b(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?[/?#])/i.test(search.term))
     return search.term
   return undefined
 })
