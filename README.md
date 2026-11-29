@@ -7,9 +7,9 @@ A minimal start page for the AI era.
 
 [Open C2Tab](https://c2tab.com/)
 
-![C2Tab home page](public/img/index.png)
+![C2Tab home page in light mode](public/img/index.png)
 
-![C2Tab settings](public/img/settings.png)
+![C2Tab preferences in light mode](public/img/settings.png)
 
 ## Features
 
