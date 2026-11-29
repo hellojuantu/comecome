@@ -1,4 +1,4 @@
-import { serializeModelBookmarkRequest } from '@/domain/model-bookmark'
+import { readModelSuggestionTags, readModelSuggestionText, serializeModelBookmarkRequest } from '@/domain/model-bookmark'
 import { readSiteTree } from '@/domain/site-tree'
 import { companionPaths, isLocalModelProvider, modelProviderHeader } from '@/types/companion'
 import type { LocalModelProvider, SharedCatalogSnapshot } from '@/types/companion'
@@ -59,22 +59,19 @@ export async function getLocalModelProvider(): Promise<LocalModelProvider | null
   return (await getLocalCompanionStatus())?.provider ?? null
 }
 
-function validText(value: unknown, limit: number): value is string {
-  return typeof value === 'string' && !!value.trim() && value.length <= limit
-}
-
 function readModelSuggestions(raw: unknown, bookmarks: readonly ModelBookmark[]): ReadonlyMap<number, ModelSuggestion> {
   const expected = new Set(bookmarks.map(bookmark => bookmark.id))
   const suggestions = new Map<number, ModelSuggestion>()
   if (!isRecord(raw) || !Array.isArray(raw.groups) || raw.groups.length > bookmarks.length)
     throw new Error('Invalid groups')
   for (const group of raw.groups) {
-    if (!isRecord(group) || !validText(group.name, 512) || !Array.isArray(group.bookmarkIds) || !group.bookmarkIds.length)
+    if (!isRecord(group) || !Array.isArray(group.bookmarkIds) || !group.bookmarkIds.length)
       throw new Error('Invalid group')
+    const name = readModelSuggestionText('group', group.name)
     for (const id of group.bookmarkIds) {
       if (typeof id !== 'number' || !expected.has(id) || suggestions.has(id))
         throw new Error('Unknown or repeated bookmark')
-      suggestions.set(id, { group: group.name.trim() })
+      suggestions.set(id, { group: name })
     }
   }
   if (suggestions.size !== expected.size)
@@ -89,12 +86,10 @@ function readModelSuggestions(raw: unknown, bookmarks: readonly ModelBookmark[])
       const suggestion = suggestions.get(Number(key))
       if (!suggestion || String(Number(key)) !== key)
         throw new Error('Invalid bookmark')
-      if (field === 'titles' && validText(value, 512))
-        suggestion.title = value.trim()
-      else if (field === 'tags' && Array.isArray(value) && value.length <= 32 && value.every(tag => validText(tag, 128)))
-        suggestion.tags = value.map(tag => tag.trim())
+      if (field === 'titles')
+        suggestion.title = readModelSuggestionText('title', value)
       else
-        throw new Error('Invalid bookmark metadata')
+        suggestion.tags = readModelSuggestionTags(value)
     }
   }
   return suggestions

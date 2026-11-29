@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+import { createModel } from '../../companion/model.mjs'
 import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 const archive = [{
@@ -176,6 +177,47 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   const catalog = await saved(page)
   expect(catalog[0].groupList[1]).toMatchObject({ name: 'Research', siteList: [{ id: 3, name: 'Example', url: privateCatalog[0].groupList[0].siteList[0].url, tags: ['reading'] }] })
 })
+
+const longestTags = Array.from({ length: 8 }, (_, index) => String(index).repeat(64))
+for (const { name, overrides, accepted } of [
+  { name: 'at all field limits', overrides: {}, accepted: true },
+  { name: 'with a 129-character group', overrides: { group: 'g'.repeat(129) }, accepted: false },
+  { name: 'with a 513-character title', overrides: { title: 't'.repeat(513) }, accepted: false },
+  { name: 'with nine tags', overrides: { tags: [...longestTags, 'extra'] }, accepted: false },
+  { name: 'with a 65-character tag', overrides: { tags: ['a'.repeat(65)] }, accepted: false },
+]) {
+  test(`the companion and bookmark review agree on a proposal ${name}`, async ({ page }) => {
+    const { group, title, tags } = { group: 'g'.repeat(128), title: 't'.repeat(512), tags: longestTags, ...overrides }
+    const groups = [{ name: group, bookmarkIds: [0] }]
+    const providerDraft = { groups, edits: [{ id: 0, title, tags }] }
+    const packet = { groups, titles: { 0: title }, tags: { 0: tags } }
+    const model = createModel('openai', { OPENAI_MODEL: 'test-model', OPENAI_API_KEY: 'test-key' }, async () => Response.json({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(providerDraft) }] }],
+    }))
+    const result = model.organizeBookmarks({ bookmarks: [{ id: 0, title: 'My link', url: 'https://example.org/my' }] })
+    if (accepted)
+      expect(await result).toEqual(packet)
+    else
+      await expect(result).rejects.toMatchObject({ status: 502 })
+
+    await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'openai' } }))
+    await page.route('**/api/c2tab/model/organize', route => route.fulfill({ json: packet }))
+    await openImport(page)
+    await page.getByText('Organize with a model', { exact: true }).click()
+    await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
+    if (accepted) {
+      await apply(page)
+      const catalog = await saved(page)
+      expect(catalog[0].groupList[1]).toMatchObject({ name: group, siteList: [{ name: title, tags }] })
+    }
+    else {
+      await expect(page.getByText(/model could not produce a valid preview/)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Apply changes' })).toHaveCount(0)
+      expect(await saved(page)).toEqual(archive)
+    }
+  })
+}
 
 for (const { name, titleLength, urlLength, allowed } of [
   { name: 'at both limits', titleLength: 512, urlLength: 8192, allowed: true },

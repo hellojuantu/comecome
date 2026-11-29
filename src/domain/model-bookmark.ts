@@ -5,6 +5,20 @@ export const MODEL_BOOKMARK_REQUEST_BYTES = 512 * 1024
 export const MODEL_BOOKMARK_TITLE_LIMIT = 512
 export const MODEL_BOOKMARK_URL_LIMIT = 8192
 
+const suggestionTextLimits = { group: 128, title: MODEL_BOOKMARK_TITLE_LIMIT, tag: 64 }
+
+export function readModelSuggestionText(field: keyof typeof suggestionTextLimits, value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > suggestionTextLimits[field])
+    throw new Error(`Invalid suggested ${field}`)
+  return value.trim()
+}
+
+export function readModelSuggestionTags(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 8)
+    throw new Error('Invalid suggested tags')
+  return value.map(tag => readModelSuggestionText('tag', tag))
+}
+
 interface ModelBookmarkBatch {
   start: number
   end: number

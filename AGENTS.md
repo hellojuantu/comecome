@@ -3,3 +3,4 @@
 | Rule | Enforcement |
 | --- | --- |
 | Read and write saved state through the site or settings store. Use `tests/browser/support/browser-state.mjs` to prepare browser test data. | `npm run lint` restricts IndexedDB to its app and test owners and rejects `localStorage` in both. |
+| Decode model suggestion text and tags with `src/domain/model-bookmark.ts` in both the companion and the browser. | `npm run check:browser` compares both decoders at the exact limits and above them. |
