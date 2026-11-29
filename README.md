@@ -32,7 +32,7 @@ A minimal start page for the AI era.
 
 Open **Settings → Preferences** to copy a personalization prompt into Codex or Claude. A compatible AI browser can update the open page through [WebMCP bookmark tools](docs/browser-tools.md). You can also import a bookmark HTML file prepared by your AI.
 
-The bookmark import tool can suggest groups, titles, and tags with [Ollama or OpenAI](docs/bookmark-models.md).
+Run the local model service to preview suggested groups, titles, and tags in the bookmark import tool. [Ollama and OpenAI setup](docs/bookmark-models.md)
 
 ## Development
 

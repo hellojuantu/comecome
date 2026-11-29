@@ -21,14 +21,14 @@ export function object(properties) {
   }
 }
 
-export function fields(value, required, optional = []) {
+export function fields(value, required) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || !required.every(key => Object.hasOwn(value, key))
-    || !Object.keys(value).every(key => required.includes(key) || optional.includes(key)))
+    || Object.keys(value).length !== required.length)
     throw new InputError('Unexpected or missing fields.')
 }
 
-export function label(value, limit = 512) {
+export function label(value, limit) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit)
     throw new InputError('Invalid text or text length.')
   return value.trim()
@@ -52,8 +52,6 @@ export function id(value) {
     throw new InputError('Invalid identifier.')
   return value
 }
-
-export const catalogLimit = 4 * 1024 * 1024
 
 export async function readJson(stream, limit) {
   const chunks = []

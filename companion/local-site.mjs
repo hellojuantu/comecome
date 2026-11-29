@@ -54,7 +54,7 @@ export async function openLocalSite(root, handleApi) {
   const directory = await realpath(root)
   await stat(resolve(directory, 'index.html'))
 
-  async function handle(req, res) {
+  return async (req, res) => {
     try {
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
@@ -77,5 +77,4 @@ export async function openLocalSite(root, handleApi) {
         sendJson(res, error instanceof InputError ? error.status : 500, { error: error instanceof InputError ? error.message : 'Companion request failed.' })
     }
   }
-  return { directory, handle }
 }

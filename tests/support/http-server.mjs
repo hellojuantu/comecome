@@ -31,8 +31,7 @@ export async function startTestCompanion(options) {
 }
 
 export async function startStaticSite(root) {
-  const { handle } = await openLocalSite(root)
-  return startTestServer(handle)
+  return startTestServer(await openLocalSite(root))
 }
 
 export async function startBuiltTestSite(directory, { offlineDrive = false, clientId = '' } = {}) {

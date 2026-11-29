@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-test('the former AI tab opens Preferences on mobile', async ({ page }) => {
+test('mobile users can reach the AI assistant prompt from the homepage', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto('/setting/connections')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL('/setting')
   await expect(page.getByRole('link', { name: 'Preferences', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('region', { name: 'AI assistant' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()
