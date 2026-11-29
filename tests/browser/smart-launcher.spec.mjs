@@ -1,4 +1,5 @@
 import { devices, expect, test } from '@playwright/test'
+import { PNG } from 'playwright-core/lib/utilsBundle'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 import { writeBrowserState } from './support/browser-state.mjs'
 
@@ -405,6 +406,37 @@ test('add hands the bookmark form an empty string or the full URL', () => {
 test.describe('mobile actions', () => {
   const { userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone SE']
   test.use({ userAgent, deviceScaleFactor, hasTouch, isMobile, viewport: { width: 320, height: 680 } })
+
+  for (const [system, appearance, ink] of [['light', 'dark', 255], ['dark', 'light', 0]]) {
+    test(`the ChatGPT mark follows ${appearance} appearance with a ${system} system`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: system })
+      await page.goto('/')
+      const search = page.getByRole('search')
+      const picker = search.getByRole('combobox', { name: 'Destination' })
+      const icon = search.locator('.provider-icon')
+      async function countPixels(matches) {
+        await icon.evaluate(image => image.decode())
+        const { data } = PNG.sync.read(await icon.screenshot({ scale: 'css' }))
+        let count = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (matches(data[i], data[i + 1], data[i + 2]))
+            count++
+        }
+        return count
+      }
+      const isInk = (r, g, b) => r === ink && g === ink && b === ink
+
+      await expect(icon).toBeVisible()
+      await page.getByRole('link', { name: 'Settings', exact: true }).click()
+      await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(appearance)
+      await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+      expect(await countPixels(isInk)).toBeGreaterThan(20)
+      await picker.selectOption('claude')
+      expect(await countPixels((r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) > 48)).toBeGreaterThan(20)
+      await picker.selectOption('chatgpt')
+      expect(await countPixels(isInk)).toBeGreaterThan(20)
+    })
+  }
 
   test('choosing a destination returns the touch highlight to rest while typing', async ({ page }) => {
     await page.goto('/')
