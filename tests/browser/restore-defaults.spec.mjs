@@ -110,7 +110,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
 
   await page.goto('/setting')
   const iconStyle = page.getByLabel('Link icons')
-  await iconStyle.selectOption('Vivid')
+  await iconStyle.selectOption('Plain')
   const reset = page.getByRole('button', { name: 'Restore defaults' })
   const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
   await reset.focus()
@@ -128,7 +128,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(page).toHaveURL('/setting')
   await page.reload()
   await expect(page.getByLabel('Catalog source')).toHaveCount(0)
-  await expect(iconStyle).toHaveValue('Vivid')
+  await expect(iconStyle).toHaveValue('Plain')
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(bookmark).toBeVisible()
 
@@ -138,7 +138,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(page).toHaveURL('/')
   await page.reload()
   await page.goto('/setting')
-  await expect(iconStyle).toHaveValue('Plain')
+  await expect(iconStyle).toHaveValue('Vivid')
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible()
   await expect(bookmark).toHaveCount(0)
