@@ -3,6 +3,7 @@ import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NModal, useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
+import AiConnections from './AiConnections.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import SettingsContextAction from './SettingsContextAction.vue'
@@ -101,7 +102,10 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
       </section>
     </div>
 
-    <BackupSettings class="preference-backup" />
+    <div class="preference-groups preference-tools">
+      <BackupSettings />
+      <AiConnections />
+    </div>
     <SettingsActions :saving="saving" @save="save">
       <template #context>
         <SettingsContextAction @click="confirmingRestore = true">
@@ -154,14 +158,14 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   gap: 24px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
-.preference-groups h2 {
+.preference-groups :deep(h2) {
   margin: 0 0 10px;
   font-size: 16px;
   font-weight: 650;
   letter-spacing: -.02em;
 }
 .catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
-.preference-backup {
+.preference-tools {
   margin-top: 27px;
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -172,6 +176,17 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     padding-top: 20px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .preference-backup { margin-top: 22px; padding-top: 20px; }
+  .preference-tools { margin-top: 22px; padding-top: 20px; }
 }
+</style>
+
+<style>
+.preference-tools .preference-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; }
+.preference-tools h3 { margin: 0; font-size: .9375rem; font-weight: 550; }
+.preference-tools .preference-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
+.preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.preference-tools button, .preference-tools input { font: inherit; font-size: 14px; color: inherit; }
+.preference-tools button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
+.preference-tools button:hover:enabled { background: var(--control-hover-c); }
+.preference-tools button:disabled { opacity: .5; cursor: default; }
 </style>

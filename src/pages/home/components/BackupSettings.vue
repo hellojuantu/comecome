@@ -141,19 +141,19 @@ async function transfer(action: 'save' | 'load') {
 
 <template>
   <section class="backup" aria-labelledby="backup-title">
-    <h3 id="backup-title">
+    <h2 id="backup-title">
       {{ t('数据备份', 'Backups') }}
-    </h3>
-    <div class="backup-row">
+    </h2>
+    <div class="preference-row">
       <div>
-        <h4>Google Drive</h4>
-        <p v-if="!driveConfigured" class="drive-note">
+        <h3>Google Drive</h3>
+        <p v-if="!driveConfigured" class="preference-note">
           {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
         </p>
-        <p v-else-if="drive.phase === 'disconnected'" class="drive-note">
+        <p v-else-if="drive.phase === 'disconnected'" class="preference-note">
           {{ t('此页打开时，自动备份书签和设置。', 'Automatically back up bookmarks and settings while C2Tab is open.') }}
         </p>
-        <p v-else class="drive-note" role="status">
+        <p v-else class="preference-note" role="status">
           <template v-if="drive.phase === 'connecting'">
             {{ t('正在连接…', 'Connecting…') }}
           </template>
@@ -171,7 +171,7 @@ async function transfer(action: 'save' | 'load') {
           </template>
         </p>
       </div>
-      <div v-if="driveConfigured" class="backup-actions">
+      <div v-if="driveConfigured" class="preference-actions">
         <button
           v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
           type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
@@ -188,9 +188,9 @@ async function transfer(action: 'save' | 'load') {
         </template>
       </div>
     </div>
-    <div class="backup-row">
-      <h4>{{ t('本地备份文件', 'Local backup file') }}</h4>
-      <div class="backup-actions">
+    <div class="preference-row">
+      <h3>{{ t('本地备份文件', 'Local backup file') }}</h3>
+      <div class="preference-actions">
         <button type="button" @click="exportFile">
           {{ t('导出 JSON', 'Export JSON') }}
         </button>
@@ -221,7 +221,7 @@ async function transfer(action: 'save' | 'load') {
           <input v-model="connection.passphrase" type="password" autocomplete="off">
         </label>
       </fieldset>
-      <div class="backup-actions">
+      <div class="preference-actions">
         <button type="button" :disabled="!canTransfer" @click="transfer('save')">
           {{ t('保存到云端', 'Save to cloud') }}
         </button>
@@ -238,16 +238,6 @@ async function transfer(action: 'save' | 'load') {
 
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
-h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
-.backup-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; }
-h4 { margin: 0; font-size: .9375rem; font-weight: 550; }
-.backup-row:first-of-type .backup-actions button:first-child:not(:disabled) { background: var(--text-c); color: var(--main-bg-c); }
-.drive-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
-.backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-button, input { font: inherit; font-size: 14px; color: inherit; }
-button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
-button:hover:enabled { background: var(--control-hover-c); }
-button:disabled { opacity: .5; cursor: default; }
 details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
 details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }

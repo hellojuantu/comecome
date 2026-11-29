@@ -2,7 +2,7 @@
 
 C2Tab exposes bookmark tools through the browser's native WebMCP API when it is available. Open C2Tab in a supported AI browser and ask the agent to list, find, add, or organize your custom bookmarks. The page must stay open. HTTPS and trusted loopback addresses support the API.
 
-Open **Settings → AI connections** and select **Copy prompt**. Paste it into your AI assistant's chat. The assistant discovers the page's four bookmark tools in a compatible browser.
+Open **Settings → Preferences** and select **Copy prompt**. Paste it into your AI assistant's chat. The assistant discovers the page's four bookmark tools in a compatible browser.
 
 The page tools read and update the custom catalog stored in the current browser profile. In a client without these tools, ask your AI for a bookmark HTML file and import it under **Settings → Edit bookmarks → Import & organize**.
 

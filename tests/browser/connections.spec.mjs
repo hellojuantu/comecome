@@ -1,21 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-test('AI connections is an independent settings tab, including on a direct visit', async ({ page }) => {
+test('the former AI tab opens Preferences on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto('/setting/about')
-  const connections = page.getByRole('link', { name: 'AI connections', exact: true })
-  await connections.click()
-  await expect(page).toHaveURL('/setting/connections')
-  await expect(connections).toHaveAttribute('aria-current', 'page')
-  const panel = page.getByRole('region', { name: 'Organize bookmarks with AI' })
-  await expect(panel.locator('button:visible')).toHaveText(['Copy prompt'])
-  await expect(panel.getByRole('button', { name: 'Copy prompt', exact: true })).toBeInViewport()
-  await page.getByRole('link', { name: 'About', exact: true }).click()
-  await expect(connections).toBeVisible()
-
   await page.goto('/setting/connections')
-  await expect(connections).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('button', { name: 'Copy prompt', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/setting')
+  await expect(page.getByRole('link', { name: 'Preferences', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('region', { name: 'Organize bookmarks with AI' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()
 })
 
 test('users can copy the personalization prompt manually when clipboard access fails', async ({ page, baseURL }) => {
@@ -24,7 +14,7 @@ test('users can copy the personalization prompt manually when clipboard access f
       value: async () => { throw new DOMException('Clipboard access denied', 'NotAllowedError') },
     })
   })
-  await page.goto('/setting/connections')
+  await page.goto('/setting')
   const prompt = page.getByRole('textbox', { name: 'Copy the prompt manually' })
   await expect(prompt).toBeHidden()
   await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
@@ -48,7 +38,7 @@ test('copying the prompt on the public site uses its homepage URL', async ({ pag
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: window.recordPrompt } })
   })
-  await page.goto(`${origin}/setting/connections`)
+  await page.goto(`${origin}/setting`)
   await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
   await expect(page.getByText('Copied', { exact: true })).toBeVisible()
   expect(copied).toContain(`${origin}/`)

@@ -26,7 +26,6 @@ const AboutPage = settingsPanel(() => import('./components/AboutPage.vue'))
 const BookmarkEditor = settingsPanel(() => import('./components/BookmarkEditor.vue'))
 const MainSetting = settingsPanel(() => import('./components/MainSetting.vue'))
 const BookmarkToolkit = settingsPanel(() => import('./components/BookmarkToolkit.vue'))
-const AiConnections = settingsPanel(() => import('./components/AiConnections.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
@@ -74,9 +73,6 @@ onBeforeRouteUpdate(async (to, from) => {
       <RouterLink to="/setting/bookmarks" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isBookmarkImport }">
         {{ t('编辑书签', 'Edit bookmarks') }}
       </RouterLink>
-      <RouterLink to="/setting/connections" exact-active-class="settings-current">
-        {{ t('AI 连接', 'AI connections') }}
-      </RouterLink>
       <RouterLink to="/setting/about" exact-active-class="settings-current">
         {{ t('关于', 'About') }}
       </RouterLink>
@@ -96,7 +92,6 @@ onBeforeRouteUpdate(async (to, from) => {
       </SettingsContextAction>
       <component :is="settingsSubpage.component" />
     </div>
-    <AiConnections v-else-if="settingStore.isConnections" />
     <AboutPage v-else-if="settingStore.isAbout" />
     <BookmarkEditor v-else-if="settingStore.isEditingBookmarks" />
     <MainSetting v-else-if="settingStore.isSetting" />

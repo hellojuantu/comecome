@@ -13,11 +13,11 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks` | Bookmark editor with import and duplicate review in its action bar |
 | `/setting/about` | Project description and source link |
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
-| `/setting/connections` | Copy a personalization prompt for a bookmark organizer |
+| `/setting/connections` | Redirect to Preferences |
 
 Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
-AI connections is a top-level settings tab. Bookmark import links back to the bookmark editor.
+Preferences includes the AI personalization prompt. Bookmark import links back to the bookmark editor.
 
 ```mermaid
 flowchart TD

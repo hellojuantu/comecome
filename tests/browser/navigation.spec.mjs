@@ -72,7 +72,7 @@ for (const { name, width, height } of viewports.filter(viewport => viewport.name
     await page.goto('/setting')
     const navigation = page.getByRole('navigation', { name: 'Settings pages' })
     const tabs = navigation.getByRole('link')
-    await expect(tabs).toHaveText(['Preferences', 'Edit bookmarks', 'AI connections', 'About'])
+    await expect(tabs).toHaveText(['Preferences', 'Edit bookmarks', 'About'])
     await page.evaluate(async () => {
       await document.fonts.ready
     })
@@ -82,7 +82,7 @@ for (const { name, width, height } of viewports.filter(viewport => viewport.name
     }))
     const initial = await positions()
 
-    for (const label of ['Edit bookmarks', 'AI connections', 'About', 'Preferences']) {
+    for (const label of ['Edit bookmarks', 'About', 'Preferences']) {
       const tab = navigation.getByRole('link', { name: label, exact: true })
       await tab.click()
       await expect(tab).toHaveAttribute('aria-current', 'page')
