@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
+import ConfirmationDialog from './ConfirmationDialog.vue'
 import { useSettingStore } from '@/stores/setting'
 import { useDriveBackupStore } from '@/stores/drive-backup'
-import { confirmUserAction } from '@/utils/confirm-user-action'
 import { driveConfigured, offlineDrive } from '@/utils/google-drive'
 
 const settings = useSettingStore()
@@ -28,10 +28,26 @@ onMounted(async () => {
     message.error(t(...driveProblems[result === 'denied' ? 'auth' : 'network']))
 })
 
-function disconnect() {
-  const prompt = t('断开此浏览器的 Google Drive 同步？本机书签和云端文件都会保留。', 'Disconnect Google Drive sync in this browser? Your local bookmarks and the file in Drive will be kept.')
-  if (confirmUserAction(prompt))
-    return drive.disconnect()
+const confirmingDisconnect = ref(false)
+const disconnecting = ref(false)
+
+function confirmDisconnect(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLButtonElement)
+    event.currentTarget.focus()
+  confirmingDisconnect.value = true
+}
+
+async function disconnect() {
+  if (disconnecting.value)
+    return
+  disconnecting.value = true
+  try {
+    await drive.disconnect()
+  }
+  finally {
+    disconnecting.value = false
+    confirmingDisconnect.value = false
+  }
 }
 
 const syncStatus = computed(() => {
@@ -51,7 +67,7 @@ const syncStatus = computed(() => {
       {{ t('Google Drive 同步', 'Google Drive sync') }}
     </h3>
     <div class="preference-actions">
-      <button v-if="settings.driveUsed" type="button" :disabled="drive.phase === 'connecting' || drive.phase === 'saving'" :title="syncStatus" @click="disconnect">
+      <button v-if="settings.driveUsed" type="button" :disabled="drive.phase === 'connecting' || drive.phase === 'saving'" :title="syncStatus" @click="confirmDisconnect">
         {{ t('断开', 'Disconnect') }}
       </button>
       <button v-else-if="!driveConfigured" type="button" disabled :title="t(...driveProblems.config)">
@@ -62,4 +78,14 @@ const syncStatus = computed(() => {
       </button>
     </div>
   </div>
+  <ConfirmationDialog
+    :show="confirmingDisconnect"
+    :title="t('断开 Google Drive 同步？', 'Disconnect Google Drive sync?')"
+    :confirm-label="t('断开', 'Disconnect')"
+    :busy="disconnecting"
+    @cancel="confirmingDisconnect = false"
+    @confirm="disconnect"
+  >
+    <p>{{ t('此浏览器将停止同步。本机书签和云端文件都会保留。', 'This browser will stop syncing. Your local bookmarks and the file in Drive will be kept.') }}</p>
+  </ConfirmationDialog>
 </template>

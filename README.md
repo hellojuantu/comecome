@@ -20,7 +20,7 @@ Type a question or a search term and press Enter. The launcher opens ChatGPT by 
 
 Type `@` to include a bookmark link in a question. For example, select Vercel and ask how to deploy a static site. Type `/` to add a bookmark or open **Preferences**.
 
-Browse the built-in catalog or switch to your own bookmarks. In **Settings → Edit bookmarks**, you can edit links and drag them into order. Choose **Import & organize** to import a bookmark HTML file or review duplicates.
+C2Tab starts with a built-in bookmark catalog. Add your own links and organize the same catalog. In **Settings → Edit bookmarks**, you can edit links and drag them into order. Choose **Import & organize** to import a bookmark HTML file or review duplicates.
 
 The daily banner shows a featured bookmark and a rotating landscape photo. In **Preferences**, choose one of four palettes and set the appearance to light, dark, or automatic.
 

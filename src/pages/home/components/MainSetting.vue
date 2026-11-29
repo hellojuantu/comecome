@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { onBeforeRouteUpdate, useRouter } from 'vue-router'
-import { NButton, NModal, useMessage } from 'naive-ui'
+import { useMessage } from 'naive-ui'
 import { syncChangeNotice } from '../drive-messages'
 import SettingSelection from './SettingSelection.vue'
 import AiConnections from './AiConnections.vue'
+import ConfirmationDialog from './ConfirmationDialog.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
 import SettingsContextAction from './SettingsContextAction.vue'
 import { providerOptions } from '@/domain/search-launcher'
-import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
+import { appearanceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
 import type { SettingChoice } from '@/domain/settings'
 import type { Settings } from '@/types'
 import { useSettingStore } from '@/stores/setting'
@@ -91,7 +92,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
           {{ t('书签与链接', 'Bookmarks & links') }}
         </h2>
         <SettingSelection :model-value="preferences.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" @update:model-value="save({ defaultProvider: $event })" />
-        <SettingSelection :model-value="preferences.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" @update:model-value="save({ catalogSource: $event })" />
         <SettingSelection :model-value="preferences.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" @update:model-value="save({ iconStyle: $event })" />
       </section>
       <BackupSettings class="preference-tools" />
@@ -112,32 +112,19 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     </SettingsActions>
   </section>
 
-  <NModal
-    v-model:show="confirmingRestore"
-    preset="dialog"
+  <ConfirmationDialog
+    :show="confirmingRestore"
     :title="t('恢复默认', 'Restore defaults')"
-    :aria-label="t('恢复默认', 'Restore defaults')"
-    aria-describedby="restore-defaults-details"
-    :show-icon="false"
-    :closable="false"
-    :mask-closable="!restoring"
-    :close-on-esc="!restoring"
+    :confirm-label="t('恢复', 'Restore')"
+    :busy="restoring"
+    @cancel="confirmingRestore = false"
+    @confirm="restoreDefaults"
   >
-    <p id="restore-defaults-details">
-      {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
-    </p>
+    <p>{{ t('此设备上的书签和偏好设置将恢复为默认值。', 'This replaces your bookmarks and preferences on this device with the defaults.') }}</p>
     <p v-if="settingStore.driveUsed">
       {{ t(...syncChangeNotice) }}
     </p>
-    <template #action>
-      <NButton :disabled="restoring" @click="confirmingRestore = false">
-        {{ t('取消', 'Cancel') }}
-      </NButton>
-      <NButton type="error" :loading="restoring" @click="restoreDefaults">
-        {{ t('恢复', 'Restore') }}
-      </NButton>
-    </template>
-  </NModal>
+  </ConfirmationDialog>
 </template>
 
 <style scoped>

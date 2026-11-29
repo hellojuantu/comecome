@@ -28,9 +28,7 @@ export const useSiteStore = defineStore('site', () => {
     saving: boolean
   }>()
   const savingEdits = computed(() => draft.value?.saving ?? false)
-  const visibleData = computed(() => settingStore.settings.catalogSource === 'custom'
-    ? saved.customCatalog ?? builtIn
-    : builtIn)
+  const visibleData = computed(() => saved.customCatalog ?? builtIn)
   const data = computed(() => draft.value?.data ?? visibleData.value)
   const cateIndex = ref(0)
   const currentCateData = computed(() => data.value[cateIndex.value] ?? { groupList: [] })
@@ -40,16 +38,20 @@ export const useSiteStore = defineStore('site', () => {
       draft.value = undefined
       return
     }
-    const initial = saved.customCatalog ?? builtIn
+    const initial = visibleData.value
     draft.value = { revision: saved.revision, initial, data: copySiteTree(initial), saving: false }
   }, { immediate: true, flush: 'sync' })
+
+  async function readBookmarkCatalog() {
+    const { catalog, rawRevision } = await readSavedCatalog()
+    return { catalog: catalog ?? builtIn, rawRevision }
+  }
 
   function selectHomeCategory(index: number) {
     if (!draft.value)
       cateIndex.value = index
   }
 
-  watch(() => settingStore.settings.catalogSource, () => selectHomeCategory(0))
   watch(() => data.value.length, (length) => {
     cateIndex.value = Math.min(cateIndex.value, Math.max(0, length - 1))
   }, { flush: 'sync' })
@@ -141,8 +143,7 @@ export const useSiteStore = defineStore('site', () => {
     deleteSite: deleteSiteAt,
     deleteGroup: deleteGroupAt,
     deleteCate,
-    readSavedCatalog,
-    customCatalog: computed(() => saved.customCatalog),
+    readBookmarkCatalog,
     savePreferences: saved.savePreferences,
     readSavedBackup,
     refreshSavedState: saved.refresh,

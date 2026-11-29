@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import { providers } from '../src/types/launcher.ts'
-import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '../src/domain/settings.ts'
+import { appearanceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '../src/domain/settings.ts'
 
 const factory = {
   theme: 'MoonWhite',
   locale: 'auto',
   defaultProvider: 'chatgpt',
-  catalogSource: 'global',
   iconStyle: 'Plain',
   siteStyle: 'auto',
 }
@@ -20,16 +19,15 @@ const partial = normalizeSettings({ theme: 'EarlySpring' })
 assert.equal(partial.theme, 'EarlySpring')
 
 const updated = normalizeSettings({
-  ...factory, locale: 'en', catalogSource: 'custom', iconStyle: 'Vivid',
+  ...factory, locale: 'en', iconStyle: 'Vivid',
 })
 assert.equal(updated.locale, 'en')
-assert.equal(updated.catalogSource, 'custom')
 assert.equal(updated.iconStyle, 'Vivid')
 assert.deepEqual(normalizeSettings([]), factory)
 assert.deepEqual(
-  normalizeSettings({ showBanner: false, openInNewTab: true, googleAutocomplete: false }),
+  normalizeSettings({ showBanner: false, openInNewTab: true, googleAutocomplete: false, catalogSource: 'custom' }),
   factory,
-  'Keep the home banner, link target, and Google autocomplete independent of normalizeSettings.',
+  'Ignore retired preferences.',
 )
 
 for (const defaultProvider of providers)
@@ -41,7 +39,6 @@ const choices = {
   iconStyle: iconChoices,
   siteStyle: appearanceChoices,
   locale: languageChoices,
-  catalogSource: catalogSourceChoices,
 }
 for (const [key, items] of Object.entries(choices)) {
   const values = items.map(item => item.value)

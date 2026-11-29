@@ -1,6 +1,6 @@
 # Organize C2Tab bookmarks
 
-The browser tools use the custom bookmark catalog in the C2Tab tab the user shares. The user can copy the link to this guide in **Settings → Preferences → Copy prompt**. Follow the user's language when reporting changes.
+The browser tools use the bookmark catalog in the C2Tab tab the user shares. The user can copy the link to this guide in **Settings → Preferences → Copy prompt**. Follow the user's language when reporting changes.
 
 ## Use WebMCP in Chrome
 
@@ -26,7 +26,7 @@ Use only the bookmark sources, frequently visited sites, or site list the user a
 Ask the user before switching browsers. The built-in browser has its own C2Tab catalog. Check its tab for WebMCP tools. If those tools are unavailable, use the page controls. Use one of these paths to get the changes back to the user's usual browser.
 
 - **Google Drive sync.** With the user's consent, connect C2Tab in both browsers to the same Google account under **Settings → Preferences → Sync and backups**. Wait for both to finish syncing before editing. After editing, verify the changes in the user's usual C2Tab tab. Sync includes bookmarks and preferences.
-- **One-time transfer.** If the catalog is only in the usual browser, have the user export it with **Settings → Preferences → Export JSON** and provide the file. Use **Import JSON** in the built-in browser to load that catalog before editing. To bring the organized catalog back, export JSON from the built-in browser and have the user import it in the usual browser. JSON import replaces the custom catalog and restores preferences. Ask the user to confirm the replacement. They can export a fresh backup of the destination first. If the user wants to keep the destination preferences and only import links, offer the HTML option below.
+- **One-time transfer.** If the catalog is only in the usual browser, have the user export it with **Settings → Preferences → Export JSON** and provide the file. Use **Import JSON** in the built-in browser to load that catalog before editing. To bring the organized catalog back, export JSON from the built-in browser and have the user import it in the usual browser. JSON import replaces the destination catalog and restores preferences. Ask the user to confirm the replacement. They can export a fresh backup of the destination first. If the user wants to keep the destination preferences and only import links, offer the HTML option below.
 
 [Browser profiles in the Codex desktop app](https://learn.chatgpt.com/docs/browser?surface=app#use-the-desktop-browser)
 
@@ -38,12 +38,12 @@ If the client cannot access an authorized bookmark source, help the user export 
 
 | Tool | Input | Result |
 | --- | --- | --- |
-| `list_bookmarks` | `{}` | Saved custom `catalog` and opaque `revision`. If there is no saved catalog, `catalog` is `null`. |
+| `list_bookmarks` | `{}` | Complete `catalog` and opaque `revision`. Returns the built-in bookmarks until a catalog is saved. |
 | `search_bookmarks` | `query` | Matching bookmarks, their zero-based `position`, and the current `revision`. Searches titles, URLs, tags, categories and group names. |
 | `add_bookmark` | `title`, `url`, `categoryName`, `groupName`, `revision` | Updated catalog and revision. Creates missing categories and groups. |
 | `organize_bookmarks` | `positions`, `categoryName`, `groupName`, `revision` | Updated catalog and revision. Appends the selected bookmarks to the destination in the order given. |
 
-A position looks like `{ "category": 0, "group": 0, "site": 0 }`. It identifies a bookmark within a revision even if two bookmarks share a numeric ID. Pass the revision returned by a catalog read or search when you write. If a write returns `conflict`, read the catalog and positions again before retrying.
+Reads leave the catalog unchanged. The first add or move saves the complete resulting catalog. A position looks like `{ "category": 0, "group": 0, "site": 0 }`. It identifies a bookmark within a revision even if two bookmarks share a numeric ID. Pass the revision returned by a catalog read or search when you write. If a write returns `conflict`, read the catalog and positions again before retrying.
 
 Successful results have `ok: true`. Failures have `ok: false` and an `error` with a `code` and a `message`. Writes fail while the bookmark editor is saving or has unsaved changes. A storage failure leaves the saved catalog intact.
 

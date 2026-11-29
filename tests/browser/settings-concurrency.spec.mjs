@@ -29,7 +29,8 @@ test('a bookmark editor opened before a preference change preserves it when savi
   await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await editor.getByRole('link', { name: 'Preferences', exact: true }).click()
   await expect(editor.getByLabel('Theme palette')).toHaveValue('EarlySpring')
-  await expect(editor.getByLabel('Catalog source')).toHaveValue('custom')
+  await editor.getByRole('link', { name: 'Back to home', exact: true }).click()
+  await expect(editor.getByRole('link', { name: 'Renamed X', exact: true })).toBeVisible()
 })
 
 test('two queued saves of different fields both survive reload', async ({ page, context }) => {
@@ -53,8 +54,7 @@ test('two queued saves of different fields both survive reload', async ({ page, 
 
 test('saving a theme after a queued reset leaves the custom catalog deleted', async ({ page, context }) => {
   await page.goto('/setting')
-  await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
-  await expect.poll(async () => (await readBrowserState(page)).catalog).not.toBeNull()
+  await writeBrowserState(page, { catalog: JSON.stringify([{ id: 1, name: 'Saved', groupList: [] }]) })
 
   const other = await context.newPage()
   const holder = await context.newPage()
@@ -71,9 +71,20 @@ test('saving a theme after a queued reset leaves the custom catalog deleted', as
 
   await expect.poll(async () => JSON.parse((await readBrowserState(other)).settings)?.theme).toBe('VastOcean')
   await other.goto('/setting')
-  await expect(other.getByLabel('Catalog source')).toHaveValue('global')
   await expect(other.getByLabel('Theme palette')).toHaveValue('VastOcean')
   expect((await readBrowserState(other)).catalog).toBeNull()
+})
+
+test('a preference change preserves an explicitly empty bookmark catalog', async ({ page }) => {
+  await page.goto('/setting')
+  await writeBrowserState(page, { catalog: '[]' })
+  await page.getByLabel('Theme palette').selectOption('VastOcean')
+  await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings)?.theme).toBe('VastOcean')
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('search')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'X', exact: true })).toHaveCount(0)
+  expect((await readBrowserState(page)).catalog).toBe('[]')
 })
 
 test('a failed automatic preference write restores the saved value and allows another selection', async ({ page }) => {
@@ -130,7 +141,7 @@ test('Quick Add keeps an unreadable catalog intact, and Restore defaults still r
 
 test('a preference change leaves an unreadable custom catalog untouched', async ({ page }) => {
   await page.goto('/setting')
-  await writeBrowserState(page, { catalog: 'broken', settings: JSON.stringify({ catalogSource: 'custom' }) })
+  await writeBrowserState(page, { catalog: 'broken' })
   await page.getByLabel('Theme palette').selectOption('VastOcean')
   await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).theme).toBe('VastOcean')
   expect((await readBrowserState(page)).catalog).toBe('broken')

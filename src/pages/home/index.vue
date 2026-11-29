@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AsyncComponentLoader, Component } from 'vue'
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, provide, shallowReactive } from 'vue'
 import { useMessage } from 'naive-ui'
 import { RouterLink, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import MainHeader from './components/MainHeader.vue'
@@ -11,11 +11,15 @@ import SiteContainer from './components/SiteContainer.vue'
 import SettingsLoading from './components/SettingsLoading.vue'
 import SettingsContextAction from './components/SettingsContextAction.vue'
 import './components/toolkit.css'
+import { loadedFaviconsKey } from './loaded-favicons'
+import type { Site } from '@/types'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
 defineOptions({ name: 'HomePage' })
+
+provide(loadedFaviconsKey, shallowReactive(new WeakMap<Site, HTMLImageElement>()))
 
 function settingsPanel(loader: AsyncComponentLoader<Component>) {
   return defineAsyncComponent({ loader, loadingComponent: SettingsLoading, delay: 150 })

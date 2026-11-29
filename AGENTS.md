@@ -6,7 +6,7 @@
 | Start temporary HTTP servers through `tests/support/http-server.mjs`. | `npm run lint` checks server imports. `npm run check:static-site` verifies that the server closes open connections at shutdown. |
 | Render dropdowns with `AppSelect.vue`. Preserve native keyboard focus and touch targets. | `npm run check:architecture` enforces the dropdown boundary. `npm run check:browser` checks touch sizing, focus and keyboard operation. |
 | Always show the home banner, open links in the current tab, and render Google autocomplete suggestions as plain text. | `npm run check:architecture` checks preference normalization. Browser tests exercise old settings values and check the Preferences screen. |
-| Fix lint warnings. Call native destructive confirmations through `src/utils/confirm-user-action.ts`. | `npm run lint` fails on warnings in the worktree and in CI. ESLint's `no-alert` rule flags direct calls elsewhere. |
+| Fix lint warnings. Use `ConfirmationDialog.vue` for Restore defaults, Drive disconnect, and JSON restore. | ESLint's `no-alert` rule rejects native confirmations. Browser tests exercise the in-app dialogs. |
 | Link each packaged tab icon from an HTML entry. | `npm run check:architecture` compares favicon files in `public/` with the home and legal page links. |
 | Update the README images with `npm run screenshots:update` when the screens shown in the README change. | CI runs `npm run check:screenshots` to render the pages in pinned Chromium and compare the images. |
 | Reconcile Drive bookmarks and preferences in the domain merge. | `npm run check:architecture` checks simultaneous edits, moves and deletes. Browser tests check conditional uploads and recovery after a lost response. |

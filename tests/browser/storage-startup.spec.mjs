@@ -22,7 +22,7 @@ test('retry opens the start page after a browser storage read fails', async ({ p
 
 test('a previous Drive receipt leaves local bookmarks and preferences available after an upgrade', async ({ page }) => {
   const catalog = JSON.stringify([{ id: 1, name: 'Projects', groupList: [{ id: 2, name: 'Notes', siteList: [{ id: 3, name: 'Field notes', url: 'https://example.org/notes' }] }] }])
-  const settings = JSON.stringify({ catalogSource: 'custom', locale: 'en' })
+  const settings = JSON.stringify({ locale: 'en' })
   const receipt = { id: 'previous-file', etag: 'previous-version', digest: 'a'.repeat(64) }
   const driveRequests = []
   page.on('request', (request) => {

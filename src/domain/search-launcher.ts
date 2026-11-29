@@ -1,4 +1,4 @@
-import { providers } from '../types/launcher'
+import { providers } from '../types/launcher.ts'
 import type { Provider } from '../types/launcher'
 
 const actions = ['add', 'settings'] as const

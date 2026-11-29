@@ -8,9 +8,9 @@ const googleSuggestions = 'https://www.google.com/complete/search?'
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
   await page.goto('/')
-  await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', ...preferences }),
-    catalog: JSON.stringify([{
+  const catalog = additionalSites === null
+    ? null
+    : JSON.stringify([{
       id: 1,
       name: 'Work',
       groupList: [{
@@ -22,7 +22,10 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
           ...additionalSites,
         ],
       }],
-    }]),
+    }])
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', ...preferences }),
+    catalog,
   })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
@@ -204,7 +207,7 @@ test('the selector keeps the system keyboard cue in forced colors', async ({ pag
 
 for (const locale of ['en', 'zh-CN']) {
   test(`Enter sends the complete question directly to ChatGPT (${locale})`, async ({ page, context }) => {
-    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale, catalogSource: 'custom' })
+    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale })
     await expect(picker).toHaveAccessibleName(locale === 'en' ? 'Destination' : '目标平台')
     await expect(input).toHaveAccessibleName(locale === 'en' ? 'Ask ChatGPT' : '问 ChatGPT')
     const term = 'Plan dinner & compare C++ #1 中文'
@@ -238,30 +241,56 @@ test('Google receives a typed prefix without opening a matching built-in bookmar
   expect(context.pages()).toEqual([page])
 })
 
-test('opening the bookmark menu uses bundled icons without requesting private bookmark sites', async ({ page }) => {
+test('the bookmark menu reuses grid icons without fetching icons for search', async ({ page, browserName }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
   const requests = []
   await page.route(url => url.href.includes('private-icon.example'), (route) => {
     requests.push(route.request().url())
     return route.abort()
   })
+  const iconUrl = 'https://0x3.com/icon?host=shared.example'
+  let gridRequests = 0
+  await page.route(iconUrl, (route) => {
+    gridRequests++
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      headers: { 'cache-control': 'no-store' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><style>rect{fill:#ef0780}@media(prefers-color-scheme:dark){rect{fill:#0050ff}}</style><rect width="32" height="32"/></svg>',
+    })
+  })
   await page.goto('/')
-  const folder = (id, name, site) => ({ id, name, groupList: [{ id, name, siteList: [site] }] })
+  const folder = (id, name, ...siteList) => ({ id, name, groupList: [{ id, name, siteList }] })
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom' }),
+    settings: JSON.stringify({ locale: 'en', iconStyle: 'Vivid' }),
     catalog: JSON.stringify([
-      folder(1, 'Work', { id: 3, name: 'Vercel', url: 'https://vercel.com/' }),
+      folder(1, 'Work', { id: 3, name: 'Vercel', url: 'https://vercel.com/' }, { id: 5, name: 'Shared site', url: 'https://shared.example/' }),
       folder(2, 'Other', { id: 4, name: 'Private Atlas', url: 'https://private-icon.example/', favicon: 'https://private-icon.example/icon.png' }),
     ]),
   })
   await page.reload()
-  await page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' }).fill('@')
+  const gridIcon = page.getByRole('link', { name: 'Shared site' }).locator('img')
+  await expect.poll(() => gridIcon.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  const input = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
   const choices = page.getByRole('listbox').getByRole('option')
-  const custom = choices.filter({ hasText: 'Private Atlas' })
-  await expect(custom.locator('img')).toHaveCount(0)
-  await expect(custom.locator('.option-icon')).toBeVisible()
+  await input.fill('@')
+  const custom = choices.filter({ hasText: 'Shared site' }).locator('.option-icon')
+  async function centerColor(locator) {
+    const screenshot = PNG.sync.read(await locator.screenshot({ scale: 'css' }))
+    const center = 4 * (Math.floor(screenshot.height / 2) * screenshot.width + Math.floor(screenshot.width / 2))
+    return [...screenshot.data.subarray(center, center + 3)]
+  }
+  expect(await centerColor(custom)).toEqual([239, 7, 128])
+  await expect(choices.filter({ hasText: 'Private Atlas' }).locator('.option-icon')).toBeVisible()
   const bundled = choices.filter({ hasText: 'Vercel' }).locator('img')
   await expect(bundled).toHaveAttribute('src', /^\/site\//)
   await expect.poll(() => bundled.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+  await input.fill('@shared')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  if (browserName === 'chromium')
+    await expect.poll(() => centerColor(gridIcon)).toEqual([0, 80, 255])
+  await expect.poll(() => centerColor(custom)).toEqual(await centerColor(gridIcon))
+  expect(gridRequests).toBe(1)
   expect(requests).toEqual([])
 })
 
@@ -297,8 +326,8 @@ test('a mention switches Google to ChatGPT and retains the requested action', as
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Summarize [Vercel](https://vercel.com/) and explain deployment' && !url.searchParams.has('hints'))
 })
 
-test('mention results follow the active directory and send the requested task', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context }, { catalogSource: 'global' })
+test('mention results search the default catalog before the first edit', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, {}, null)
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@private')
   await expect(choices.filter({ hasText: 'Private Atlas' })).toHaveCount(0)

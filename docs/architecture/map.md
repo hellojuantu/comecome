@@ -9,12 +9,12 @@ Cloudflare Pages serves the Vue app and the static legal pages. The browser stor
 | Route | View |
 | --- | --- |
 | `/` | Launcher, current bookmark catalog, and daily bookmark |
-| `/setting` | Preferences, catalog source, Google Drive sync, JSON backup, and the AI personalization prompt |
+| `/setting` | Preferences, Google Drive sync, JSON backup, and the AI personalization prompt |
 | `/setting/bookmarks` | Bookmark editor with editing and drag actions |
 | `/setting/bookmarks/import` | HTML import and duplicate review, reached through **Import & organize** |
 | `/setting/about` | Project information and source link |
 
-Preferences save each selection as a field update. The bookmark editor commits confirmed edits and finished drag operations. The **Restore defaults** action confirms before clearing the custom catalog and resetting preferences.
+Preferences save each selection as a field update. The bookmark editor commits confirmed edits and finished drag operations. The **Restore defaults** action confirms before restoring the built-in bookmarks and default preferences.
 
 The four legal pages have their own HTML entries in Vite. The English privacy and terms pages use `public/legal-legacy.js` to route existing `#zh` links to the Chinese translations. The browser legal-page tests exercise those links.
 
@@ -71,9 +71,9 @@ Run `node scripts/check-imports.mjs --dot > dependencies.dot` to regenerate the 
 | State | Owner | Contract |
 | --- | --- | --- |
 | Default catalog and daily picks | `src/preset.json` and `domain/preset.ts` | The site store gets a fresh catalog copy. The selected daily bookmark changes at local midnight. |
-| Custom catalog | Saved-state store and IndexedDB | Switching to the built-in catalog preserves the custom catalog and order. Quick Add reads the latest committed data. The editor and WebMCP use revision checks to avoid overwriting newer catalog changes. |
+| Bookmark catalog | Saved-state store and IndexedDB | The homepage and WebMCP use the saved catalog when present, including an empty catalog. Otherwise they use the built-in catalog. Quick Add reads the latest committed data. The editor and WebMCP use revision checks to avoid overwriting newer changes. |
 | Preferences | Saved-state store and the same IndexedDB record | A selection merges into the latest preferences. The route, active category, edit target, and launcher input belong to the current page session. |
-| Manual backup | Version 2 JSON with `version`, `data`, and `settings` | Export validates a committed record. `data` is null when no custom catalog exists. Restore replaces the catalog and preferences after confirmation. |
+| Manual backup | Version 2 JSON with `version`, `data`, and `settings` | Export validates a committed record. `data` is null when no catalog has been saved. Restore replaces the catalog and preferences after confirmation. |
 | Drive sync snapshot | A private Drive app-data file and a local receipt | The browser saves the agreed file ID, ETag, and content for the next three-way merge. A pending upload survives reload. An opaque write ID lets the browser identify an accepted upload whose response was lost. One IndexedDB transaction advances the receipt and applies accepted bookmarks and preferences. |
 | Drive pause | The browser's saved Drive state | A manual pause applies across tabs and retains the connection, pending write, and merge base. A missing or replaced file also pauses sync and keeps the local data. Resume or retry is available from the cloud control. Preferences handles disconnect. |
 
@@ -83,7 +83,7 @@ See [architecture decisions](decisions.md) for reasons behind these contracts an
 
 The launcher sends text to the selected destination on submission. Selecting an `@` result adds a bookmark reference to the local draft. The selected AI receives the links when the user submits. Google supplies ordinary autocomplete in a sandboxed iframe.
 
-The home grid tries a supplied bookmark icon, a bundled asset, then 0x3 and Google's favicon service. Its requests omit the referrer. When the candidates fail, the link shows its initial. Browser tests inspect the request received by a real HTTP server.
+The home grid tries a supplied bookmark icon, a bundled asset, then 0x3 and Google's favicon service. Its requests omit the referrer. When the candidates fail, the link shows its initial. Browser tests inspect the request received by a real HTTP server. The `@` menu reuses the image already loaded by a mounted grid bookmark. When that image is unavailable, it uses a bundled icon or a bookmark glyph. Opening or filtering the menu sends no remote icon requests.
 
 The browser calls Drive directly for file content. The Pages Function handles offline authorization with deployment bindings for the OAuth credentials and cookie encryption key. Its tests use a synthetic authorization session. UI components report storage and network errors and offer retry where supported. Startup has its own error page for a failed IndexedDB read.
 

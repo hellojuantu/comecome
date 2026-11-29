@@ -81,6 +81,23 @@ for (const width of [1440, 320]) {
   })
 }
 
+test.describe('touch confirmation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } })
+
+  test('both confirmation actions have a full-height tap target', async ({ page }) => {
+    await page.goto('/setting')
+    await page.getByRole('button', { name: 'Restore defaults' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Restore defaults' })
+    const cancel = dialog.getByRole('button', { name: 'Cancel' })
+    for (const button of [cancel, dialog.getByRole('button', { name: 'Restore', exact: true })]) {
+      await expect(button).toBeInViewport({ ratio: 1 })
+      expect(await button.evaluate(element => element.offsetHeight)).toBeGreaterThanOrEqual(44)
+    }
+    await cancel.tap()
+    await expect(dialog).toBeHidden()
+  })
+})
+
 test('dismissing restore keeps the saved catalog and preferences, accepting resets both', async ({ page }) => {
   await page.goto('/setting/bookmarks')
   await page.getByRole('button', { name: 'X', exact: true }).click()
@@ -101,7 +118,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(reset).toHaveCSS('text-decoration-line', 'underline')
   await page.keyboard.press('Enter')
   await expect(dialog).toBeVisible()
-  await expect(dialog).toHaveAccessibleDescription('This deletes the custom catalog on this device and restores the default catalog source and preferences.')
+  await expect(dialog).toHaveAccessibleDescription('This replaces your bookmarks and preferences on this device with the defaults.')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(reset).toBeFocused()
@@ -110,7 +127,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(dialog).toBeHidden()
   await expect(page).toHaveURL('/setting')
   await page.reload()
-  await expect(page.getByLabel('Catalog source')).toHaveValue('custom')
+  await expect(page.getByLabel('Catalog source')).toHaveCount(0)
   await expect(iconStyle).toHaveValue('Vivid')
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(bookmark).toBeVisible()
@@ -121,9 +138,7 @@ test('dismissing restore keeps the saved catalog and preferences, accepting rese
   await expect(page).toHaveURL('/')
   await page.reload()
   await page.goto('/setting')
-  await expect(page.getByLabel('Catalog source')).toHaveValue('global')
   await expect(iconStyle).toHaveValue('Plain')
-  await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible()
   await expect(bookmark).toHaveCount(0)

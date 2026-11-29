@@ -14,7 +14,7 @@ import { copySiteTree } from '@/domain/site-tree'
 import type { Category } from '@/types/site'
 import { useSiteStore } from '@/stores/site'
 
-async function revisionToken(revision: string | null) {
+async function revisionToken(revision: string) {
   const bytes = new TextEncoder().encode(JSON.stringify(revision))
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -31,8 +31,9 @@ export function useBookmarkTools() {
   }
 
   async function snapshot() {
-    const { rawRevision, catalog } = await site.readSavedCatalog()
-    return { catalog, rawRevision, revision: await revisionToken(rawRevision) }
+    const { rawRevision, catalog } = await site.readBookmarkCatalog()
+    const revision = await revisionToken(rawRevision ?? `default:${JSON.stringify(catalog)}`)
+    return { catalog, rawRevision, revision }
   }
 
   async function change(revision: string, edit: (catalog: Category[]) => void) {
@@ -41,7 +42,7 @@ export function useBookmarkTools() {
     if (revision !== current.revision)
       throw new BookmarkToolError('conflict', 'The catalog changed. Read it again before writing.')
     requireIdleEditor()
-    const catalog = copySiteTree(current.catalog ?? [])
+    const catalog = copySiteTree(current.catalog)
     edit(catalog)
     if (!await site.saveCustomCatalog(catalog, current.rawRevision))
       throw new BookmarkToolError('conflict', 'The catalog changed. Read it again before writing.')
@@ -77,21 +78,21 @@ export function useBookmarkTools() {
   }
 
   const tools = [
-    tool('list_bookmarks', 'Read this browser’s saved custom bookmarks and their revision. A null catalog means no custom catalog has been saved.', bookmarkToolSchemas.list, true, async (input) => {
+    tool('list_bookmarks', 'Read the complete bookmark catalog and its revision. Includes the default bookmarks before the first edit.', bookmarkToolSchemas.list, true, async (input) => {
       readFields(input, bookmarkToolSchemas.list.required)
       const { catalog, revision } = await snapshot()
       return { catalog, revision }
     }),
-    tool('search_bookmarks', 'Search this browser’s saved custom bookmark titles, URLs, tags and group names. Returns zero-based positions and the current revision.', bookmarkToolSchemas.search, true, async (input) => {
+    tool('search_bookmarks', 'Search bookmark titles, URLs, tags and group names in the current catalog. Returns zero-based positions and the current revision.', bookmarkToolSchemas.search, true, async (input) => {
       const query = readSearchInput(input)
       const { catalog, revision } = await snapshot()
-      return { revision, matches: searchBookmarks(catalog ?? [], query) }
+      return { revision, matches: searchBookmarks(catalog, query) }
     }),
-    tool('add_bookmark', 'Save a bookmark in this browser’s custom catalog. Creates missing categories and groups. Read the latest revision first.', bookmarkToolSchemas.add, false, async (input) => {
+    tool('add_bookmark', 'Add a bookmark to the current catalog. Creates missing categories and groups. Read the latest revision first.', bookmarkToolSchemas.add, false, async (input) => {
       const command = readAddInput(input)
       return change(command.revision, catalog => addBookmark(catalog, command))
     }),
-    tool('organize_bookmarks', 'Move selected custom bookmarks in the supplied order to the end of a named group. Use zero-based positions and the latest revision.', bookmarkToolSchemas.organize, false, async (input) => {
+    tool('organize_bookmarks', 'Move selected bookmarks in the supplied order to the end of a named group. Use zero-based positions and the latest revision.', bookmarkToolSchemas.organize, false, async (input) => {
       const command = readOrganizeInput(input)
       return change(command.revision, catalog => organizeBookmarks(catalog, command))
     }),

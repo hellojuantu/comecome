@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, watchEffect } from 'vue'
-import { usePreferredDark } from '@vueuse/core'
 import {
   NConfigProvider,
   NMessageProvider,
@@ -12,16 +11,11 @@ import {
 import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
-const systemPrefersDark = usePreferredDark()
-const isDark = computed(() => {
-  const mode = settingStore.settings.siteStyle
-  return mode === 'dark' || (mode === 'auto' && systemPrefersDark.value)
-})
 
 watchEffect(() => {
   const root = document.documentElement
   root.lang = settingStore.locale
-  root.classList.toggle('dark', isDark.value)
+  root.classList.toggle('dark', settingStore.isDark)
 })
 
 watchEffect(() => {
@@ -36,7 +30,7 @@ defineOptions({
 })
 
 const themeOverrides = computed(() => {
-  const { textColor1, textColor2, textColorBase } = isDark.value ? commonDark : commonLight
+  const { textColor1, textColor2, textColorBase } = settingStore.isDark ? commonDark : commonLight
   return {
     common: {
       primaryColor: textColor2,
@@ -54,7 +48,7 @@ const themeOverrides = computed(() => {
 
 <template>
   <NConfigProvider
-    :theme="isDark ? darkTheme : undefined"
+    :theme="settingStore.isDark ? darkTheme : undefined"
     :theme-overrides="themeOverrides"
     :locale="settingStore.locale === 'zh-CN' ? zhCN : undefined"
     preflight-style-disabled
