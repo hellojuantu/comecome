@@ -99,9 +99,14 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
-        <AiConnections class="preference-tools" />
       </section>
       <BackupSettings class="preference-tools" />
+      <section class="preference-tools ai-preferences" aria-labelledby="ai-settings-heading">
+        <h2 id="ai-settings-heading">
+          AI
+        </h2>
+        <AiConnections />
+      </section>
     </div>
     <SettingsActions :saving="saving" @save="save">
       <template #context>
@@ -156,6 +161,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   gap: 24px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
+.ai-preferences { grid-column: 1; }
 .preferences :deep(h2) {
   margin: 0 0 10px;
   font-size: 16px;
