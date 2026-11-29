@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { dailyBookmark } from '@/domain/preset'
+import { dailyFeature } from '@/domain/preset'
 import { useSettingStore } from '@/stores/setting'
 
 const settingStore = useSettingStore()
 const { t, bookmarkLabel } = settingStore
 const today = ref(new Date())
-const bookmark = computed(() => dailyBookmark(today.value))
+const feature = computed(() => dailyFeature(today.value))
 let timer: number
 
 function updateDay() {
@@ -22,16 +22,16 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 
 <template>
   <a
-    v-if="bookmark"
+    v-if="feature"
     class="daily-bookmark"
-    :href="bookmark.url"
+    :href="feature.bookmark.url"
     :target="settingStore.settings.openInNewTab ? '_blank' : '_self'"
     rel="noopener noreferrer"
   >
-    <img src="/img/daily-coast.jpg" alt="" width="1440" height="480" loading="lazy" decoding="async">
+    <img :src="feature.image" alt="" width="1440" height="480" loading="lazy" decoding="async">
     <div class="daily-label">
       <span>{{ t('今日书签', 'Daily bookmark') }}</span>
-      <strong>{{ bookmarkLabel(bookmark) }}</strong>
+      <strong>{{ bookmarkLabel(feature.bookmark) }}</strong>
     </div>
   </a>
 </template>
