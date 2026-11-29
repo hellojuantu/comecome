@@ -54,10 +54,27 @@ function driveButton(page, name = 'Connect') {
   return page.getByRole('button', { name, exact: true })
 }
 
+async function chooseDisconnect(page, accept) {
+  const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
+    const prompt = { type: dialog.type(), message: dialog.message() }
+    if (accept)
+      await dialog.accept()
+    else
+      await dialog.dismiss()
+    return prompt
+  })
+  const [prompt] = await Promise.all([confirmation, driveButton(page, 'Disconnect').click()])
+  expect(prompt.type).toBe('confirm')
+  expect(prompt.message).toContain('Disconnect Google Drive sync in this browser?')
+}
+
 async function createBackup(page, origin) {
   await page.goto(`${origin}/setting`)
+  const controls = page.getByRole('group', { name: 'Google Drive sync' })
+  await expect(controls.getByRole('button')).toHaveText(['Connect'])
   await driveButton(page).click()
   await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+  await expect(controls.getByRole('button')).toHaveText(['Disconnect'])
 }
 
 async function saveBookmarkFromHome(page, name = 'Local notes', url = 'https://saved.example/') {
@@ -212,7 +229,7 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   const resume = driveButton(page, 'Resume sync')
   await expect(resume).toBeVisible()
   await resume.click()
-  await driveButton(page, 'Disconnect').click()
+  await chooseDisconnect(page, true)
   await expect(driveButton(page)).toBeVisible()
   await other.reload()
   await expect(other.getByRole('button', { name: 'Sync paused' })).toHaveCount(0)
@@ -265,7 +282,8 @@ for (const [cloud, local] of [
 async function connectDevice(page, origin) {
   await page.goto(`${origin}/setting`)
   await driveButton(page).click()
-  await expect.poll(async () => (await readBrowserState(page)).driveRevision?.etag).toBeTruthy()
+  await expect(driveButton(page, 'Disconnect')).toBeEnabled()
+  expect((await readBrowserState(page)).driveRevision.etag).toBeTruthy()
 }
 
 test('retry preserves a local revert and an independent change from another device', async ({ page, context, browser, driveOrigin }) => {
@@ -451,17 +469,14 @@ test('a replaced Drive file pauses sync and preserves both catalogs until the us
   await expect(reconnect).toBeVisible()
   const preferences = page.getByRole('region', { name: 'Preferences', exact: true })
   const controls = preferences.getByRole('group', { name: 'Google Drive sync' })
-  await expect(controls.getByRole('button')).toHaveText(['Reconnect', 'Disconnect'])
+  await expect(controls.getByRole('button')).toHaveText(['Reconnect'])
   await expect(preferences.getByText('Your Drive sync file changed. Your local data is safe.')).toHaveCount(0)
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 844 })
     const label = await controls.getByRole('heading').boundingBox()
-    const left = await controls.getByRole('button', { name: 'Reconnect' }).boundingBox()
-    const right = await controls.getByRole('button', { name: 'Disconnect' }).boundingBox()
-    expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1)
-    expect(left.x).toBeGreaterThanOrEqual(label.x + label.width - 1)
-    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width)
-    expect(right.x + right.width).toBeLessThanOrEqual(width)
+    const action = await reconnect.boundingBox()
+    expect(action.x).toBeGreaterThanOrEqual(label.x + label.width - 1)
+    expect(action.x + action.width).toBeLessThanOrEqual(width)
   }
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
@@ -531,8 +546,19 @@ persistentTest.describe('persistent Drive backup', () => {
     await tomorrow.getByLabel('Theme palette').selectOption('VastOcean')
     await expect.poll(() => drive.backup.settings.theme).toBe('VastOcean')
     await other.getByRole('link', { name: 'Back', exact: true }).click()
-    await driveButton(tomorrow, 'Disconnect').click()
+    const beforeDisconnect = await readBrowserState(tomorrow)
+    const cloud = structuredClone(drive.backup)
+    await chooseDisconnect(tomorrow, false)
+    expect(device.authorized).toBe(true)
+    expect((await readBrowserState(tomorrow)).driveRevision).toEqual(beforeDisconnect.driveRevision)
+    expect(drive.backup).toEqual(cloud)
+    await chooseDisconnect(tomorrow, true)
     await expect(driveButton(tomorrow)).toBeVisible()
+    expect(device.authorized).toBe(false)
+    const disconnected = await readBrowserState(tomorrow)
+    expect(disconnected.catalog).toBe(beforeDisconnect.catalog)
+    expect(disconnected.settings).toBe(beforeDisconnect.settings)
+    expect(drive.backup).toEqual(cloud)
     await expect(other.getByRole('button', { name: 'Synced' })).toHaveCount(0)
     await other.reload()
     const afterDisconnect = device.tokens
@@ -625,6 +651,8 @@ persistentTest.describe('persistent Drive backup', () => {
     await page.getByRole('button', { name: 'Sync paused' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByText('Your Drive sync file changed. Your local data is safe.')).toBeVisible()
+    await chooseDisconnect(page, false)
+    expect(device.authorized).toBe(true)
     await page.reload()
     expect(drive.backup).toBeNull()
     expect((await readBrowserState(page)).settings).toBe(local)
@@ -690,6 +718,7 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(drive.uploads).toEqual(writesBeforePause)
 
     await reconnect.click()
+    await expect(driveButton(page, 'Disconnect')).toBeEnabled()
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
     expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])

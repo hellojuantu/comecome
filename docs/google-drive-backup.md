@@ -8,7 +8,7 @@ If the linked Drive file disappears or a different file takes its place, C2Tab p
 
 On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Select the sync status beside Settings to see the last cloud update. If Google requires your authorization again, choose **Reconnect** in Preferences.
 
-Choose **Disconnect** in Preferences to stop sync in this browser. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
+While connected, choose **Disconnect** in Preferences and confirm to stop sync in this browser. While sync is paused, open the sync status on the homepage to reach the same action. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
 
 ## Configure a Cloudflare Pages deployment
 
