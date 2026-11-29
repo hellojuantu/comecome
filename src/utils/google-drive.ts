@@ -1,5 +1,6 @@
 const clientId = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim()
-export const driveConfigured = Boolean(clientId)
+export const offlineDrive = import.meta.env.VITE_GOOGLE_DRIVE_OFFLINE === 'true'
+export const driveConfigured = offlineDrive || Boolean(clientId)
 const scope = 'https://www.googleapis.com/auth/drive.appdata'
 const files = 'https://www.googleapis.com/drive/v2/files'
 const uploads = 'https://www.googleapis.com/upload/drive/v2/files'
@@ -51,7 +52,41 @@ export async function preloadDriveAuthorization() {
   await loading
 }
 
-export async function authorizeDrive(): Promise<string> {
+export interface DriveToken {
+  value: string
+  expiresAt: number
+}
+
+export async function refreshDriveToken(): Promise<DriveToken> {
+  const response = await sessionRequest('token')
+  const data = await response.json()
+  if (typeof data.access_token !== 'string' || !data.access_token || typeof data.expires_in !== 'number' || data.expires_in <= 0)
+    throw new DriveError('invalid')
+  return { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
+}
+
+async function sessionRequest(action: 'token' | 'disconnect') {
+  let response: Response
+  try {
+    response = await fetch(`/api/drive/${action}`, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(30000),
+    })
+  }
+  catch {
+    throw new DriveError('network')
+  }
+  if (response.status === 401)
+    throw new DriveError('auth')
+  if (!response.ok)
+    throw new DriveError('network')
+  return response
+}
+
+export async function endDriveSession() {
+  await sessionRequest('disconnect')
+}
+
+export async function authorizeDrive(): Promise<DriveToken> {
   await preloadDriveAuthorization()
   const oauth = identity()
   if (!oauth || !clientId)
@@ -61,7 +96,7 @@ export async function authorizeDrive(): Promise<string> {
       client_id: clientId,
       scope,
       include_granted_scopes: false,
-      callback: result => (result.access_token && !result.error) ? resolve(result.access_token) : reject(new DriveError('auth')),
+      callback: result => (result.access_token && !result.error) ? resolve({ value: result.access_token, expiresAt: Infinity }) : reject(new DriveError('auth')),
       error_callback: () => reject(new DriveError('auth')),
     })
     client.requestAccessToken()

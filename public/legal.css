@@ -1,14 +1,44 @@
-:root { color-scheme: light dark; font: 100%/1.65 system-ui, sans-serif; }
-body { max-width: 46rem; margin: auto; padding: 1.5rem clamp(1rem, 5vw, 3rem) 4rem; color: #222; background: #fafafa; overflow-wrap: anywhere; }
-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #9997; }
-nav a:first-child { margin-right: auto; font-weight: 650; }
+:root {
+  color-scheme: light dark;
+  font: 100%/1.65 system-ui, sans-serif;
+  --text: #242426;
+  --muted: #5a5a60;
+  --surface: #fafafa;
+  --control: #eaeaec;
+  --selected: white;
+}
+
+body {
+  max-width: 46rem;
+  margin: auto;
+  padding: 1.5rem clamp(1rem, 5vw, 3rem) 4rem;
+  color: var(--text);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: .5rem; }
+nav { display: inline-flex; align-items: center; padding: 3px; border-radius: .65rem; background: var(--control); }
+nav a, nav span {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding-inline: .8rem;
+  border-radius: .5rem;
+  font-size: .875rem;
+  line-height: 1.2;
+}
+nav a { color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--text); text-decoration: underline; }
+nav [aria-current] { background: var(--selected); font-weight: 600; }
 a { color: inherit; text-underline-offset: .2em; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 h1, h2 { line-height: 1.25; text-wrap: balance; }
 h1 { margin: 2rem 0 .5rem; font-size: clamp(1.75rem, 4vw, 2.4rem); }
 h2 { margin: 1.8rem 0 .4rem; font-size: 1.2rem; }
 p { margin: .55rem 0; }
-small { color: #595959; }
-#zh { display: none; }
-main:has(#zh:target) #en { display: none; }
-#zh:target { display: block; }
-@media (prefers-color-scheme: dark) { body { color: #eee; background: #202022; } small { color: #bbb; } }
+small { color: var(--muted); }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #eee; --muted: #bdbdc1; --surface: #202022; --control: #2b2b2e; --selected: #414145; }
+}

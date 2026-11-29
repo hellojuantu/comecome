@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { useDriveBackupStore } from '@/stores/drive-backup'
@@ -8,6 +8,10 @@ import { useSettingStore } from '@/stores/setting'
 const settingStore = useSettingStore()
 const { t } = settingStore
 const drive = useDriveBackupStore()
+onMounted(() => {
+  if (!settingStore.driveCallback)
+    drive.resume()
+})
 const status = computed(() => {
   switch (drive.phase) {
     case 'connected': return t('已备份到 Google Drive', 'Backed up to Google Drive')

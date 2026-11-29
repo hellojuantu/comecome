@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私政策 · C2Tab</title>
+  <link rel="stylesheet" href="/legal.css">
+  <link rel="alternate" hreflang="en" href="/privacy.html">
+  <link rel="alternate" hreflang="zh-CN" href="/zh/privacy.html">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="C2Tab 首页"><img src="/svg/logo.svg" width="32" height="22" alt=""></a>
+    <nav aria-label="语言">
+      <a lang="en" hreflang="en" href="/privacy.html">English</a>
+      <span lang="zh-CN" aria-current="page">简体中文</span>
+    </nav>
+  </header>
+  <main>
+    <article>
+      <h1>隐私政策</h1>
+      <small>生效日期 · 2026 年 11 月 29 日</small>
+      <p>C2Tab 是一个开源起始页。你可以直接整理书签，无需注册 C2Tab 账号。自定义书签和偏好设置默认保存在这台设备的浏览器里。哪些数据会离开设备，取决于你使用哪些功能。</p>
+      <h2>保存在这台设备上的内容</h2>
+      <p>C2Tab 在浏览器的 IndexedDB 中保存书签名称、网址、分组、标签、图标设置，以及语言、搜索服务等偏好。你选择文件导入时，网页会读取该文件。清除 c2tab.com 的网站数据会删除浏览器里的副本。如需保留，请先导出 JSON 备份。</p>
+      <h2>可选的 Google Drive 备份</h2>
+      <p>点击「连接 Google Drive」会打开 Google 授权页面，请你允许 C2Tab 访问它自己的应用数据文件夹（<code>drive.appdata</code>）。浏览器将自定义书签和偏好设置以 JSON 格式直接保存到该文件夹，也从这里读取备份进行恢复。授权范围仅限 C2Tab 的应用数据。</p>
+      <p>在支持自动重连的站点上，C2Tab 的授权服务会向 Google 兑换授权码。浏览器通过加密的 HttpOnly Cookie 保存续期凭证，最长 180 天。当你使用 C2Tab 时，授权服务会读取它来续期。短期访问令牌只保存在页面内存里。书签和偏好设置由浏览器直接与 Google Drive 交换。纯静态部署需要在重新打开网页后再次连接。</p>
+      <p>恢复不同的云端备份前，C2Tab 会先请你确认。Drive 备份为 JSON 文件，没有单独的 C2Tab 口令。在偏好设置中断开 Google Drive，可停止备份并清除此浏览器的连接。要撤销账号授权，请在 <a href="https://myaccount.google.com/connections">Google 账号的第三方连接</a>中移除 C2Tab。清空浏览器或断开连接后，云端备份可能仍在。要删除它，请在 Google Drive 的「设置 → 管理应用 → C2Tab」中删除隐藏的应用数据。导出文件及其他设备上的副本需要分别删除。</p>
+      <p>C2Tab 将从 Google Drive 获取的数据用于你请求的备份和恢复。我们不会出售这些数据，也不会用它们投放广告或训练通用 AI 模型。我们按照 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 服务用户数据政策</a>及其有限使用要求使用和传输从 Google API 获取的信息。</p>
+      <h2>文件和 WebDAV 备份</h2>
+      <p>下载的 JSON 文件包含可直接读取的书签和偏好设置。如果选择 WebDAV，浏览器会先用你的加密口令加密备份，再上传到你填写的 HTTPS 地址。服务器需要身份验证时，会收到你的 WebDAV 登录凭据。表单在内存中暂存这些凭据和加密口令。要删除远程文件，请通过你的 WebDAV 服务操作。请妥善保管加密口令，丢失后无法找回。</p>
+      <h2>搜索、图标与 AI</h2>
+      <p>在首页输入符合联想条件的普通文本时，即使尚未提交，C2Tab 也会把该文本和浏览器语言发送给 Google，以获取搜索建议。在首页提交搜索或提问时，你选择的服务会收到输入内容及你附上的书签链接。显示书签时，C2Tab 可能向自定义图标所在的网站请求图片，也可能把书签的主机名发送给 0x3.com 或 Google 的图标服务。接收请求的服务可以看到 IP 地址等网络信息。</p>
+      <p>在兼容的 AI 浏览器中，C2Tab 提供读取、搜索、添加和整理自定义书签的工具。AI 客户端按照其自身规则处理工具返回的内容。「复制提示词」会把文字写入剪贴板；粘贴到 AI 对话后，该助手会收到它。如果你另外运行了本机模型整理功能，主动请求建议时，所选书签的名称、编号和清理后的网址将发送给你配置的 Ollama 或 OpenAI。</p>
+      <h2>网站托管和联系</h2>
+      <p>Cloudflare 提供网站托管，为交付和保护网页会处理 IP 地址、请求路径、时间等网络信息。如果向 <a href="mailto:realbarrylogen@gmail.com">realbarrylogen@gmail.com</a> 发邮件，我们会收到你的邮箱地址和邮件内容，用于处理你的请求。你也可以通过该地址提出隐私问题或要求删除来往邮件。浏览器和个人云盘里的副本需要你在相应位置删除。</p>
+    </article>
+  </main>
+</body>
+</html>

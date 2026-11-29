@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState } from './browser-state'
-import type { BrowserState, StateChange } from './browser-state'
+import type { BrowserState, DriveRevision, StateChange } from './browser-state'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
 import { normalizeSettings } from '@/domain/settings'
@@ -18,7 +18,7 @@ function decodeSettings(raw: string | null) {
 
 export async function readSavedState() {
   const record = await readBrowserState()
-  return { catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
+  return { catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings), driveUsed: record.driveUsed, driveRevision: record.driveRevision }
 }
 
 function addQuickSite(catalog: Category[], site: Pick<Site, 'name' | 'url'>) {
@@ -101,9 +101,9 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function rememberDrive(used: boolean) {
-    return write(current => ({ result: undefined, next: { ...current, driveUsed: used } }))
+  function rememberDrive(used: boolean, revision?: DriveRevision) {
+    return write(current => ({ result: undefined, next: { ...current, driveUsed: used, driveRevision: revision ? { id: revision.id, etag: revision.etag } : null } }))
   }
 
-  return { driveUsed: computed(() => record.value.driveUsed === true), rememberDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
+  return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), rememberDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
 })

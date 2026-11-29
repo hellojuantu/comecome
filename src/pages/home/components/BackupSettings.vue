@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useMessage } from 'naive-ui'
+import { useRoute, useRouter } from 'vue-router'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -10,7 +11,7 @@ import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import type { DriveProblem } from '@/stores/drive-backup'
-import { driveConfigured } from '@/utils/google-drive'
+import { driveConfigured, offlineDrive } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
@@ -24,6 +25,21 @@ const driveMessages: Record<Exclude<DriveProblem, 'conflict'>, [string, string]>
   invalid: ['云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.'],
   storage: ['无法读取或保存本机数据。', 'Could not read or save your local data.'],
 }
+
+const router = useRouter()
+const route = useRoute()
+onMounted(async () => {
+  const result = settingStore.driveCallback
+  if (!offlineDrive || !result)
+    return
+  const query = { ...route.query }
+  delete query.drive
+  await router.replace({ query })
+  if (result === 'connected')
+    await drive.connect(confirmRestore, reportDriveProblem, 'callback')
+  else
+    reportDriveProblem(result === 'denied' ? 'auth' : 'network')
+})
 
 function reportDriveProblem(problem: DriveProblem) {
   if (problem !== 'conflict')
@@ -178,14 +194,15 @@ async function transfer(action: 'save' | 'load') {
         >
           {{ connectLabel }}
         </button>
-        <template v-else>
-          <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
-            {{ t('重试备份', 'Retry backup') }}
-          </button>
-          <button type="button" :disabled="drive.phase === 'saving'" :title="backupStatus" @click="drive.disconnect">
-            {{ drive.phase === 'saving' ? t('正在备份…', 'Backing up…') : t('断开 Google Drive', 'Disconnect Google Drive') }}
-          </button>
-        </template>
+        <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
+          {{ t('重试备份', 'Retry backup') }}
+        </button>
+        <button
+          v-if="drive.phase === 'connected' || drive.phase === 'saving' || drive.phase === 'retry' || (offlineDrive && settingStore.driveUsed && drive.phase === 'reconnect')"
+          type="button" :disabled="drive.phase === 'saving'" :title="backupStatus" @click="drive.disconnect"
+        >
+          {{ drive.phase === 'saving' ? t('正在备份…', 'Backing up…') : t('断开 Google Drive', 'Disconnect Google Drive') }}
+        </button>
       </div>
     </div>
     <div class="preference-row">

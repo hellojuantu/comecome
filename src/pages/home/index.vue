@@ -96,7 +96,7 @@ onBeforeRouteUpdate(async (to, from) => {
     </div>
     <DailyBookmark v-if="!settingStore.isSetting" />
     <footer v-if="!settingStore.isSetting" class="legal-links">
-      <a :href="t('/privacy.html#zh', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
+      <a :href="t('/zh/privacy.html', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
     </footer>
   </main>
 </template>

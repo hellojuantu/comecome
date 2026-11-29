@@ -16,6 +16,7 @@ jobs:
       - run: npm run check:architecture
       - run: npm run check:types
       - run: npm run build
+      - run: node --test tests/functions/drive.test.mjs
       - run: npm run check:companion
       - run: npx playwright install --with-deps --only-shell chromium webkit
       - run: npm run check:browser

@@ -1,14 +1,18 @@
 # Google Drive backup
 
-Open **Preferences → Backups → Connect Google Drive** and choose an account. C2Tab stores its JSON backup of custom bookmarks and preferences in the app’s private Google Drive folder. The Google account owns the backup. Google Drive stores its contents as JSON.
+Choose **Preferences → Backups → Connect Google Drive** and select a Google account. C2Tab stores custom bookmarks and preferences as JSON in its private Google Drive app folder. The browser sends the backup directly to Google.
 
-While this tab is connected, saving a bookmark or preference updates the backup. The backup status shows when an upload succeeds. Connect again after reloading the page or when Google asks for authorization. To restore on a new device, open the same C2Tab deployment and connect the same Google account. C2Tab checks for an existing backup first and asks before replacing browser data. Disconnecting stops backups from the current tab.
+On a deployment with automatic reconnection, opening C2Tab again resumes backup on that browser, including from the homepage. Select the cloud beside Settings to check its status. If the remote backup changed independently, C2Tab pauses for review before replacing local data. Disconnecting clears the connection in this browser. The cloud backup remains available for recovery. You can also remove C2Tab’s authorization in your Google Account.
 
-## Configure a deployment
+## Configure a Cloudflare Pages deployment
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), select a project and enable the Google Drive API.
-2. In Google Auth Platform, configure the app's branding and audience. For an external test, choose **Testing** and add the Google account that will try the backup to **Test users**.
-3. Create an OAuth client of type **Web application**. Add the exact scheme, hostname, and port of each deployment under **Authorized JavaScript origins**. The requested permission is `https://www.googleapis.com/auth/drive.appdata`.
-4. Set `VITE_GOOGLE_DRIVE_CLIENT_ID` to the public web client ID in the build environment. For local development this can go in the ignored `.env.local` file. Rebuild the site after changing the ID. Use the same Google Cloud project for releases that should read existing backups.
+1. Enable the Google Drive API and configure the audience for a Google OAuth **Web application** client. Keep the same Google Cloud project to retain access to existing backups. Use only the `https://www.googleapis.com/auth/drive.appdata` scope.
+2. Register the exact authorized redirect URI for the deployment. For the official site this is `https://c2tab.com/api/drive/callback`.
+3. Under the Pages project’s **Settings → Variables and Secrets**, select **Production**. Set the text variable `GOOGLE_DRIVE_CLIENT_ID` to the public web client ID. Set `GOOGLE_DRIVE_CLIENT_SECRET` and `GOOGLE_DRIVE_COOKIE_KEY` as encrypted secrets. Generate the latter from 32 cryptographically random bytes encoded in base64. Changing this key requires browsers to connect again.
+4. Set the public build variable `VITE_GOOGLE_DRIVE_OFFLINE=true` and redeploy the frontend and Pages Functions together. Keep production credentials out of preview builds. A previous browser-only connection needs one new authorization to enable automatic renewal.
 
-The browser uses Google Identity Services to obtain a short-lived access token. Keep the web client secret out of the site. [Google token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model) · [Drive app data folder](https://developers.google.com/workspace/drive/api/guides/appdata)
+The function exchanges authorization codes and renews access for the browser. It seals the renewal credential in an encrypted, HTTP-only, host-only cookie valid for up to 180 days. Short-lived access tokens stay in page memory. Clearing cookies or revoking authorization requires a new connection. The page must be open to upload local edits.
+
+Static deployments can keep the browser-only flow. Set the public build variable `VITE_GOOGLE_DRIVE_CLIENT_ID`, register the site under the client's authorized JavaScript origins, and leave the offline flag unset. Users connect again after reopening the page.
+
+[Google offline access](https://developers.google.com/identity/protocols/oauth2/web-server#offline) · [Drive app data folder](https://developers.google.com/workspace/drive/api/guides/appdata) · [Pages secrets](https://developers.cloudflare.com/pages/functions/bindings/#secrets)
