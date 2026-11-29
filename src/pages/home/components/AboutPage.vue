@@ -13,8 +13,8 @@ const { t } = useSettingStore()
     <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
     <div class="about-links">
       <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a :href="t('/privacy.html#zh', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
-      <a :href="t('/terms.html#zh', '/terms.html')">{{ t('服务条款', 'Terms of service') }}</a>
+      <a :href="t('/zh/privacy.html', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
+      <a :href="t('/zh/terms.html', '/terms.html')">{{ t('服务条款', 'Terms of service') }}</a>
     </div>
   </section>
 </template>
