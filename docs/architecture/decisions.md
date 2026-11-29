@@ -110,7 +110,7 @@ The pre-commit hook runs the architecture checks. The proposed `lint-staged` con
 
 ## Style tools
 
-The UnoCSS configuration keeps the two shortcuts used by the pages, `flex-center` and `icon-btn`. The project removed the JSX attribute transformer because it had no JSX files. It also removed the directives transformer because no stylesheet used `@apply`. The multiline truncation rule and the `btn` shortcut had no callers. Icon data comes directly from the Carbon JSON, so the project dropped the unused `@iconify/utils` dependency.
+UnoCSS loads the Carbon icon data directly. The application has no custom utility shortcuts.
 
 ## Build tools
 

@@ -43,7 +43,6 @@
     "sass": "^1.60.0",
     "typescript": "^5.9.3",
     "unocss": "^0.65.4",
-    "unocss-preset-scalpel": "^1.2.6",
     "vite": "^6.4.6",
     "vue-tsc": "^3.3.14",
     "webmcp-types": "0.2.1"
