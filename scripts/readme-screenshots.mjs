@@ -2,19 +2,20 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { writeBrowserState } from '../tests/browser/support/browser-state.mjs'
+import { normalizeSettings } from '../src/domain/settings.ts'
 import { stubDrive } from '../tests/browser/support/google-drive.mjs'
 import { startTestCompanion } from '../tests/support/http-server.mjs'
 
 async function connectedHome(page, origin) {
-  await stubDrive(page.context(), { version: 2, data: null, settings: {} })
+  await stubDrive(page.context(), { version: 2, data: null, settings: normalizeSettings(), syncWrites: {} })
   await page.route('**/api/drive/token', route => route.fulfill({
     json: { access_token: 'test-drive-token', expires_in: 3600 },
   }))
-  await page.goto(`${origin}/favicon.png`)
-  await writeBrowserState(page, { driveUsed: true })
+  await page.goto(`${origin}/setting`)
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).waitFor()
   await page.goto(origin)
-  await page.getByRole('button', { name: 'Backed up', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Synced', exact: true }).waitFor()
   await page.getByText('Daily bookmark', { exact: true }).waitFor()
 }
 

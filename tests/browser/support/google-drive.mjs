@@ -1,10 +1,9 @@
 import { expect } from '@playwright/test'
 
-const fileId = 'private-backup'
-
-export async function stubDrive(context, backup) {
-  const drive = {
-    backup,
+export async function stubDrive(context, backup, shared) {
+  const drive = shared ?? {
+    backup: structuredClone(backup),
+    fileId: 'private-backup',
     version: 1,
     modifiedDate: undefined,
     requests: 0,
@@ -36,6 +35,7 @@ export async function stubDrive(context, backup) {
       return route.fulfill({ status: 204, headers })
     drive.requests++
     expect(request.headers().authorization).toBe('Bearer test-drive-token')
+    const fileId = drive.fileId
     const meta = { id: fileId, etag: `"v${drive.version}"`, modifiedDate: drive.modifiedDate }
     if (url.pathname === '/drive/v2/files' && method === 'GET') {
       expect(url.searchParams.get('spaces')).toBe('appDataFolder')
@@ -69,8 +69,9 @@ export async function stubDrive(context, backup) {
     }
     drive.backup = next
     drive.version++
+    drive.modifiedDate = new Date().toISOString()
     drive.uploads.push(method)
-    return respond(200, { id: fileId, etag: `"v${drive.version}"` })
+    return respond(200, { id: fileId, etag: `"v${drive.version}"`, modifiedDate: drive.modifiedDate })
   })
   return drive
 }

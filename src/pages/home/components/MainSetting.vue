@@ -125,6 +125,9 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     <p id="restore-defaults-details">
       {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
     </p>
+    <p v-if="settingStore.driveUsed">
+      {{ t('下次同步时，其他设备也会收到这些更改。', 'Other devices will receive these changes when they sync.') }}
+    </p>
     <template #action>
       <NButton :disabled="restoring" @click="confirmingRestore = false">
         {{ t('取消', 'Cancel') }}

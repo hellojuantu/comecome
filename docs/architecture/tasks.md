@@ -2,6 +2,9 @@
 
 ## Completed
 
+- Share bookmark tool queries, edits and schemas between the browser and the companion. Each adapter still owns its authorization, storage and revision checks.
+- Consolidate Drive reconciliation at the shared snapshot boundary and verify automatic merge, conditional writes and recovery across devices.
+
 - Replaced the favicon host after its certificate expired and constrained the page width to the viewport.
 - Removed unused breakpoints, the Qiuwen Baike search engine, and the random key generator. Added `npm run check:architecture`.
 - Changed the edit form to populate its fields directly from the selected item. Removed the duplicate settings page so `/setting` resolves only to a child route of the home page.

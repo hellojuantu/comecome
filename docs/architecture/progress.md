@@ -210,3 +210,10 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - The release check recorded two queued imports both reporting success in Ubuntu WebKit. A separate two-tab probe showed that callbacks holding the Web Lock can still see stale `localStorage` values.
 - Moved the catalog and preferences into one IndexedDB record. Import and editor saves compare the expected revision inside the same transaction that writes the record. An aborted write preserves both fields.
 - The browser tests queue two imports with and without a saved catalog, then check the sole winner from a third tab. A startup test aborts the initial read and retries from the error screen.
+
+## Drive sync and shared bookmark tools
+
+- Consolidated bookmark searching, position checks, organization, and tool schemas across browser WebMCP and the desktop companion. Both transports retain their own revision checks and storage owner. The companion tests compare the two public tool schemas.
+- Verified that two devices can save their first bookmarks offline and converge on one Quick saves folder with both links. Imported catalogs retain separate entries even if the source repeats a numeric ID.
+- Reproduced a local theme change being undone after Drive accepted a write but its response was lost. A two-device browser test now keeps the later local revert and the other device’s appearance change. A separate delayed-request test verifies the original request can no longer overwrite the newer result.
+- Removed per-field conflict dialogs and fallback merging of two hypothetical upload histories. Strict sync readers distinguish an empty catalog from an unreadable one. Browser regressions cover damaged local JSON and missing cloud preferences without an upload.

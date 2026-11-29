@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { parseArgs } from 'node:util'
 import { bookmarkTools } from './bookmark-tools.mjs'
 import { openCatalog } from './catalog.mjs'
+import { BookmarkToolError } from '../src/domain/bookmark-tools.ts'
 import { InputError, fields } from './contract.mjs'
 
 const version = '2025-11-25'
@@ -50,7 +51,7 @@ function session(actions) {
         result = { content: [{ type: 'text', text: JSON.stringify(answer) }] }
       }
       catch (error) {
-        result = { isError: true, content: [{ type: 'text', text: error instanceof InputError ? error.message : 'Catalog operation failed.' }] }
+        result = { isError: true, content: [{ type: 'text', text: (error instanceof InputError || error instanceof BookmarkToolError) ? error.message : 'Catalog operation failed.' }] }
       }
     }
     else {

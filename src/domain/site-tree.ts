@@ -3,6 +3,9 @@ import type { Category, Group, Site } from '../types/site'
 type NewRecord<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
 type BookmarkFieldError = 'url' | 'favicon'
 
+// These destinations exist independently of which device first uses Quick Add or HTML import.
+export const builtInDestinationIds = { quickSaves: -1, quickLinks: -2, importedBookmarks: -3, unfiled: -4 } as const
+
 export function createSiteIdAllocator(categories: readonly Category[], children: { groupList?: Group[]; siteList?: Site[] } = {}) {
   const used = new Set<number>()
   const reserveSite = (site: Site) => used.add(site.id)
@@ -17,11 +20,19 @@ export function createSiteIdAllocator(categories: readonly Category[], children:
   children.groupList?.forEach(reserveGroup)
   children.siteList?.forEach(reserveSite)
 
-  let next = 1
-  return () => {
-    while (used.has(next))
-      next++
-    return next++
+  const words = new Uint32Array(2)
+  return (preferred?: number) => {
+    if (preferred !== undefined && !used.has(preferred)) {
+      used.add(preferred)
+      return preferred
+    }
+    let id: number
+    do {
+      crypto.getRandomValues(words)
+      id = (words[0] & 0x1FFFFF) * 2 ** 32 + words[1]
+    } while (used.has(id))
+    used.add(id)
+    return id
   }
 }
 
@@ -76,6 +87,10 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
     if (url === undefined)
       return 'url'
     patch.url = url
+  }
+  for (const field of ['favicon', 'bgColor'] as const) {
+    if (patch[field] === '' && existing[field] === undefined)
+      delete patch[field]
   }
   if (!isBookmarkIcon(patch.favicon))
     return 'favicon'

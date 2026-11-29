@@ -6,7 +6,7 @@ You need an existing folder on a WebDAV server where you can read and write file
 
 ## Save a backup
 
-1. Open **Preferences**. Under **Backups**, expand **Encrypted cloud backup · WebDAV**.
+1. Open **Preferences**. Under **Sync and backups**, expand **Encrypted cloud backup · WebDAV**.
 2. In **WebDAV file URL**, enter the full HTTPS address of the file, such as `https://dav.example.com/backups/c2tab.bin`. The first save creates the file.
 3. If the server requires Basic authentication, enter your username in **Account (optional)** and your app password in **WebDAV app password**.
 4. Enter a separate **Encryption passphrase** and keep a copy. You need it to restore or replace the backup. C2Tab cannot recover it.
@@ -16,7 +16,7 @@ Your browser derives a key with PBKDF2-SHA-256 and encrypts the file with AES-25
 
 ## Restore on another device
 
-1. On the other device, open **Preferences** and expand **Encrypted cloud backup · WebDAV** under **Backups**.
+1. On the other device, open **Preferences** and expand **Encrypted cloud backup · WebDAV** under **Sync and backups**.
 2. Enter the same file URL and encryption passphrase. If the server requires authentication, enter your WebDAV credentials.
 3. Select **Load from cloud**. Review the number of bookmarks that will replace your custom catalog before you confirm. C2Tab also restores the saved catalog source and preferences.
 

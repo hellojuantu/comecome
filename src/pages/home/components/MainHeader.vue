@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
+import { driveProblems } from '../drive-messages'
+import DriveDisconnectButton from './DriveDisconnectButton.vue'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
 
@@ -16,21 +18,19 @@ onMounted(() => {
 })
 const status = computed(() => {
   switch (drive.phase) {
-    case 'connected': return t('已备份', 'Backed up')
-    case 'connecting': return t('正在检查备份', 'Checking backup')
-    case 'saving': return t('正在备份', 'Backing up')
-    case 'retry': return t('备份失败', 'Backup failed')
-    case 'reconnect': return drive.problem === 'conflict'
-      ? t('备份有变化', 'Backup changed')
-      : t('备份已暂停', 'Backup paused')
-    default: return settingStore.driveUsed ? t('备份已暂停', 'Backup paused') : ''
+    case 'connected': return t('已同步', 'Synced')
+    case 'connecting': return t('正在检查同步状态', 'Checking sync')
+    case 'saving': return t('正在同步', 'Syncing')
+    case 'retry': return t('同步失败', 'Sync failed')
+    case 'reconnect': return t('同步已暂停', 'Sync paused')
+    default: return settingStore.driveUsed ? t('同步已暂停', 'Sync paused') : ''
   }
 })
 function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
 }
-const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phase === 'disconnected')
+const canReconnect = computed(() => drive.problem === 'auth' || drive.problem === 'file-changed' || drive.phase === 'disconnected')
 </script>
 
 <template>
@@ -55,24 +55,26 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
         <strong>Google Drive</strong>
         <div v-if="drive.lastSaved">
-          {{ t('上次备份', 'Last backup') }}
+          {{ t('云端上次更新', 'Last cloud update') }}
           <time :datetime="drive.lastSaved.toISOString()">
             {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'medium', timeStyle: 'short' }) }}
           </time>
         </div>
-        <span v-else-if="drive.phase === 'connected'">{{ t('云端备份已是最新。', 'Your backup is up to date.') }}</span>
-        <button v-if="needsAuthorization" type="button" @click="drive.connect()">
+        <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
+        <span v-if="drive.problem === 'file-changed'">{{ t(...driveProblems['file-changed']) }}</span>
+        <button v-if="canReconnect" type="button" @click="drive.connect()">
           {{ t('重新连接 Google Drive', 'Reconnect Google Drive') }}
         </button>
         <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
-          {{ t('重试备份', 'Retry backup') }}
+          {{ t('重试同步', 'Retry sync') }}
         </button>
         <button v-else-if="drive.phase === 'reconnect' && drive.problem === 'network'" type="button" @click="drive.connect()">
           {{ t('重试连接', 'Retry connection') }}
         </button>
         <RouterLink v-else-if="drive.phase === 'reconnect'" to="/setting" @click="showDetails = false">
-          {{ drive.problem === 'conflict' ? t('检查云端备份', 'Review cloud backup') : t('查看备份设置', 'Open backup settings') }}
+          {{ t('查看同步设置', 'Open sync settings') }}
         </RouterLink>
+        <DriveDisconnectButton v-if="settingStore.driveUsed && (drive.phase === 'disconnected' || drive.phase === 'reconnect' || drive.phase === 'retry')" />
       </div>
     </NPopover>
     <RouterLink
@@ -105,7 +107,7 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
 }
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
-.backup-detail { display: grid; gap: 4px; }
+.backup-detail { display: grid; gap: 4px; max-width: min(24rem, 70vw); }
 .backup-detail > button, .backup-detail > a {
   justify-self: start;
   padding: 4px 0;
