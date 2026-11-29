@@ -14,11 +14,11 @@ const desktop = { width: 1280, height: 850 }
 const narrow = { width: 390, height: 800 }
 
 async function openMenu(browser, origin, query, viewport, colorScheme) {
-  const page = await browser.newPage({ viewport, colorScheme, locale: 'zh-CN' })
+  const page = await browser.newPage({ viewport, colorScheme, locale: 'en-US' })
   await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   await page.clock.setFixedTime(new Date('2026-11-29T10:24:00'))
   await page.goto(origin)
-  const input = page.getByRole('search').getByRole('combobox', { name: '问 ChatGPT' })
+  const input = page.getByRole('search').getByRole('combobox', { name: 'Ask ChatGPT' })
   await input.fill(query)
   if (query === '/')
     await input.press('ArrowDown')
@@ -52,7 +52,7 @@ try {
         if (values.capture) {
           const name = query === '/' ? 'commands' : 'bookmarks'
           const file = `${name}-${viewport.width}-${colorScheme}.png`
-          const caption = `${query} 菜单 · ${viewport.width}px · ${colorScheme === 'dark' ? '深色' : '浅色'}`
+          const caption = `${query} menu · ${viewport.width}px · ${colorScheme}`
           await page.screenshot({ path: resolve(values.capture, file), animations: 'disabled' })
           figures.push(`<figure><figcaption>${caption}</figcaption><a href="${file}"><img src="${file}" alt="${caption}"></a></figure>`)
           await page.close()
@@ -64,15 +64,15 @@ try {
     }
   }
   if (values.capture) {
-    await writeFile(resolve(values.capture, 'index.html'), `<!doctype html><html lang="zh-CN">
+    await writeFile(resolve(values.capture, 'index.html'), `<!doctype html><html lang="en">
       <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>C2Tab 首页候选菜单</title>
+      <title>C2Tab Launcher suggestions</title>
       <style>body{font:16px/1.5 system-ui,sans-serif;max-width:1320px;margin:auto;padding:24px;background:#f5f5f5;color:#202126}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}figure{margin:0}figcaption{margin-bottom:6px}img{display:block;max-width:100%;height:auto;border-radius:8px}</style>
-      <h1>首页候选菜单</h1><main>${figures.join('')}</main></html>`)
+      <h1>Launcher suggestions</h1><main>${figures.join('')}</main></html>`)
   }
   if (pages.length) {
     await pages[0].bringToFront()
-    console.log('已打开 / 和 @ 菜单。关闭两个窗口即可退出。')
+    console.log('Opened the / and @ menus. Close both windows to exit.')
     await Promise.all(pages.map(page => page.waitForEvent('close', { timeout: 0 })))
   }
 }
