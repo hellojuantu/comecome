@@ -6,6 +6,7 @@ export type CatalogSource = 'global' | 'custom'
 export interface Settings {
   catalogSource: CatalogSource
   defaultProvider: Provider
+  googleAutocomplete: boolean
   locale: Language | 'auto'
   theme: string
   iconStyle: string

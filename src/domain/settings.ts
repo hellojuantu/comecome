@@ -92,6 +92,7 @@ const defaults: Settings = {
   catalogSource: 'global',
   locale: 'auto',
   defaultProvider: 'chatgpt',
+  googleAutocomplete: false,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,6 +120,7 @@ export function normalizeSettings(raw?: unknown): Settings {
     siteStyle: findChoice(appearanceChoices, raw.siteStyle)?.value ?? defaults.siteStyle,
     catalogSource: findChoice(catalogSourceChoices, raw.catalogSource)?.value ?? defaults.catalogSource,
     defaultProvider: providers.find(provider => provider === raw.defaultProvider) ?? defaults.defaultProvider,
+    googleAutocomplete: typeof raw.googleAutocomplete === 'boolean' ? raw.googleAutocomplete : defaults.googleAutocomplete,
     locale: findChoice(languageChoices, raw.locale)?.value ?? defaults.locale,
   }
 }

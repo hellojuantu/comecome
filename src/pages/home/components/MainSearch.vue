@@ -9,6 +9,7 @@ import { canMentionBookmark } from '@/domain/preset'
 import { destinationUrl, destinations, parseLauncherQuery, providerOptions } from '@/domain/search-launcher'
 import { bundledFaviconFiles } from '@/utils/bundled-favicons.js'
 import { siteHost } from '@/utils/favicon'
+import { loadGoogleSuggestions } from '@/utils/google-autocomplete'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
@@ -45,8 +46,39 @@ const activeMention = computed(() => {
     return bookmarkMentionAt(query.value, caret.value, mentions.value)
   return undefined
 })
+const autocompleteTerm = computed(() => {
+  if (!settings.settings.googleAutocomplete || !active.value || composing.value || mentions.value.length)
+    return undefined
+
+  const search = parsed.value
+  if (search.kind === 'text' && search.term && search.term.length <= 200
+    && !search.term.includes('@') && !/(?:\b[a-z][a-z\d+.-]*:\/\/|\bwww\.)/i.test(search.term))
+    return search.term
+  return undefined
+})
+const googleSuggestions = ref<string[]>([])
+
+watch(autocompleteTerm, (term, _, onCleanup) => {
+  googleSuggestions.value = []
+  if (!term)
+    return
+
+  const controller = new AbortController()
+  const timer = window.setTimeout(async () => {
+    const suggestions = await loadGoogleSuggestions(term, navigator.language, controller.signal)
+    if (controller.signal.aborted)
+      return
+    googleSuggestions.value = suggestions
+    nextTick(() => suggestionList.value?.scrollTo(0, 0))
+  }, 200)
+  onCleanup(() => {
+    window.clearTimeout(timer)
+    controller.abort()
+  })
+}, { flush: 'sync' })
 
 type Option =
+  | { kind: 'query'; label: string }
   | { kind: 'mention'; label: string; url: string; detail?: string }
   | { kind: 'addBookmark'; label: string; detail: string; url: string }
   | { kind: 'openSettings'; label: string; detail: string }
@@ -72,7 +104,9 @@ const options = computed<Option[]>(() => {
       ? { kind: 'addBookmark', label: '/add', detail: t('添加书签', 'Add a bookmark'), url: search.argument }
       : { kind: 'openSettings', label: '/settings', detail: t('打开偏好设置', 'Open preferences') })
   }
-  return []
+  return autocompleteTerm.value
+    ? googleSuggestions.value.map(label => ({ kind: 'query', label }))
+    : []
 })
 const selected = computed(() => options.value[selectedIndex.value])
 const submitLabel = computed(() => {
@@ -98,7 +132,7 @@ const hint = computed(() => {
   return ''
 })
 
-watch([query, provider, activeMention], () => {
+watch([query, provider, activeMention, autocompleteTerm], () => {
   selectedIndex.value = activeMention.value ? 0 : -1
   if (activeMention.value)
     nextTick(() => suggestionList.value?.scrollTo(0, 0))
@@ -155,7 +189,10 @@ function open(url: string) {
 }
 
 function choose(option: Option) {
-  if (option.kind === 'mention') {
+  if (option.kind === 'query') {
+    open(destinationUrl(provider.value, option.label))
+  }
+  else if (option.kind === 'mention') {
     const range = activeMention.value
     if (!range)
       return
@@ -270,7 +307,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"
           @mousedown.prevent @click="choose(item)"
         >
-          <span>{{ item.label }}</span><small v-if="item.detail">{{ item.detail }}</small>
+          <span>{{ item.label }}</span><small v-if="item.kind !== 'query' && item.detail">{{ item.detail }}</small>
         </li>
       </ul>
       <div v-if="hint" class="suggestions launcher-status" role="status">
