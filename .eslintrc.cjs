@@ -24,12 +24,12 @@ module.exports = {
       rules: restrictStorage(legacyStorage, ['indexedDB', 'Use the saved-state store through the site or settings store.']),
     },
     {
-      files: ['tests/browser/**/*.mjs'],
+      files: ['tests/{browser,fixtures}/**/*.mjs'],
       excludedFiles: ['tests/browser/support/browser-state.mjs'],
       rules: restrictStorage(legacyStorage, ['indexedDB', 'Use tests/browser/support/browser-state.mjs.']),
     },
     {
-      files: ['tests/browser/**/*.mjs', 'companion/**/*.test.mjs'],
+      files: ['tests/{browser,fixtures}/**/*.mjs', 'companion/**/*.test.mjs'],
       rules: {
         'no-restricted-imports': ['error', {
           paths: ['http', 'node:http'].map(name => ({
