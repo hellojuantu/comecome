@@ -17,11 +17,15 @@ export function createSiteIdAllocator(categories: readonly Category[], children:
   children.groupList?.forEach(reserveGroup)
   children.siteList?.forEach(reserveSite)
 
-  let next = 1
+  const words = new Uint32Array(2)
   return () => {
-    while (used.has(next))
-      next++
-    return next++
+    let id: number
+    do {
+      crypto.getRandomValues(words)
+      id = (words[0] & 0x1FFFFF) * 2 ** 32 + words[1]
+    } while (used.has(id))
+    used.add(id)
+    return id
   }
 }
 
@@ -76,6 +80,10 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
     if (url === undefined)
       return 'url'
     patch.url = url
+  }
+  for (const field of ['favicon', 'bgColor'] as const) {
+    if (patch[field] === '' && existing[field] === undefined)
+      delete patch[field]
   }
   if (!isBookmarkIcon(patch.favicon))
     return 'favicon'

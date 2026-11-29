@@ -58,6 +58,11 @@ assert.equal(typeof created[1].id, 'number')
 addCategory(created, { id: 9, name: '生活', groupList: [] })
 assert.equal(created[2].id, 9)
 
+const devices = [sample(), sample()]
+for (const catalog of devices)
+  addSite(catalog, 0, 0, { name: 'Offline addition', url: 'offline.example' })
+assert.notEqual(devices[0][0].groupList[0].siteList.at(-1).id, devices[1][0].groupList[0].siteList.at(-1).id)
+
 const sameMillisecond = sample()
 const clock = mock.method(Date, 'now', () => 100)
 try {
