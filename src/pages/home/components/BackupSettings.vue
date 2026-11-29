@@ -148,25 +148,13 @@ async function transfer(action: 'save' | 'load') {
     <h3 id="backup-title">
       {{ t('数据备份', 'Backups') }}
     </h3>
-    <div class="drive-backup">
-      <template v-if="driveConfigured">
-        <div class="backup-actions">
-          <button
-            v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
-            type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
-          >
-            {{ drive.phase === 'reconnect' ? t('重新连接 Google Drive', 'Reconnect Google Drive') : t('连接 Google Drive', 'Connect Google Drive') }}
-          </button>
-          <template v-else>
-            <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
-              {{ t('重试备份', 'Retry backup') }}
-            </button>
-            <button type="button" :disabled="drive.phase === 'saving'" @click="drive.disconnect">
-              {{ t('断开 Google Drive', 'Disconnect Google Drive') }}
-            </button>
-          </template>
-        </div>
-        <p v-if="drive.phase === 'disconnected'" class="drive-note">
+    <div class="backup-row">
+      <div>
+        <h4>Google Drive</h4>
+        <p v-if="!driveConfigured" class="drive-note">
+          {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
+        </p>
+        <p v-else-if="drive.phase === 'disconnected'" class="drive-note">
           {{ t('连接后，此标签页会自动备份已保存的书签和设置。', 'Connect to back up saved bookmarks and preferences while this tab is open.') }}
         </p>
         <p v-else class="drive-note" role="status">
@@ -186,19 +174,35 @@ async function transfer(action: 'save' | 'load') {
             {{ t('已连接，备份为最新。', 'Connected. Your backup is up to date.') }}
           </template>
         </p>
-      </template>
-      <p v-else class="drive-note">
-        {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
-      </p>
+      </div>
+      <div v-if="driveConfigured" class="backup-actions">
+        <button
+          v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
+          type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
+        >
+          {{ drive.phase === 'reconnect' ? t('重新连接 Google Drive', 'Reconnect Google Drive') : t('连接 Google Drive', 'Connect Google Drive') }}
+        </button>
+        <template v-else>
+          <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
+            {{ t('重试备份', 'Retry backup') }}
+          </button>
+          <button type="button" :disabled="drive.phase === 'saving'" @click="drive.disconnect">
+            {{ t('断开 Google Drive', 'Disconnect Google Drive') }}
+          </button>
+        </template>
+      </div>
     </div>
-    <div class="backup-actions">
-      <button type="button" @click="exportFile">
-        {{ t('导出 JSON', 'Export JSON') }}
-      </button>
-      <button type="button" @click="fileInput?.click()">
-        {{ t('导入 JSON', 'Import JSON') }}
-      </button>
-      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+    <div class="backup-row">
+      <h4>{{ t('本地备份文件', 'Local backup file') }}</h4>
+      <div class="backup-actions">
+        <button type="button" @click="exportFile">
+          {{ t('导出 JSON', 'Export JSON') }}
+        </button>
+        <button type="button" @click="fileInput?.click()">
+          {{ t('导入 JSON', 'Import JSON') }}
+        </button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+      </div>
     </div>
     <details>
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
@@ -239,7 +243,9 @@ async function transfer(action: 'save' | 'load') {
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
 h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
-.drive-backup { margin-bottom: 12px; }
+.backup-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; border-bottom: 1px solid var(--control-border-c); }
+h4 { margin: 0; font-size: .9375rem; font-weight: 550; }
+.backup-row:first-of-type .backup-actions button:first-child:not(:disabled) { background: var(--text-c); color: var(--main-bg-c); }
 .drive-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
 .backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 button, input { font: inherit; font-size: 14px; color: inherit; }
