@@ -10,7 +10,7 @@ export interface Backup {
 }
 
 export function writeBackup(custom: Category[] | undefined, settings: Settings): string {
-  return JSON.stringify(localDriveSnapshot(custom, settings))
+  return JSON.stringify(createBackupSnapshot(custom, settings))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,7 +71,7 @@ export function prepareSyncCatalog(catalog: Category[]): Category[] {
   return prepared
 }
 
-export function localDriveSnapshot(catalog: Category[] | undefined, settings: Settings): Backup {
+export function createBackupSnapshot(catalog: Category[] | undefined, settings: Settings): Backup {
   return { version: 2, data: catalog ?? null, settings }
 }
 
