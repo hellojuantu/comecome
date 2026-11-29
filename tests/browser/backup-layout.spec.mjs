@@ -7,7 +7,7 @@ for (const width of [1440, 320]) {
     await expect(page.getByText('Encrypted cloud backup · WebDAV')).toHaveCount(0)
     await page.goto('/setting?backup=webdav')
 
-    const backup = page.getByRole('region', { name: 'Backups', exact: true })
+    const backup = page.getByRole('region', { name: 'Sync and backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
     const url = backup.getByLabel('WebDAV file URL', { exact: true })
     const passphrase = backup.getByLabel('Encryption passphrase', { exact: true })
@@ -42,7 +42,7 @@ test('backup controls follow appearance without taking on the palette accent', a
     await expect(page).toHaveURL('/')
     await page.goto('/setting?backup=webdav')
 
-    const backup = page.getByRole('region', { name: 'Backups', exact: true })
+    const backup = page.getByRole('region', { name: 'Sync and backups', exact: true })
     await backup.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
     const url = backup.getByLabel('WebDAV file URL', { exact: true })
     await url.focus()

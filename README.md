@@ -9,7 +9,7 @@ A minimal start page for the AI era.
 
 ![C2Tab home page in light mode, with the cloud and checkmark beside Settings](public/img/index.png)
 
-*Home with Google Drive backup enabled.*
+*Home with Google Drive sync enabled.*
 
 ![C2Tab preferences in light mode](public/img/settings.png)
 
@@ -25,7 +25,7 @@ A minimal start page for the AI era.
 - Browse the default catalog. Switch to your custom catalog to use your own bookmarks and ordering.
 - Discover one bookmark a day with a rotating landscape photo.
 - Open **Settings → Edit bookmarks → Import & organize** to import a browser bookmark HTML export or review duplicates in your personal catalog.
-- By default, C2Tab stores your bookmarks and preferences in your browser. Connect [Google Drive](docs/google-drive-backup.md) to back up changes while the tab is connected. You can also export or import JSON backups.
+- By default, C2Tab stores your bookmarks and preferences in your browser. Connect Google Drive on your devices to sync bookmarks and preferences. [Google Drive sync](docs/google-drive-backup.md) explains how to resolve conflicting edits. You can also export or import JSON backups.
 
 ## Models and agents
 
@@ -61,7 +61,7 @@ npm run check:browser
 npm run check:browser -- --browser=webkit
 ```
 
-The README screenshots use a fixed clock and English locale. The homepage connects to a simulated Google Drive backup. With Docker running, use `npm run screenshots:update` to capture both from a production build. CI runs `npm run check:screenshots` with the same Chromium image.
+The README screenshots use a fixed clock and English locale. The homepage connects to a simulated Google Drive account. With Docker running, use `npm run screenshots:update` to capture both from a production build. CI runs `npm run check:screenshots` with the same Chromium image.
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
 

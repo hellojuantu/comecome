@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useMessage } from 'naive-ui'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import DriveSyncSettings from './DriveSyncSettings.vue'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -9,62 +8,10 @@ import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/clou
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
-import { useDriveBackupStore } from '@/stores/drive-backup'
-import type { DriveProblem } from '@/stores/drive-backup'
-import { driveConfigured, offlineDrive } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
-const drive = useDriveBackupStore()
-const message = useMessage()
-const driveMessages: Record<Exclude<DriveProblem, 'conflict'>, [string, string]> = {
-  auth: ['未获得 Google Drive 授权。', 'Google Drive authorization is required.'],
-  config: ['此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.'],
-  network: ['无法连接 Google Drive。', 'Could not reach Google Drive.'],
-  invalid: ['云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.'],
-  storage: ['无法读取或保存本机数据。', 'Could not read or save your local data.'],
-}
-
-const router = useRouter()
-const route = useRoute()
-onMounted(async () => {
-  const result = settingStore.driveCallback
-  if (!offlineDrive || !result)
-    return
-  const query = { ...route.query }
-  delete query.drive
-  await router.replace({ query })
-  if (result === 'connected')
-    await drive.connect(confirmRestore, reportDriveProblem, 'callback')
-  else
-    reportDriveProblem(result === 'denied' ? 'auth' : 'network')
-})
-
-function reportDriveProblem(problem: DriveProblem) {
-  if (problem !== 'conflict')
-    message.error(t(...driveMessages[problem]))
-}
-
-const connectLabel = computed(() => {
-  if (drive.phase === 'connecting')
-    return t('正在连接…', 'Connecting…')
-  if (drive.problem === 'conflict')
-    return t('检查云端备份', 'Review cloud backup')
-  if (drive.phase === 'reconnect')
-    return t('重新连接 Google Drive', 'Reconnect Google Drive')
-  if (settingStore.driveUsed)
-    return t('继续备份到 Google Drive', 'Resume Google Drive backup')
-  return t('连接 Google Drive', 'Connect Google Drive')
-})
-
-const backupStatus = computed(() => {
-  if (drive.phase !== 'connected')
-    return undefined
-  if (drive.lastSaved)
-    return `${t('已备份', 'Backed up')} · ${drive.lastSaved.toLocaleTimeString(settingStore.locale, { hour: '2-digit', minute: '2-digit' })}`
-  return t('已连接，备份为最新。', 'Connected. Your backup is up to date.')
-})
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
 const pending = ref(false)
@@ -92,7 +39,10 @@ function confirmRestore(backup: Backup) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  return active && confirmUserAction(prompt)
+  const syncNotice = settingStore.driveUsed
+    ? t(' 下次同步时，其他设备也会收到这些更改。', ' Other devices will receive these changes when they sync.')
+    : ''
+  return active && confirmUserAction(prompt + syncNotice)
 }
 
 async function restore(backup: Backup) {
@@ -180,31 +130,9 @@ async function transfer(action: 'save' | 'load') {
 </script>
 
 <template>
-  <section class="backup" :aria-label="t('数据备份', 'Backups')">
-    <h2>{{ t('数据备份', 'Backups') }}</h2>
-    <div class="preference-row">
-      <h3>{{ t('云端备份', 'Cloud backup') }}</h3>
-      <div class="preference-actions">
-        <button v-if="!driveConfigured" type="button" disabled :title="t(...driveMessages.config)">
-          {{ t('Google Drive 未配置', 'Google Drive unavailable') }}
-        </button>
-        <button
-          v-else-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
-          type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore, reportDriveProblem)"
-        >
-          {{ connectLabel }}
-        </button>
-        <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
-          {{ t('重试备份', 'Retry backup') }}
-        </button>
-        <button
-          v-if="drive.phase === 'connected' || drive.phase === 'saving' || drive.phase === 'retry' || (offlineDrive && settingStore.driveUsed && drive.phase === 'reconnect')"
-          type="button" :disabled="drive.phase === 'saving'" :title="backupStatus" @click="drive.disconnect"
-        >
-          {{ drive.phase === 'saving' ? t('正在备份…', 'Backing up…') : t('断开 Google Drive', 'Disconnect Google Drive') }}
-        </button>
-      </div>
-    </div>
+  <section class="backup" :aria-label="t('同步与备份', 'Sync and backups')">
+    <h2>{{ t('同步与备份', 'Sync and backups') }}</h2>
+    <DriveSyncSettings />
     <div class="preference-row">
       <h3>{{ t('本地备份文件', 'Local backup file') }}</h3>
       <div class="preference-actions">

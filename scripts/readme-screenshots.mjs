@@ -14,7 +14,7 @@ async function connectedHome(page, origin) {
   await page.goto(`${origin}/favicon.png`)
   await writeBrowserState(page, { driveUsed: true })
   await page.goto(origin)
-  await page.getByRole('button', { name: 'Backed up', exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Synced', exact: true }).waitFor()
   await page.getByText('Daily bookmark', { exact: true }).waitFor()
 }
 
