@@ -34,8 +34,7 @@ export function label(value, limit = 512) {
   return value.trim()
 }
 
-export function webUrl(value, limit = 8192) {
-  const text = label(value, limit)
+export function webUrl(text) {
   const url = URL.parse(text)
   if (!/^https?:\/\//i.test(text) || !url || url.username || url.password)
     throw new InputError('Expected an HTTP or HTTPS URL without credentials.')

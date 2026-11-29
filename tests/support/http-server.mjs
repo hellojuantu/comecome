@@ -1,5 +1,9 @@
+import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { startCompanion } from '../../companion/server.mjs'
 
 function testServer(server) {
@@ -23,4 +27,13 @@ export async function startTestServer(handle) {
 
 export async function startTestCompanion(options) {
   return testServer(await startCompanion({ ...options, port: 0 }))
+}
+
+export async function startBuiltTestCompanion(directory, { offlineDrive = false, clientId = '' } = {}) {
+  const root = join(directory, 'dist')
+  const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url))
+  await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', root, '--logLevel', 'error'], {
+    env: { ...process.env, VITE_GOOGLE_DRIVE_CLIENT_ID: clientId, VITE_GOOGLE_DRIVE_OFFLINE: String(offlineDrive) },
+  })
+  return startTestCompanion({ root, file: join(directory, 'catalog.sqlite') })
 }

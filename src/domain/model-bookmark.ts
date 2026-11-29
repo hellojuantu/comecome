@@ -19,6 +19,28 @@ export function readModelSuggestionTags(value: unknown): string[] {
   return value.map(tag => readModelSuggestionText('tag', tag))
 }
 
+// A grouping proposal must assign each selected bookmark to exactly one nonempty group.
+export function readModelGroups(value: unknown, bookmarks: readonly ModelBookmark[]) {
+  if (!Array.isArray(value) || value.length > bookmarks.length)
+    throw new Error('Invalid groups')
+  const remaining = new Set(bookmarks.map(bookmark => bookmark.id))
+  const groups = value.map((group: unknown) => {
+    if (!group || typeof group !== 'object' || !('name' in group) || !('bookmarkIds' in group)
+      || !Array.isArray(group.bookmarkIds) || !group.bookmarkIds.length)
+      throw new Error('Invalid group')
+    const name = readModelSuggestionText('group', group.name)
+    const bookmarkIds = group.bookmarkIds.map((id: unknown) => {
+      if (typeof id !== 'number' || !remaining.delete(id))
+        throw new Error('Unknown or repeated bookmark')
+      return id
+    })
+    return { name, bookmarkIds }
+  })
+  if (remaining.size)
+    throw new Error('Missing bookmarks')
+  return groups
+}
+
 interface ModelBookmarkBatch {
   start: number
   end: number

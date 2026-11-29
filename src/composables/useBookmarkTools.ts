@@ -31,9 +31,7 @@ export function useBookmarkTools() {
   }
 
   async function snapshot() {
-    await site.refreshSavedState()
-    const rawRevision = site.committedRevision
-    const catalog = site.customCatalog ?? null
+    const { rawRevision, catalog } = await site.readSavedCatalog()
     return { catalog, rawRevision, revision: await revisionToken(rawRevision) }
   }
 
@@ -80,7 +78,7 @@ export function useBookmarkTools() {
 
   const tools = [
     tool('list_bookmarks', 'Read this browser’s saved custom bookmarks and their revision. A null catalog means no custom catalog has been saved.', bookmarkToolSchemas.list, true, async (input) => {
-      readFields(input, [])
+      readFields(input, bookmarkToolSchemas.list.required)
       const { catalog, revision } = await snapshot()
       return { catalog, revision }
     }),

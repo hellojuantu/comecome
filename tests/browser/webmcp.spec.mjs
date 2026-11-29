@@ -70,6 +70,21 @@ test.describe('native WebMCP', () => {
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(added.catalog)
   })
 
+  test('bookmark tools count Unicode characters at the title and category limits', async ({ page }) => {
+    await seed(page)
+    const { revision } = await call(page, 'list_bookmarks')
+    const title = '😀'.repeat(512)
+    const input = { ...addition(revision, title), categoryName: '🎵'.repeat(128) }
+    for (const field of ['title', 'categoryName']) {
+      const result = await call(page, 'add_bookmark', { ...input, [field]: `${input[field]}x` })
+      expect(result.error.code).toBe('invalid-input')
+    }
+    const accepted = await call(page, 'add_bookmark', input)
+    expect(accepted.ok).toBe(true)
+    const found = await call(page, 'search_bookmarks', { query: title })
+    expect(found.matches.map(match => match.site.name)).toEqual([title])
+  })
+
   test('organizing uses positions despite duplicate IDs and preserves selected order', async ({ page }) => {
     await seed(page)
     const before = await call(page, 'list_bookmarks')
@@ -89,6 +104,19 @@ test.describe('native WebMCP', () => {
     await page.reload()
     await ready(page)
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(moved.catalog)
+  })
+
+  test('tools report unreadable saved bookmarks as a storage error', async ({ page }) => {
+    await seed(page)
+    const { revision } = await call(page, 'list_bookmarks')
+    await writeBrowserState(page, { settings: '{bad' })
+    expect(await call(page, 'list_bookmarks')).toMatchObject({ ok: true, catalog: initial, revision })
+    await writeBrowserState(page, { catalog: 'null' })
+    const failed = { ok: false, error: { code: 'storage-unavailable' } }
+    expect(await call(page, 'list_bookmarks')).toMatchObject(failed)
+    expect(await call(page, 'search_bookmarks', { query: 'Work' })).toMatchObject(failed)
+    expect(await call(page, 'add_bookmark', addition(revision))).toMatchObject(failed)
+    expect((await readBrowserState(page)).catalog).toBe('null')
   })
 
   test('stale and concurrent revisions cannot overwrite another writer', async ({ page, context }) => {

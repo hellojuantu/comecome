@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { provide, watch } from 'vue'
+import { computed, h, mergeProps, provide, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useMessage } from 'naive-ui'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import Draggable from 'vuedraggable'
@@ -10,13 +11,30 @@ import SiteContainer from './SiteContainer.vue'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
-provide(editableListKey, Draggable)
-
 const settings = useSettingStore()
 const { t } = settings
 const siteStore = useSiteStore()
 const message = useMessage()
 let pending: Promise<void> | undefined
+
+const wideScreen = useMediaQuery('(min-width: 640px)')
+
+function setDragging(active: boolean) {
+  document.body.style.cursor = active ? 'pointer' : ''
+  settings.setIsDragging(active)
+}
+
+const dragOptions = computed(() => ({
+  animation: 200,
+  ghostClass: 'ghost',
+  forceFallback: true,
+  delay: wideScreen.value ? 0 : 100,
+  fallbackTolerance: 3,
+  componentData: { tag: 'div', type: 'transition-group' },
+  onStart: () => setDragging(true),
+  onEnd: () => setDragging(false),
+}))
+provide(editableListKey, (props, slots) => h(Draggable, mergeProps(dragOptions.value, props), slots))
 
 async function persist() {
   try {

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { readBrowserState, sameDriveRevision } from './browser-state'
-import { localSyncSnapshot, matchesSnapshot, useSavedStateStore } from './saved-state'
+import { localBackupSnapshot, matchesSnapshot, useSavedStateStore } from './saved-state'
 import { createBackupSnapshot, readDriveFile, readDriveSnapshot, serializeDriveSnapshot, writeDriveFile } from '@/domain/backup'
 import { normalizeSettings } from '@/domain/settings'
 import { mergeBackups } from '@/domain/sync-merge'
@@ -9,7 +9,7 @@ import type { DriveToken } from '@/utils/google-drive'
 import { DriveError, authorizeDrive, beginDriveAuthorization, createDriveBackup, endDriveSession, offlineDrive, readDriveBackup, refreshDriveToken, saveDriveBackup, takeDriveAuthorizationIntent } from '@/utils/google-drive'
 
 export type DriveProblem = Exclude<DriveError['code'], 'conflict'> | 'storage' | 'busy' | 'file-changed'
-type Phase = 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
+type Phase = 'paused' | 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
 interface Session {
   token: DriveToken
   running?: Promise<void>
@@ -29,6 +29,10 @@ function decodeCloud(json: string) {
   }
 }
 
+function tokenIsCurrent(token?: DriveToken): token is DriveToken {
+  return token !== undefined && token.expiresAt > Date.now() + 30000
+}
+
 function driveProblem(error: unknown): DriveProblem {
   if (!(error instanceof DriveError))
     return 'storage'
@@ -38,23 +42,27 @@ function driveProblem(error: unknown): DriveProblem {
 export const useDriveBackupStore = defineStore('drive-backup', () => {
   const saved = useSavedStateStore()
   let redirectIntent = offlineDrive ? takeDriveAuthorizationIntent() : null
-  const paused = saved.driveStatus === 'file-changed'
-  const phase = ref<Phase>(paused ? 'reconnect' : 'disconnected')
-  const problem = ref<DriveProblem | undefined>(paused ? 'file-changed' : undefined)
+  const phase = ref<Phase>('disconnected')
+  const problem = ref<DriveProblem>()
   const lastSaved = computed(() => {
     const time = saved.driveRevision?.updatedAt
     return time === undefined ? undefined : new Date(time)
   })
   let session: Session | undefined
+  let pausedToken: DriveToken | undefined
   let generation = 0
   const tabs = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('c2tab-drive') : undefined
 
-  function clearSession() {
+  function clearSession(status?: 'paused' | 'file-changed') {
     generation++
+    pausedToken = status === 'paused' ? session?.token ?? pausedToken : undefined
     session = undefined
-    problem.value = undefined
-    phase.value = 'disconnected'
+    problem.value = status === 'file-changed' ? status : undefined
+    phase.value = status === 'file-changed' ? 'reconnect' : status ?? 'disconnected'
   }
+
+  if (saved.driveStatus !== 'enabled')
+    clearSession(saved.driveStatus)
 
   function fail(reason: DriveProblem) {
     problem.value = reason
@@ -64,6 +72,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     else {
       generation++
       session = undefined
+      pausedToken = undefined
       phase.value = 'reconnect'
     }
   }
@@ -74,13 +83,13 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       if (session !== active)
         throw new DriveError('auth')
     }
-    if (offlineDrive && active.token.expiresAt <= Date.now() + 30000)
+    if (offlineDrive && !tokenIsCurrent(active.token))
       await renew()
     try {
       return await operation(active.token.value)
     }
     catch (error) {
-      if (!offlineDrive || !(error instanceof DriveError) || error.code !== 'auth')
+      if (session !== active || !offlineDrive || !(error instanceof DriveError) || error.code !== 'auth')
         throw error
       await renew()
       return operation(active.token.value)
@@ -94,15 +103,12 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     if (active !== session)
       return 'done'
     if (before.driveStatus !== 'enabled') {
-      if (before.driveStatus === 'file-changed')
-        fail('file-changed')
-      else
-        clearSession()
+      clearSession(before.driveStatus)
       return 'done'
     }
 
     const { driveRevision: previous, drivePending: pending, driveClient } = before
-    const local = localSyncSnapshot(before)
+    const local = localBackupSnapshot(before, 'sync')
     const localJson = serializeDriveSnapshot(local)
     const receipt = previous && readDriveFile(previous.json)
     const journal = pending && { local: readDriveSnapshot(pending.local), base: readDriveSnapshot(pending.base) }
@@ -116,7 +122,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     if (session !== active)
       return 'done'
     if (result.kind === 'file-changed') {
-      if (!await saved.pauseDrive(before))
+      if (!await saved.pauseDrive('file-changed', before))
         return 'again'
       tabs?.postMessage('connection-changed')
       if (session === active)
@@ -234,33 +240,35 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       return sync(true)
     if (phase.value === 'connecting')
       return
-    if (mode === 'callback' && !redirectIntent)
+    const cached = tokenIsCurrent(pausedToken) ? pausedToken : undefined
+    if (mode === 'automatic' && !offlineDrive && !cached)
       return
-    const rebind = saved.driveStatus === 'file-changed' && (mode === 'interactive' || (mode === 'callback' && redirectIntent === 'rebind'))
+    const intent = mode === 'callback' ? redirectIntent : saved.driveIntent
     redirectIntent = null
+    if (!intent || (mode === 'callback' && intent !== saved.driveIntent))
+      return
     const attempt = ++generation
     phase.value = 'connecting'
     problem.value = undefined
     try {
-      const token = offlineDrive ? await refreshDriveToken() : await authorizeDrive()
+      const token = cached ?? await (offlineDrive ? refreshDriveToken() : authorizeDrive())
       if (generation !== attempt)
         return
       const enabled = mode === 'automatic'
         ? (await readBrowserState()).driveStatus === 'enabled'
-        : await saved.enableDrive(rebind)
+        : await saved.enableDrive(intent)
       if (!enabled) {
         if (generation === attempt) {
-          await saved.refresh()
-          if (saved.driveStatus === 'file-changed')
-            fail('file-changed')
-          else
-            clearSession()
+          const { driveStatus } = await saved.refresh(true)
+          if (generation === attempt && driveStatus !== 'enabled')
+            clearSession(driveStatus)
         }
         return
       }
       if (generation !== attempt)
         return
-      if (rebind)
+      pausedToken = undefined
+      if (mode !== 'automatic' && intent !== 'connect')
         tabs?.postMessage('connection-changed')
       session = { token, queued: false, pull: false }
       await sync(true)
@@ -269,10 +277,24 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       if (generation !== attempt)
         return
       if (offlineDrive && mode === 'interactive' && error instanceof DriveError && error.code === 'auth') {
-        beginDriveAuthorization(rebind)
+        beginDriveAuthorization(intent)
         return
       }
       fail(driveProblem(error))
+    }
+  }
+
+  async function pause() {
+    if (phase.value !== 'connected')
+      return
+    try {
+      if (await saved.pauseDrive('paused')) {
+        clearSession('paused')
+        tabs?.postMessage('connection-changed')
+      }
+    }
+    catch {
+      fail('storage')
     }
   }
 
@@ -304,6 +326,8 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   }
 
   function resume() {
+    if (phase.value === 'paused')
+      return
     if (session)
       return sync(true)
     if (offlineDrive && saved.driveStatus === 'enabled')
@@ -316,11 +340,17 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
   }
   tabs?.addEventListener('message', async (event) => {
     if (event.data === 'connection-changed') {
-      await saved.refresh()
-      if (saved.driveStatus === 'file-changed')
-        fail('file-changed')
-      else if (!saved.driveStatus || problem.value === 'file-changed')
+      const { driveStatus } = await saved.refresh(true)
+      if (driveStatus !== 'enabled') {
+        clearSession(driveStatus)
+      }
+      else if (phase.value === 'paused') {
+        phase.value = 'disconnected'
+        void connect('automatic')
+      }
+      else if (problem.value === 'file-changed') {
         clearSession()
+      }
     }
   })
   watch([() => saved.revision, () => JSON.stringify(saved.settings)], () => {
@@ -342,5 +372,5 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     document.removeEventListener('visibilitychange', onReturn)
   })
 
-  return { phase, lastSaved, problem, connect, resume, disconnect, retry: () => sync(true) }
+  return { phase, lastSaved, problem, connect, pause, resume, disconnect }
 })

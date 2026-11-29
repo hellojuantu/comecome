@@ -9,6 +9,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:launcher": "node tests/fixtures/launcher-preview.mjs",
+    "preview:drive": "node tests/fixtures/drive-preview.mjs",
     "companion": "node companion/server.mjs",
     "check:architecture": "node scripts/check-site-tree.mjs && node --test scripts/sync-merge.test.mjs && node scripts/check-catalog.mjs && node scripts/check-settings.mjs && node scripts/check-stored-json.mjs && node scripts/check-imports.mjs && node --test scripts/check-imports.test.mjs && node scripts/check-favicons.mjs && node scripts/check-bookmark-search.mjs && node scripts/check-model-bookmark.mjs",
     "check:types": "vue-tsc --noEmit",

@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { Component, InjectionKey, PropType } from 'vue'
+import type { InjectionKey, PropType, Slots, VNode } from 'vue'
 import { Fragment, defineComponent, h, inject, toRaw } from 'vue'
 
-export const editableListKey: InjectionKey<Component> = Symbol('editable catalog list')
+type EditableListRenderer = (props: Record<string, unknown>, slots: Slots) => VNode
+export const editableListKey: InjectionKey<EditableListRenderer> = Symbol('editable catalog list')
 
 export default defineComponent({
   inheritAttrs: false,
@@ -13,7 +14,7 @@ export default defineComponent({
     },
   },
   setup(props, { attrs, slots }) {
-    const EditableList = inject(editableListKey, null)
+    const renderEditableList = inject(editableListKey, null)
     const renderKeys = new WeakMap<object, number>()
     let nextKey = 0
 
@@ -33,8 +34,8 @@ export default defineComponent({
       if (!renderItem)
         throw new Error('CatalogList requires an item slot')
 
-      return EditableList
-        ? h(EditableList, { ...attrs, list: props.list, itemKey: getItemKey }, slots)
+      return renderEditableList
+        ? renderEditableList({ ...attrs, list: props.list, itemKey: getItemKey }, slots)
         : h('div', { class: attrs.class, style: attrs.style }, props.list.map((element, index) =>
           h(Fragment, { key: getItemKey(element) }, renderItem({ element, index }))))
     }

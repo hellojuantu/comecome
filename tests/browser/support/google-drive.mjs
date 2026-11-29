@@ -21,7 +21,7 @@ export async function stubDrive(context, backup, shared) {
     body: `window.google = { accounts: { oauth2: { initTokenClient(options) {
       return { requestAccessToken() {
         window.driveConsent = { clientId: options.client_id, scope: options.scope, includeGranted: options.include_granted_scopes };
-        options.callback(window.denyConsent ? { error: 'access_denied' } : { access_token: 'test-drive-token' });
+        options.callback(window.denyConsent ? { error: 'access_denied' } : { access_token: 'test-drive-token', expires_in: '3600' });
       } };
     } } } };`,
   }))

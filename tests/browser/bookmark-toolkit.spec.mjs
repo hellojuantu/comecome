@@ -156,7 +156,7 @@ test('model proposals use explicit send, exact displayed fields and a separate a
     sends++
     expect(route.request().headers()['x-c2tab-model-provider']).toBe('ollama')
     expect(route.request().postDataJSON()).toEqual({ bookmarks: [{ id: 0, title: 'Saved https://example.org/my/$&', url: 'https://example.org/my/$&' }] })
-    return route.fulfill({ json: sends === 1 ? { groups: [] } : { groups: [{ name: 'Research', bookmarkIds: [0] }], titles: { 0: 'Example' }, tags: { 0: ['reading'] } } })
+    return route.fulfill({ json: sends === 1 ? { groups: [] } : { groups: [{ name: 'Research', bookmarkIds: [0], confidence: 1 }], titles: { 0: 'Example' }, tags: { 0: ['reading'] } } })
   })
   const privateCatalog = structuredClone(archive)
   const site = privateCatalog[0].groupList[0].siteList[0]
@@ -181,6 +181,8 @@ test('model proposals use explicit send, exact displayed fields and a separate a
 const longestTags = Array.from({ length: 8 }, (_, index) => String(index).repeat(64))
 for (const { name, overrides, accepted } of [
   { name: 'at all field limits', overrides: {}, accepted: true },
+  { name: 'with a missing selected bookmark', overrides: { groups: [] }, accepted: false },
+  { name: 'with a repeated selected bookmark', overrides: { groups: [{ name: 'Reading', bookmarkIds: [0, 0] }] }, accepted: false },
   { name: 'with a 129-character group', overrides: { group: 'g'.repeat(129) }, accepted: false },
   { name: 'with a 513-character title', overrides: { title: 't'.repeat(513) }, accepted: false },
   { name: 'with nine tags', overrides: { tags: [...longestTags, 'extra'] }, accepted: false },
@@ -188,7 +190,7 @@ for (const { name, overrides, accepted } of [
 ]) {
   test(`the companion and bookmark review agree on a proposal ${name}`, async ({ page }) => {
     const { group, title, tags } = { group: 'g'.repeat(128), title: 't'.repeat(512), tags: longestTags, ...overrides }
-    const groups = [{ name: group, bookmarkIds: [0] }]
+    const groups = overrides.groups ?? [{ name: group, bookmarkIds: [0] }]
     const providerDraft = { groups, edits: [{ id: 0, title, tags }] }
     const packet = { groups, titles: { 0: title }, tags: { 0: tags } }
     const model = createModel('openai', { OPENAI_MODEL: 'test-model', OPENAI_API_KEY: 'test-key' }, async () => Response.json({

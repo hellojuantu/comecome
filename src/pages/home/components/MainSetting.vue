@@ -180,10 +180,15 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   min-height: var(--preference-row-height);
 }
 @container (max-width: 21rem) {
+  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr) max(12.25rem, 60%); gap: 8px; }
+}
+@container (max-width: 17rem) {
   .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
 }
 .preference-tools h3 { margin: 0; font: inherit; }
 .preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.preference-tools .preference-row button { flex-basis: 0; padding-inline: 4px; }
+.preference-tools .preference-row :is(h3, button) { overflow-wrap: anywhere; }
 .preference-tools button { font: inherit; font-size: 14px; color: inherit; }
 .preference-tools button { flex: 1 1 auto; min-height: 36px; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }
 .preference-tools button:hover:enabled { background-color: var(--control-hover-c); }

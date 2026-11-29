@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
-import type { Backup } from '@/domain/backup'
-import { decodeSyncSnapshot, prepareSyncCatalog } from '@/domain/backup'
-import type { DriveBackup } from '@/utils/google-drive'
+import type { Backup, BackupFormat } from '@/domain/backup'
+import { decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
+import type { DriveBackup, DriveIntent } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
 import { normalizeSettings } from '@/domain/settings'
@@ -19,18 +19,30 @@ function decodeSettings(raw: string | null) {
   return normalizeSettings(parseStoredJson<unknown>(raw))
 }
 
-export async function readSavedState() {
-  const record = await readBrowserState()
-  return { record, catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
+function storedSettings(raw: string | null): unknown {
+  return raw === null ? normalizeSettings() : parseStoredJson<unknown>(raw)
 }
 
-// A damaged stored value cannot be interpreted as a local deletion or a reset to defaults.
-export function localSyncSnapshot(record: BrowserState): Backup {
-  const data = record.catalog === null ? null : parseStoredJson<unknown>(record.catalog)
-  if (data === null && record.catalog !== null)
+function storedCatalog(raw: string | null): unknown {
+  if (raw === null)
+    return null
+  const data = parseStoredJson<unknown>(raw)
+  if (data === null)
     throw new Error('Invalid stored catalog')
-  const settings = record.settings === null ? normalizeSettings() : parseStoredJson<unknown>(record.settings)
-  return decodeSyncSnapshot({ version: 2, data, settings })
+  return data
+}
+
+export function localBackupSnapshot(record: BrowserState, format: BackupFormat): Backup {
+  return decodeBackupContents(storedCatalog(record.catalog), storedSettings(record.settings), format)
+}
+
+export async function readSavedCatalog() {
+  const { catalog: rawRevision } = await readBrowserState()
+  return { catalog: decodeBackupCatalog(storedCatalog(rawRevision)), rawRevision }
+}
+
+export async function readSavedBackup(): Promise<Backup> {
+  return localBackupSnapshot(await readBrowserState(), 'manual')
 }
 
 export function matchesSnapshot(current: BrowserState, expected: BrowserState) {
@@ -63,10 +75,15 @@ export const useSavedStateStore = defineStore('saved-state', () => {
   const settings = computed(() => decodeSettings(record.value.settings))
   let pendingWrites = 0
 
-  async function refresh() {
+  async function refresh(waitForWrites = false) {
     // An editor opened during a local save starts from the last committed snapshot.
-    if (!pendingWrites)
-      record.value = await readBrowserState()
+    const previous = record.value
+    if (pendingWrites && !waitForWrites)
+      return previous
+    const committed = await readBrowserState()
+    if (!pendingWrites && record.value === previous)
+      record.value = committed
+    return committed
   }
 
   async function write<T>(change: (current: BrowserState) => StateChange<T>): Promise<T> {
@@ -94,25 +111,29 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     }
   }
 
-  function customState(catalog: Category[], current: BrowserState): BrowserState {
+  function customState(current: BrowserState, catalog: Category[], settings: Settings): BrowserState {
     return {
       ...current,
       catalog: JSON.stringify(catalog),
-      settings: JSON.stringify({ ...decodeSettings(current.settings), catalogSource: 'custom' }),
+      settings: JSON.stringify({ ...settings, catalogSource: 'custom' }),
     }
   }
 
   function saveCustomCatalog(catalog: Category[], expectedRevision = revision.value) {
-    return write(current => current.catalog === expectedRevision
-      ? { result: true, next: customState(catalog, current) }
-      : { result: false })
+    return write((current) => {
+      if (current.catalog !== expectedRevision)
+        return { result: false }
+      const backup = localBackupSnapshot(current, 'manual')
+      return { result: true, next: customState(current, catalog, backup.settings) }
+    })
   }
 
   function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
     return write((current) => {
-      const catalog = decodeCatalog(current.catalog) ?? []
+      const backup = localBackupSnapshot(current, 'manual')
+      const catalog = backup.data ?? []
       const result = addQuickSite(catalog, site)
-      return { result, next: typeof result === 'number' ? customState(catalog, current) : undefined }
+      return { result, next: typeof result === 'number' ? customState(current, catalog, backup.settings) : undefined }
     })
   }
 
@@ -125,8 +146,9 @@ export const useSavedStateStore = defineStore('saved-state', () => {
 
   function savePreferences(changes: Partial<Settings>) {
     return write((current) => {
-      const next = normalizeSettings({ ...decodeSettings(current.settings), ...changes })
-      const seedCustom = next.catalogSource === 'custom' && decodeCatalog(current.catalog) === undefined
+      const settings = readBackupSettings(storedSettings(current.settings))
+      const next = normalizeSettings({ ...settings, ...changes })
+      const seedCustom = next.catalogSource === 'custom' && current.catalog === null
       return {
         result: undefined,
         next: { ...current, catalog: seedCustom ? JSON.stringify(copyBuiltInCatalog()) : current.catalog, settings: JSON.stringify(next) },
@@ -158,21 +180,36 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function enableDrive(allowRebind: boolean) {
+  const driveIntent = computed<DriveIntent>(() => {
+    const current = record.value
+    if (current.driveStatus === 'paused')
+      return `resume:${current.drivePauseId}`
+    return current.driveStatus === 'file-changed' ? 'rebind' : 'connect'
+  })
+
+  function enableDrive(intent: DriveIntent) {
     return write((current) => {
       if (current.driveStatus === 'enabled')
         return { result: true }
-      if (current.driveStatus === 'file-changed' && !allowRebind)
+      if (current.driveStatus === 'paused') {
+        const { drivePauseId, ...link } = current
+        return intent === `resume:${drivePauseId}` ? { result: true, next: { ...link, driveStatus: 'enabled' } } : { result: false }
+      }
+      if (intent !== (current.driveStatus === 'file-changed' ? 'rebind' : 'connect'))
         return { result: false }
       return { result: true, next: { ...current, driveStatus: 'enabled', driveClient: current.driveClient ?? crypto.randomUUID(), driveRevision: null, drivePending: null } }
     })
   }
 
-  function pauseDrive(expected: BrowserState) {
+  function pauseDrive(...pause: ['paused'] | ['file-changed', BrowserState]) {
+    const [status, expected] = pause
     return write((current) => {
-      if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
+      if (current.driveStatus !== 'enabled' || (expected && !matchesSnapshot(current, expected)))
         return { result: false }
-      return { result: true, next: { ...current, driveStatus: 'file-changed' } }
+      const next: BrowserState = status === 'paused'
+        ? { ...current, driveStatus: status, drivePauseId: crypto.randomUUID() }
+        : { ...current, driveStatus: status }
+      return { result: true, next }
     })
   }
 
@@ -180,5 +217,5 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write(({ catalog, settings, driveClient }) => ({ result: undefined, next: { catalog, settings, driveClient } }))
   }
 
-  return { driveRevision: computed(() => record.value.driveRevision), driveStatus: computed(() => record.value.driveStatus), prepareUpload, completeSync, enableDrive, pauseDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
+  return { driveIntent, driveRevision: computed(() => record.value.driveRevision), driveStatus: computed(() => record.value.driveStatus), prepareUpload, completeSync, enableDrive, pauseDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
 })

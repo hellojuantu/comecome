@@ -8,7 +8,7 @@ import test from 'node:test'
 
 const checker = fileURLToPath(new URL('./check-imports.mjs', import.meta.url))
 
-function check(t, files) {
+function check(t, files, ...options) {
   const root = mkdtempSync(join(tmpdir(), 'c2tab import check '))
   t.after(() => rmSync(root, { force: true, recursive: true }))
   for (const [name, content] of Object.entries(files)) {
@@ -16,7 +16,7 @@ function check(t, files) {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, content)
   }
-  return spawnSync(process.execPath, [checker, join(root, 'src')], { encoding: 'utf8' })
+  return spawnSync(process.execPath, [checker, join(root, 'src'), ...options], { encoding: 'utf8' })
 }
 
 test('comments, strings and displayed source do not create dependencies or controls', (t) => {
@@ -134,4 +134,49 @@ test('browser modules cannot import prefixed or bare Node built-ins', (t) => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /model\.ts imports Node built-in node:buffer/)
   assert.match(result.stderr, /Panel\.vue imports Node built-in fs\/promises/)
+})
+
+test('Pages Functions use edge modules and portable code without browser or Node dependencies', (t) => {
+  const result = check(t, {
+    'src/stores/session.ts': 'export const active = true',
+    'src/domain/data.ts': 'export const version = 2',
+    'functions/api/drive.js': 'import "./cookie.js"; import "../../src/domain/data.ts"; import "../../src/stores/session.ts"; import "node:http"; import "@/domain/data"',
+    'functions/api/cookie.js': 'import "./drive.js"',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /drive\.js \(edge\) depends on stores\/session\.ts \(store\)/)
+  assert.match(result.stderr, /drive\.js imports Node built-in node:http/)
+  assert.match(result.stderr, /drive\.js imports @\/domain\/data through a Vite path/)
+  assert.match(result.stderr, /import cycle: .*functions\/api\/cookie\.js.*drive\.js/)
+})
+
+test('shared code and edge handlers cannot acquire a browser framework dependency', (t) => {
+  const result = check(t, {
+    'src/domain/bookmarks.ts': 'export { computed } from "vue"',
+    'src/types/catalog.ts': 'export type Store = import("pinia").Store',
+    'functions/api/drive.js': 'import "@vueuse/core"; import "@vue/runtime-dom"',
+    'src/components/View.vue': '<script setup>import { ref } from "vue"</script>',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /bookmarks\.ts imports browser framework vue/)
+  assert.match(result.stderr, /catalog\.ts imports browser framework pinia/)
+  assert.match(result.stderr, /drive\.js imports browser framework @vueuse\/core/)
+  assert.match(result.stderr, /drive\.js imports browser framework @vue\/runtime-dom/)
+  assert.doesNotMatch(result.stderr, /View\.vue/)
+})
+
+test('DOT output describes production files and dependencies from the checked graph', (t) => {
+  const result = check(t, {
+    'src/domain/data.ts': 'export const version = 2',
+    'functions/api/drive.js': 'import "../../src/domain/data.ts"',
+    'companion/serve.mjs': 'import "../src/domain/data.ts"',
+    'companion/serve.test.mjs': 'import "./serve.mjs"',
+    'functions/api/status.ts': 'import type { Env } from "./types.d.ts"',
+    'functions/api/types.d.ts': 'export interface Env {}',
+  }, '--dot')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /"functions\/api\/drive\.js" -> "src\/domain\/data\.ts"/)
+  assert.match(result.stdout, /"companion\/serve\.mjs" -> "src\/domain\/data\.ts"/)
+  assert.match(result.stdout, /"functions\/api\/status\.ts" -> "functions\/api\/types\.d\.ts"/)
+  assert.doesNotMatch(result.stdout, /serve\.test\.mjs|import check passed/)
 })

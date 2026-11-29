@@ -1,4 +1,4 @@
-import { readModelSuggestionTags, readModelSuggestionText, serializeModelBookmarkRequest } from '@/domain/model-bookmark'
+import { readModelGroups, readModelSuggestionTags, readModelSuggestionText, serializeModelBookmarkRequest } from '@/domain/model-bookmark'
 import { companionPaths, isLocalModelProvider, modelProviderHeader } from '@/types/companion'
 import type { LocalModelProvider } from '@/types/companion'
 import type { ModelBookmark, ModelSuggestion } from '@/types/site'
@@ -37,14 +37,11 @@ async function request(path: typeof companionPaths[keyof typeof companionPaths],
   return response.json()
 }
 
-export async function getLocalCompanionStatus(): Promise<{ provider: LocalModelProvider | null } | null> {
+export async function getLocalModelProvider(): Promise<LocalModelProvider | null> {
   try {
     const status = await request(companionPaths.status)
-    if (isRecord(status)) {
-      const provider = status.provider
-      if (provider === null || isLocalModelProvider(provider))
-        return { provider }
-    }
+    if (isRecord(status) && isLocalModelProvider(status.provider))
+      return status.provider
   }
   catch {
     // A static build also runs on loopback without the companion.
@@ -52,27 +49,14 @@ export async function getLocalCompanionStatus(): Promise<{ provider: LocalModelP
   return null
 }
 
-export async function getLocalModelProvider(): Promise<LocalModelProvider | null> {
-  return (await getLocalCompanionStatus())?.provider ?? null
-}
-
 function readModelSuggestions(raw: unknown, bookmarks: readonly ModelBookmark[]): ReadonlyMap<number, ModelSuggestion> {
-  const expected = new Set(bookmarks.map(bookmark => bookmark.id))
+  if (!isRecord(raw))
+    throw new Error('Invalid suggestions')
   const suggestions = new Map<number, ModelSuggestion>()
-  if (!isRecord(raw) || !Array.isArray(raw.groups) || raw.groups.length > bookmarks.length)
-    throw new Error('Invalid groups')
-  for (const group of raw.groups) {
-    if (!isRecord(group) || !Array.isArray(group.bookmarkIds) || !group.bookmarkIds.length)
-      throw new Error('Invalid group')
-    const name = readModelSuggestionText('group', group.name)
-    for (const id of group.bookmarkIds) {
-      if (typeof id !== 'number' || !expected.has(id) || suggestions.has(id))
-        throw new Error('Unknown or repeated bookmark')
+  for (const { name, bookmarkIds } of readModelGroups(raw.groups, bookmarks)) {
+    for (const id of bookmarkIds)
       suggestions.set(id, { group: name })
-    }
   }
-  if (suggestions.size !== expected.size)
-    throw new Error('Missing bookmarks')
   for (const field of ['titles', 'tags'] as const) {
     const data = raw[field]
     if (data === undefined)

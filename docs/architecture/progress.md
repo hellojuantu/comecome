@@ -217,3 +217,27 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Verified that two devices can save their first bookmarks offline and converge on one Quick saves folder with both links. Imported catalogs retain separate entries even if the source repeats a numeric ID.
 - Reproduced a local theme change being undone after Drive accepted a write but its response was lost. A two-device browser test now keeps the later local revert and the other device’s appearance change. A separate delayed-request test verifies the original request can no longer overwrite the newer result.
 - Removed per-field conflict dialogs and fallback merging of two hypothetical upload histories. Strict sync readers distinguish an empty catalog from an unreadable one. Browser regressions cover damaged local JSON and missing cloud preferences without an upload.
+
+## Repository ownership review
+
+| Change | Evidence and verification |
+| --- | --- |
+| Model group membership | The browser and companion each checked names, selected IDs and group coverage. Both now use the same domain rule. The HTTP decoder retains its allowance for additional response metadata. The provider adapter still rejects unexpected provider fields. Model preview, batching and application passed in Chromium. |
+| Bookmark commands | The list, search, add and organize parsers repeated constraints from the published schemas. They now read those constraints directly. Cross-review reproduced a valid 512-emoji title being rejected. Native WebMCP and real stdio tests now exercise both sides of the Unicode limit. |
+| Manual backups | A damaged stored catalog exported as a missing catalog. Invalid preferences could replace a valid encrypted WebDAV file. Both failures were reproduced before the change. Browser tests check the download, remote write count and existing ciphertext. Legal partial preferences and repeated IDs still round-trip. |
+| Local edits and WebMCP | Quick Add could replace a damaged directory with one bookmark. A preference update could seed it with the built-in directory. WebMCP could report a successful read with an empty result. The saved-state store now preserves the original bytes in all three cases. Tests also exercise explicit recovery and unrelated healthy data. |
+| Editor drag controls | Three list callers supplied the same sortable lifecycle and options. The editor now owns the renderer and delay. Tests verify category selection after a reorder, desktop and touch dragging, repeated IDs and keyboard entry. A network check found the sortable bundle loaded on first entry to the editor. |
+| Worktree tests | A process already listening on port 4173 prevented a second checkout from testing its build. Independent invocations selected different ports and exercised their own preview servers. |
+| Dependency checks | Before the change, fixtures with a Pages-to-store import, a framework import in a shared type, and a Pages import cycle passed the checker. The checker now rejects them. Peer review added coverage for Vue runtime subpackages and allowed type-only imports of local declaration files. The DOT output uses the checked imports directly. |
+
+Code, state and public contracts were reviewed across browser components, domain models, stores, integrations, the companion and the edge function. The review retained separate error handling for an IndexedDB failure, a rejected model response and a failed conditional cloud write. They have different recovery actions. Documentation and static legal assets continue to use their existing rendering and browser checks.
+
+The integrated worktree passed the build, type and lint checks, all 183 Chromium cases, 173 WebKit cases (10 platform-specific skips), both Pages Functions cases and all nine companion tests. The pinned screenshot checker matched both README images.
+
+The settings row now owns connection and disconnection. The home cloud shows status on hover and offers Pause syncing, Resume syncing or Retry according to its state. At a 320px viewport the popover arrow was nearly five CSS pixels off center. Using the component’s built-in center alignment kept the arrow within one CSS pixel of the cloud icon in desktop and mobile tests.
+
+The Drive fixture opens real connected and paused pages against separate synthetic accounts, with desktop and narrow viewport captures. After integrating the startup and mobile control fixes, Chromium passed 185 cases and WebKit passed 175 with ten platform-specific skips. The fixture also exercised recovery and both disconnect choices.
+
+The two homepage launcher menus use the packaged icon for a known bookmark host and a local bookmark icon for other hosts. Opening either menu keeps private bookmark addresses local. Both interactive preview commands build the checkout in a temporary directory. The Drive preview exercises manual pause across reloads and recovery from a replaced file. The launcher preview captures both menus at desktop and mobile widths in light and dark mode.
+
+The manual pause tests also hold an upload open in a second tab, change a preference locally while paused, and resume after Drive acknowledges the earlier upload. A separate case removes a bookmark in Drive while the paused browser adds one locally. Both changes survive the next sync.

@@ -177,6 +177,9 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const shared = await (await write(sample, '"0"')).json()
   assert.deepEqual(shared.catalog, sample)
   const answer = response => JSON.parse(response.result.content[0].text)
+  const queryLimit = readable[1].inputSchema.properties.query.maxLength
+  assert.deepEqual(answer(await reader.call('search_bookmarks', { query: '😀'.repeat(queryLimit) })).matches, [])
+  assert.equal((await reader.call('search_bookmarks', { query: '😀'.repeat(queryLimit + 1) })).result.isError, true)
   const matches = answer(await reader.call('search_bookmarks', { query: 'dev' })).matches
   assert.deepEqual(matches[0].position, { category: 0, group: 0, site: 0 })
   const args = { categoryName: 'Work', groupName: 'Tools', title: 'Demo', url: 'example.org', revision: shared.revision }
@@ -189,6 +192,8 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const added = answer(await writer.call('add_bookmark', args))
   assert.equal((await write([], shared.revision)).status, 412)
   const move = { ...destination, positions, revision: added.revision }
+  const extraPositionField = { ...positions[0], index: 0 }
+  assert.equal((await writer.call('organize_bookmarks', { ...move, positions: [extraPositionField] })).result.isError, true)
   const moved = answer(await writer.call('organize_bookmarks', move))
   const current = await (await api('catalog', 'GET')).json()
   assert.deepEqual(current.catalog[1].groupList[0].siteList.map(site => site.name), ['Demo', 'Second', 'First'])
@@ -207,6 +212,32 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   assert.equal(revokedList.result.content[0].text, JSON.stringify({ catalog: revoked.catalog, revision: revoked.revision }))
   assert.deepEqual(answer(await reader.call('search_bookmarks', { query: 'dev' })), { revision: revoked.revision, matches: [] })
   assert.equal((await writer.call('add_bookmark', { ...args, revision: revoked.revision })).result.isError, true)
+})
+
+test('stdio accepts Unicode bookmark fields up to their advertised character limits', { timeout: 15000 }, async (t) => {
+  const { api, file } = await fixture(t)
+  const shared = await api('catalog', 'PUT', { catalog: [] }, { 'If-Match': '0' })
+  assert.equal(shared.status, 200)
+  const { revision } = await shared.json()
+  const writer = await stdio(t, file, true)
+  const prefix = 'https://example.org/'
+  const input = {
+    title: '😀'.repeat(512),
+    categoryName: '😀'.repeat(128),
+    groupName: '🎵'.repeat(128),
+    url: prefix + '🎵'.repeat(8192 - prefix.length),
+    revision,
+  }
+  for (const field of ['title', 'categoryName', 'groupName', 'url']) {
+    const response = await writer.call('add_bookmark', { ...input, [field]: `${input[field]}x` })
+    assert.equal(response.result.isError, true)
+  }
+  const accepted = await writer.call('add_bookmark', input)
+  assert.equal(accepted.result.isError, undefined, accepted.result.content[0].text)
+  const { catalog } = await (await api('catalog', 'GET')).json()
+  const [site] = catalog[0].groupList[0].siteList
+  assert.equal(site.name, input.title)
+  assert.equal(site.url, input.url)
 })
 
 test('model POST accepts the UTF-8 request limit and rejects one more byte before calling the model', async (t) => {
@@ -271,9 +302,11 @@ test('OpenAI sends only the requested selection and returns validated edits', as
     groups: draft.groups, titles: { 10: 'Short' }, tags: { 10: ['tool'] },
   })
   assert.deepEqual(sentBookmarks, [{ id: 10, title: 'Notes · https://example.org/notes/$&', url: 'https://example.org/notes/$&' }])
-  draft.groups[0].bookmarkIds = [99]
+  draft.groups[0].confidence = 1
   assert.equal((await organize(input)).status, 502)
-  assert.equal(calls, 3)
+  draft.groups = [{ name: 'Reading', bookmarkIds: [99] }]
+  assert.equal((await organize(input)).status, 502)
+  assert.equal(calls, 4)
 })
 
 test('Ollama organizes the selected bookmarks with an installed local model', async (t) => {
