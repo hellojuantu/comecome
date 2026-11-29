@@ -24,7 +24,7 @@ async function copyPrompt() {
     <div class="preference-row">
       <div>
         <h3 id="ai-heading">
-          {{ t('用 AI 整理书签', 'Organize bookmarks with AI') }}
+          {{ t('整理书签', 'Organize bookmarks') }}
         </h3>
       </div>
       <div class="preference-actions">

@@ -5,7 +5,7 @@ test('the former AI tab opens Preferences on mobile', async ({ page }) => {
   await page.goto('/setting/connections')
   await expect(page).toHaveURL('/setting')
   await expect(page.getByRole('link', { name: 'Preferences', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('region', { name: 'Organize bookmarks with AI' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'AI assistant' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible()
 })
 
 test('users can copy the personalization prompt manually when clipboard access fails', async ({ page, baseURL }) => {

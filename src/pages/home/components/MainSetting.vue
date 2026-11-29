@@ -101,9 +101,9 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
       </section>
       <BackupSettings class="preference-tools" />
-      <section class="preference-tools ai-preferences" aria-labelledby="ai-settings-heading">
+      <section class="preference-tools" aria-labelledby="ai-settings-heading">
         <h2 id="ai-settings-heading">
-          AI
+          {{ t('AI 助手', 'AI assistant') }}
         </h2>
         <AiConnections />
       </section>
