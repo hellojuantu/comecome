@@ -342,5 +342,5 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     document.removeEventListener('visibilitychange', onReturn)
   })
 
-  return { phase, lastSaved, problem, connect, resume, disconnect, retry: () => sync(true) }
+  return { phase, lastSaved, problem, connect, resume, disconnect }
 })

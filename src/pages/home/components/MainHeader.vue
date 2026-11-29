@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { driveProblems } from '../drive-messages'
-import DriveDisconnectButton from './DriveDisconnectButton.vue'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
 
@@ -31,7 +30,11 @@ function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
 }
-const canReconnect = computed(() => drive.problem === 'auth' || drive.problem === 'file-changed' || drive.phase === 'disconnected')
+const canRetry = computed(() => drive.phase === 'retry' || drive.phase === 'reconnect' || (drive.phase === 'disconnected' && settingStore.driveUsed))
+function retry() {
+  closeDetails()
+  return drive.connect()
+}
 </script>
 
 <template>
@@ -39,7 +42,7 @@ const canReconnect = computed(() => drive.problem === 'auth' || drive.problem ==
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" trigger="click" placement="bottom-end">
+    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!canRetry && drive.phase !== 'connected'" trigger="click" placement="bottom-end" arrow-point-to-center>
       <template #trigger>
         <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
           <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -51,28 +54,19 @@ const canReconnect = computed(() => drive.problem === 'auth' || drive.problem ==
         </button>
       </template>
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
-        <strong>Google Drive</strong>
-        <div v-if="drive.lastSaved">
-          {{ t('云端上次更新', 'Last cloud update') }}
-          <time :datetime="drive.lastSaved.toISOString()">
-            {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'medium', timeStyle: 'short' }) }}
-          </time>
-        </div>
-        <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
-        <span v-if="drive.problem === 'file-changed'">{{ t(...driveProblems['file-changed']) }}</span>
-        <button v-if="canReconnect" type="button" @click="drive.connect()">
-          {{ t('重新连接 Google Drive', 'Reconnect Google Drive') }}
+        <button v-if="canRetry" type="button" @click="retry">
+          {{ t('重试', 'Retry') }}
         </button>
-        <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
-          {{ t('重试同步', 'Retry sync') }}
-        </button>
-        <button v-else-if="drive.phase === 'reconnect' && drive.problem === 'network'" type="button" @click="drive.connect()">
-          {{ t('重试连接', 'Retry connection') }}
-        </button>
-        <RouterLink v-else-if="drive.phase === 'reconnect'" to="/setting" @click="showDetails = false">
-          {{ t('查看同步设置', 'Open sync settings') }}
-        </RouterLink>
-        <DriveDisconnectButton v-if="settingStore.driveUsed && (drive.phase === 'disconnected' || drive.phase === 'reconnect' || drive.phase === 'retry')" />
+        <template v-else-if="drive.phase === 'connected'">
+          <strong>Google Drive</strong>
+          <div v-if="drive.lastSaved">
+            {{ t('云端上次更新', 'Last cloud update') }}
+            <time :datetime="drive.lastSaved.toISOString()">
+              {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'medium', timeStyle: 'short' }) }}
+            </time>
+          </div>
+          <span v-else>{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
+        </template>
       </div>
     </NPopover>
     <RouterLink
@@ -103,7 +97,7 @@ const canReconnect = computed(() => drive.problem === 'auth' || drive.problem ==
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
 .backup-detail { display: grid; gap: 4px; max-width: min(24rem, 70vw); }
-.backup-detail > button, .backup-detail > a {
+.backup-detail > button {
   justify-self: start;
   padding: 4px 0;
   color: inherit;

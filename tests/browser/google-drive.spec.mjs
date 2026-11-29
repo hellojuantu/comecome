@@ -54,6 +54,18 @@ function driveButton(page, name = 'Connect') {
   return page.getByRole('button', { name, exact: true })
 }
 
+async function openDriveRetry(page, status = 'Sync paused') {
+  await page.getByRole('button', { name: status, exact: true }).click()
+  const details = page.getByRole('group', { name: 'Google Drive', exact: true })
+  await expect(details).toHaveText('Retry')
+  return details.getByRole('button', { name: 'Retry', exact: true })
+}
+
+async function retryFromSettings(page, status = 'Sync paused') {
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+  await (await openDriveRetry(page, status)).click()
+}
+
 async function chooseDisconnect(page, accept) {
   const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
     const prompt = { type: dialog.type(), message: dialog.message() }
@@ -97,14 +109,14 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
     window.denyConsent = true
   })
   await driveButton(page).click()
-  const reconnect = driveButton(page, 'Reconnect')
-  await expect(reconnect).toBeVisible()
+  const connect = driveButton(page)
+  await expect(connect).toHaveAttribute('title', /authorization is required/)
   expect(drive.requests).toBe(0)
   expect(await page.evaluate(() => window.driveConsent)).toEqual({ clientId, scope, includeGranted: false })
   await page.evaluate(() => {
     window.denyConsent = false
   })
-  await reconnect.click()
+  await connect.click()
   await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
   expect(drive.backup).toMatchObject({ version: 2, data: null, settings: { catalogSource: 'global' } })
   await saveBookmarkFromHome(page)
@@ -140,7 +152,7 @@ test('a manual export in place of a private sync file never becomes a fresh sync
   const drive = await stubDrive(context, manualExport)
   await page.goto(`${driveOrigin}/setting`)
   await driveButton(page).click()
-  await expect(driveButton(page, 'Reconnect')).toHaveAttribute('title', 'The Drive file is not a valid C2Tab sync file.')
+  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', 'The Drive file is not a valid C2Tab sync file.')
   expect((await readBrowserState(page)).catalog).toBeNull()
   expect(drive.uploads).toEqual([])
   expect(drive.backup).toEqual(manualExport)
@@ -163,7 +175,7 @@ for (const damaged of ['local catalog', 'local preferences', 'cloud preferences'
     const message = damaged === 'cloud preferences'
       ? 'The Drive file is not a valid C2Tab sync file.'
       : 'Could not read or save your local data.'
-    await expect(driveButton(page, damaged === 'cloud preferences' ? 'Reconnect' : 'Retry sync')).toHaveAttribute('title', message)
+    await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', message)
     expect(drive.putAttempts).toEqual([])
     if (damaged === 'cloud preferences')
       expect((await readBrowserState(page)).settings).toBe(localBefore.settings)
@@ -172,15 +184,13 @@ for (const damaged of ['local catalog', 'local preferences', 'cloud preferences'
   })
 }
 
-for (const [failure, action] of [['auth', 'Reconnect'], ['network', 'Retry sync']]) {
+for (const failure of ['auth', 'network']) {
   test(`Drive preserves edits after ${failure} errors`, async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context)
     await createBackup(page, driveOrigin)
     drive.uploadError = failure === 'auth' ? 401 : 503
     await saveBookmarkFromHome(page)
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
-    const retry = driveButton(page, action)
-    await expect(retry).toBeVisible()
+    const retry = await openDriveRetry(page, failure === 'auth' ? 'Sync paused' : 'Sync failed')
     expect(drive.uploads).toEqual(['POST'])
     const local = JSON.parse((await readBrowserState(page)).catalog)
     expect(local[0].groupList[0].siteList[0].name).toBe('Local notes')
@@ -216,7 +226,6 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   await indicator.focus()
   await indicator.press('Enter')
   await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', /^\d{4}-/)
-  const receipt = await page.getByRole('group', { name: 'Google Drive' }).locator('time').getAttribute('datetime')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(driveButton(page, 'Disconnect')).toBeVisible()
   const other = await context.newPage()
@@ -225,13 +234,8 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   await expect(paused).toHaveText('')
   await paused.hover()
   await expect(paused).toHaveAttribute('title', 'Sync paused')
-  await paused.click()
-  await expect(other.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', receipt)
-  await expect(other.getByRole('button', { name: 'Reconnect Google Drive' })).toBeVisible()
+  await expect(await openDriveRetry(other)).toBeVisible()
   await page.reload()
-  const resume = driveButton(page, 'Resume sync')
-  await expect(resume).toBeVisible()
-  await resume.click()
   await chooseDisconnect(page, true)
   await expect(driveButton(page)).toBeVisible()
   await other.reload()
@@ -256,8 +260,7 @@ for (const [cloud, local] of [
     }, { times: 1 })
     const theme = page.getByLabel('Theme palette')
     await theme.selectOption('EarlySpring')
-    const retry = driveButton(page, 'Retry sync')
-    await expect(retry).toBeVisible()
+    await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /Could not reach Google Drive/)
     if (local !== 'EarlySpring')
       await theme.selectOption(local)
     await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).theme).toBe(local)
@@ -266,8 +269,8 @@ for (const [cloud, local] of [
       drive.version++
     }
     const beforeRetry = `"v${drive.version}"`
-    await retry.click()
-    await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^(Synced ·|Up to date)/)
+    await retryFromSettings(page, 'Sync failed')
+    await expect(driveButton(page, 'Synced')).toBeVisible()
     const finalTheme = cloud === 'external' ? 'EndlessDesert' : local
     expect(drive.backup.settings.theme).toBe(finalTheme)
     const after = await readBrowserState(page)
@@ -299,8 +302,7 @@ test('retry preserves a local revert and an independent change from another devi
   }, { times: 1 })
   const theme = page.getByLabel('Theme palette')
   await theme.selectOption('EarlySpring')
-  const retry = driveButton(page, 'Retry sync')
-  await expect(retry).toBeVisible()
+  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /Could not reach Google Drive/)
   await theme.selectOption('MoonWhite')
   await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).theme).toBe('MoonWhite')
   const peer = await browser.newContext({ locale: 'en-US' })
@@ -316,8 +318,8 @@ test('retry preserves a local revert and an independent change from another devi
     await peer.close()
   }
   const etag = `"v${drive.version}"`
-  await retry.click()
-  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^(Synced|Up to date)/)
+  await retryFromSettings(page, 'Sync failed')
+  await expect(driveButton(page, 'Synced')).toBeVisible()
   expect(JSON.parse((await readBrowserState(page)).settings)).toMatchObject({ theme: 'MoonWhite', siteStyle: 'dark' })
   expect(drive.backup.settings).toMatchObject({ theme: 'MoonWhite', siteStyle: 'dark' })
   expect(drive.putAttempts.at(-1)).toBe(etag)
@@ -377,8 +379,8 @@ test('two devices merge independent preferences and combine a rename with a move
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect.poll(() => drive.backup.data).toEqual(moved)
 
-    await other.goto(`${driveOrigin}/setting`)
-    await driveButton(other, 'Resume sync').click()
+    await other.goto(driveOrigin)
+    await (await openDriveRetry(other)).click()
     const merged = structuredClone(moved)
     merged[0].groupList[1].siteList[0].name = 'Revised notes'
     await expect.poll(() => drive.backup.data).toEqual(merged)
@@ -429,8 +431,8 @@ test('two devices settle concurrent renames and keep genuine edits on either sid
     await edit(other, 'Local deletion', 'Edited remotely')
     await edit(other, 'Cloud deletion')
     await expect.poll(() => drive.backup.data[0].groupList[0].siteList.map(site => site.name)).toEqual(['Cloud title', 'Edited remotely'])
-    await page.goto(`${driveOrigin}/setting`)
-    await driveButton(page, 'Resume sync').click()
+    await page.goto(driveOrigin)
+    await (await openDriveRetry(page)).click()
     const expected = ['Cloud title', 'Edited remotely', 'Edited locally']
     await expect.poll(() => drive.backup.data[0].groupList[0].siteList.map(site => site.name).sort()).toEqual([...expected].sort())
     await other.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -453,7 +455,9 @@ test('concurrent edits to the same preferences use the current cloud values with
   await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).siteStyle).toBe('dark')
   Object.assign(drive.backup.settings, { theme: 'MoonWhite', siteStyle: 'light', iconStyle: 'Gray' })
   drive.version++
-  await driveButton(page, 'Resume sync').click()
+  await retryFromSettings(page)
+  await expect(driveButton(page, 'Synced')).toBeVisible()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByLabel('Theme palette')).toHaveValue('MoonWhite')
   await expect(page.getByLabel('Appearance', { exact: true })).toHaveValue('light')
   expect(drive.putAttempts).toEqual([])
@@ -468,26 +472,26 @@ test('a replaced Drive file pauses sync and preserves both catalogs until the us
   drive.backup.data[0].groupList[0].siteList[0].name = 'New cloud copy'
   drive.version++
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  const reconnect = driveButton(page, 'Reconnect')
-  await expect(reconnect).toBeVisible()
+  const disconnect = driveButton(page, 'Disconnect')
+  await expect(disconnect).toHaveAttribute('title', /Your Drive sync file changed/)
   const preferences = page.getByRole('region', { name: 'Preferences', exact: true })
   const controls = preferences.getByRole('group', { name: 'Google Drive sync' })
-  await expect(controls.getByRole('button')).toHaveText(['Reconnect'])
+  await expect(controls.getByRole('button')).toHaveText(['Disconnect'])
   await expect(preferences.getByText('Your Drive sync file changed. Your local data is safe.')).toHaveCount(0)
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 844 })
     const label = await controls.getByRole('heading').boundingBox()
-    const action = await reconnect.boundingBox()
+    const action = await disconnect.boundingBox()
     expect(action.x).toBeGreaterThanOrEqual(label.x + label.width - 1)
     expect(action.x + action.width).toBeLessThanOrEqual(width)
   }
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
-  await expect(reconnect).toBeVisible()
+  await expect(disconnect).toHaveAttribute('title', /Your Drive sync file changed/)
   expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(previous)
   expect(drive.putAttempts).toEqual([])
-  await reconnect.click()
-  await expect(driveButton(page, 'Disconnect')).toBeEnabled()
+  await retryFromSettings(page)
+  await expect(driveButton(page, 'Synced')).toBeVisible()
   await expect.poll(async () => JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
   expect(drive.backup.data[0].groupList[0].siteList[0].name).toBe('New cloud copy')
   expect(drive.putAttempts).toEqual([])
@@ -582,8 +586,9 @@ persistentTest.describe('persistent Drive backup', () => {
         await route.fallback()
       }, { times: 1 })
       await page.getByLabel('Theme palette').selectOption('EarlySpring')
-      const retry = driveButton(page, 'Retry sync')
-      await expect(retry).toBeVisible()
+      await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', 'Could not read or save your local data.')
+      await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+      const retry = await openDriveRetry(page, 'Sync failed')
       expect(drive.backup.settings.theme).toBe('EarlySpring')
       if (cloud === 'saved by another tab') {
         const other = await context.newPage()
@@ -592,7 +597,7 @@ persistentTest.describe('persistent Drive backup', () => {
         await other.getByLabel('Theme palette').selectOption('VastOcean')
         await expect.poll(async () => (await readBrowserState(other)).driveRevision.etag).toBe('"v4"')
         await retry.click()
-        await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+        await expect(driveButton(page, 'Synced')).toBeVisible()
         expect(drive.backup.settings.theme).toBe('VastOcean')
         expect(JSON.parse((await readBrowserState(page)).settings).theme).toBe('VastOcean')
         expect(drive.putAttempts).toEqual([before.etag, '"v3"'])
@@ -600,7 +605,7 @@ persistentTest.describe('persistent Drive backup', () => {
       }
       if (cloud === 'unchanged') {
         await retry.click()
-        await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Synced ·/)
+        await expect(driveButton(page, 'Synced')).toBeVisible()
         expect((await readBrowserState(page)).driveRevision.etag).toBe(`"v${drive.version}"`)
       }
       else {
@@ -619,6 +624,7 @@ persistentTest.describe('persistent Drive backup', () => {
     const drive = await stubDrive(context)
     const device = await authorizeDevice(context)
     await createBackup(page, driveOrigin)
+    const receipt = (await readBrowserState(page)).driveRevision
     device.authorized = false
     await page.goto(driveOrigin)
     const paused = page.getByRole('button', { name: 'Sync paused' })
@@ -628,9 +634,9 @@ persistentTest.describe('persistent Drive backup', () => {
     await page.getByLabel('Theme palette').selectOption('EarlySpring')
     expect(drive.uploads).toEqual(['POST'])
     await page.getByRole('link', { name: 'Back to home', exact: true }).click()
-    await page.getByRole('button', { name: 'Sync paused' }).click()
-    await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toBeVisible()
-    await page.getByRole('button', { name: 'Reconnect Google Drive' }).click()
+    const retry = await openDriveRetry(page)
+    expect((await readBrowserState(page)).driveRevision).toEqual(receipt)
+    await retry.click()
     await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
     expect(device.consents).toBe(2)
     expect(drive.uploads).toEqual(['POST', 'PUT'])
@@ -642,7 +648,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await createBackup(page, driveOrigin)
     drive.uploadError = 503
     await page.getByLabel('Theme palette').selectOption('EarlySpring')
-    await expect(driveButton(page, 'Retry sync')).toBeVisible()
+    await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', 'Could not reach Google Drive.')
     drive.uploadError = null
     await page.goto(driveOrigin)
     await expect(page.getByRole('button', { name: 'Synced' })).toBeVisible()
@@ -653,17 +659,17 @@ persistentTest.describe('persistent Drive backup', () => {
     const local = (await readBrowserState(page)).settings
     drive.backup = null
     await page.reload()
-    await page.getByRole('button', { name: 'Sync paused' }).click()
+    await expect(driveButton(page, 'Sync paused')).toHaveAttribute('title', /Your Drive sync file changed/)
+    await openDriveRetry(page)
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByText('Your Drive sync file changed. Your local data is safe.')).toBeVisible()
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
     await chooseDisconnect(page, false)
     expect(device.authorized).toBe(true)
     await page.reload()
     expect(drive.backup).toBeNull()
     expect((await readBrowserState(page)).settings).toBe(local)
     expect(drive.uploads).toEqual(['POST', 'PUT'])
-    await page.getByRole('link', { name: 'Settings', exact: true }).click()
-    await driveButton(page, 'Reconnect').click()
+    await retryFromSettings(page)
     await expect.poll(() => drive.backup?.settings.theme).toBe('EarlySpring')
   })
 
@@ -706,29 +712,29 @@ persistentTest.describe('persistent Drive backup', () => {
     const writesBeforePause = [...drive.uploads]
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     const pause = 'Your Drive sync file changed. Your local data is safe.'
-    const reconnect = driveButton(page, 'Reconnect')
-    await expect(reconnect).toHaveAttribute('title', pause)
+    const disconnect = driveButton(page, 'Disconnect')
+    await expect(disconnect).toHaveAttribute('title', pause)
 
     device.authorized = false
     await context.route('**/api/drive/connect', route => route.fulfill({
       contentType: 'text/html',
       body: '<script>location.replace("/setting?drive=denied")</script>',
     }), { times: 1 })
-    await reconnect.click()
+    await retryFromSettings(page)
     await expect(page.getByText('Google Drive authorization is required.')).toBeVisible()
     await page.reload()
-    await expect(reconnect).toHaveAttribute('title', pause)
+    await expect(disconnect).toHaveAttribute('title', pause)
     expect(await readBrowserState(page)).toMatchObject({ catalog: original.catalog, driveRevision: original.driveRevision })
     expect(drive.backup).toEqual(replacement)
     expect(drive.uploads).toEqual(writesBeforePause)
 
-    await reconnect.click()
-    await expect(driveButton(page, 'Disconnect')).toBeEnabled()
+    await retryFromSettings(page)
+    await expect(disconnect).toBeEnabled()
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
     expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])
     expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
-    await expect(reconnect).toHaveCount(0)
+    await expect(disconnect).toHaveAttribute('title', /^Synced ·/)
   })
 })
 
@@ -742,11 +748,10 @@ test('a timed-out upload cannot land after its local edit has been reverted', as
   }, { times: 1 })
   const theme = page.getByLabel('Theme palette')
   await theme.selectOption('EarlySpring')
-  const retry = driveButton(page, 'Retry sync')
-  await expect(retry).toBeVisible()
+  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /Could not reach Google Drive/)
   await theme.selectOption('MoonWhite')
-  await retry.click()
-  await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /Synced|Up to date/i)
+  await retryFromSettings(page, 'Sync failed')
+  await expect(driveButton(page, 'Synced')).toBeVisible()
 
   // The server handles the original request after the browser has already retried.
   if (delayed.etag === `"v${drive.version}"`) {
