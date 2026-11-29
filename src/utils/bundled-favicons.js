@@ -3,8 +3,15 @@
 export const bundledFaviconFiles = new Map()
 
 for (const host of [
+  'chatgpt.com',
+  'claude.ai',
   'css.gg',
+  'gemini.google.com',
   'github.com',
+  'google.com',
+  'huggingface.co',
+  'notebook.google',
+  'perplexity.ai',
 ])
   bundledFaviconFiles.set(host, `/site/${host}.svg`)
 
@@ -14,25 +21,18 @@ for (const host of [
   'apnews.com',
   'bbc.com',
   'booking.com',
-  'chatgpt.com',
-  'claude.ai',
   'discord.com',
   'disneyplus.com',
   'ebay.com',
   'etsy.com',
   'facebook.com',
-  'gemini.google.com',
-  'google.com',
-  'huggingface.co',
   'ikea.com',
   'imdb.com',
   'instagram.com',
   'letterboxd.com',
   'netflix.com',
-  'notebook.google',
   'npr.org',
   'openstreetmap.org',
-  'perplexity.ai',
   'reddit.com',
   'reuters.com',
   'rome2rio.com',
@@ -46,7 +46,7 @@ for (const host of [
   'x.com',
   'youtube.com',
 ])
-  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=a2cd1cb2a45f#${host}`)
+  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=7ad924c58620#${host}`)
 
 for (const host of [
   '500px.com',

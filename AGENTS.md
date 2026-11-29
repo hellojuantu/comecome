@@ -5,3 +5,4 @@
 | Read and write saved state through the site or settings store. Use `tests/browser/support/browser-state.mjs` to prepare browser test data. | `npm run lint` restricts IndexedDB to its app and test owners and rejects `localStorage` in both. |
 | Decode model suggestion text and tags with `src/domain/model-bookmark.ts` in both the companion and the browser. | `npm run check:browser` compares both decoders at the exact limits and above them. |
 | Start temporary HTTP servers with `tests/support/http-server.mjs`. | `npm run lint` checks server imports. `npm run check:companion` verifies shutdown with a live connection. |
+| Use `AppSelect.vue` for dropdowns. Keep the native touch target and keyboard focus treatment. | `npm run check:architecture` checks dropdown ownership. `npm run check:browser` verifies touch sizing, focus, and keyboard operation. |

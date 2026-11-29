@@ -70,7 +70,6 @@ select {
   font-size: 1rem;
   cursor: pointer;
 }
-select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
 select:focus-visible, select:focus-visible + .selection-face {
   background: var(--control-focus-c);
 }
@@ -89,10 +88,20 @@ select:disabled { cursor: default; opacity: .6; }
   padding-inline-end: .65rem;
   pointer-events: none;
 }
-.compact select:enabled:hover + .selection-face { background: var(--site-hover-c); }
 .compact select:disabled + .selection-face { opacity: .6; }
+@media (hover: hover) and (pointer: fine) {
+  select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
+  .compact select:enabled:hover + .selection-face { background: var(--site-hover-c); }
+}
 @media (pointer: coarse) {
   select, .selection-face { min-height: 2.75rem; }
+}
+@media (pointer: coarse) and (forced-colors: none) {
+  .app-select:not(.compact) select {
+    border-block: var(--select-touch-inset, 0px) solid transparent;
+    border-radius: .375rem / calc(.375rem + var(--select-touch-inset, 0px));
+    background-clip: padding-box;
+  }
 }
 @media (forced-colors: active) {
   .app-select::after, .selection-face { display: none; }

@@ -21,3 +21,30 @@ test('preferences leave room for every native select option', async ({ page }) =
     }
   }
 })
+
+test.describe('touch preferences', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('preference controls keep a compact surface inside a full touch target', async ({ page }) => {
+    await page.goto('/setting')
+    const select = page.getByRole('combobox', { name: 'Theme palette' })
+    await expect(select).toHaveCSS('font-size', '16px')
+    await expect(select).toHaveCSS('background-clip', 'padding-box')
+    const size = await select.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        height: box.height,
+        fillHeight: box.height - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth),
+        topClickable: document.elementFromPoint(box.x + box.width / 2, box.top + 1) === element,
+        bottomClickable: document.elementFromPoint(box.x + box.width / 2, box.bottom - 1) === element,
+      }
+    })
+    expect(size.height).toBeGreaterThanOrEqual(44)
+    expect(size.fillHeight).toBe(36)
+    expect(size.topClickable).toBe(true)
+    expect(size.bottomClickable).toBe(true)
+    await select.selectOption({ label: 'Vast Ocean' })
+    await expect(select).toHaveValue('VastOcean')
+  })
+})
