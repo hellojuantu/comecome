@@ -1,10 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFile, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { normalizeSettings } from '../src/domain/settings.ts'
 import { stubDrive } from '../tests/browser/support/google-drive.mjs'
-import { startTestCompanion } from '../tests/support/http-server.mjs'
+import { startStaticSite } from '../tests/support/http-server.mjs'
 
 async function connectedHome(page, origin) {
   await stubDrive(page.context(), { version: 2, data: null, settings: normalizeSettings(), syncWrites: {} })
@@ -40,11 +38,10 @@ for (const image of pages.keys()) {
     throw new Error(`README.md no longer embeds ${image}. Restore its link or remove the retired capture.`)
 }
 
-const dir = await mkdtemp(join(tmpdir(), 'c2tab-readme-'))
 let server
 let browser
 try {
-  server = await startTestCompanion({ root: '/build', file: join(dir, 'catalog.sqlite') })
+  server = await startStaticSite('/build')
   browser = await chromium.launch({
     args: ['--disable-gpu', '--disable-skia-runtime-opts', '--font-render-hinting=none', '--force-color-profile=srgb'],
   })
@@ -82,5 +79,4 @@ try {
 finally {
   await browser?.close()
   await server?.close()
-  await rm(dir, { recursive: true, force: true })
 }

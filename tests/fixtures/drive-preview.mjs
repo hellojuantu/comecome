@@ -6,7 +6,7 @@ import { chromium, expect } from '@playwright/test'
 import { normalizeSettings } from '../../src/domain/settings.ts'
 import { readBrowserState } from '../browser/support/browser-state.mjs'
 import { stubDrive } from '../browser/support/google-drive.mjs'
-import { startBuiltTestCompanion } from '../support/http-server.mjs'
+import { startBuiltTestSite } from '../support/http-server.mjs'
 
 const { values } = parseArgs({ options: { narrow: { type: 'boolean' }, capture: { type: 'string' } } })
 const desktop = { width: 1280, height: 850 }
@@ -144,7 +144,7 @@ const folder = await mkdtemp(join(tmpdir(), 'c2tab-drive-preview-'))
 let server
 let browser
 try {
-  server = await startBuiltTestCompanion(folder, { offlineDrive: true })
+  server = await startBuiltTestSite(folder, { offlineDrive: true })
   browser = await chromium.launch({ headless: Boolean(values.capture) })
   if (values.capture) {
     await captureGallery(browser, server.origin, resolve(values.capture))
