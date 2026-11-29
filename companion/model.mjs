@@ -1,4 +1,4 @@
-import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, readModelSuggestionTags, readModelSuggestionText, toModelBookmark } from '../src/domain/model-bookmark.ts'
+import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, readModelGroups, readModelSuggestionTags, readModelSuggestionText, toModelBookmark } from '../src/domain/model-bookmark.ts'
 import { isLocalModelProvider, localModelProviders } from '../src/types/companion.ts'
 import { InputError, array, fields, id, integer, label, list, object, readJson, string, webUrl } from './contract.mjs'
 
@@ -24,17 +24,10 @@ const organize = {
   },
   output(value, { bookmarks }) {
     fields(value, ['groups', 'edits'])
-    const allowed = new Set(bookmarks.map(item => item.id))
-    const remaining = new Set(allowed)
-    const groups = list(value.groups, 1, allowed.size).map((group) => {
+    const groups = readModelGroups(value.groups, bookmarks)
+    for (const group of value.groups)
       fields(group, ['name', 'bookmarkIds'])
-      const bookmarkIds = list(group.bookmarkIds, 1, allowed.size)
-      if (!bookmarkIds.every(id => remaining.delete(id)))
-        throw new InputError('Unexpected bookmark ID.')
-      return { name: readModelSuggestionText('group', group.name), bookmarkIds }
-    })
-    if (remaining.size)
-      throw new InputError('Some bookmark IDs are missing.')
+    const allowed = new Set(bookmarks.map(item => item.id))
     const titles = {}
     const tags = {}
     for (const edit of list(value.edits, 0, allowed.size)) {

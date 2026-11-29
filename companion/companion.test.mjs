@@ -271,9 +271,11 @@ test('OpenAI sends only the requested selection and returns validated edits', as
     groups: draft.groups, titles: { 10: 'Short' }, tags: { 10: ['tool'] },
   })
   assert.deepEqual(sentBookmarks, [{ id: 10, title: 'Notes · https://example.org/notes/$&', url: 'https://example.org/notes/$&' }])
-  draft.groups[0].bookmarkIds = [99]
+  draft.groups[0].confidence = 1
   assert.equal((await organize(input)).status, 502)
-  assert.equal(calls, 3)
+  draft.groups = [{ name: 'Reading', bookmarkIds: [99] }]
+  assert.equal((await organize(input)).status, 502)
+  assert.equal(calls, 4)
 })
 
 test('Ollama organizes the selected bookmarks with an installed local model', async (t) => {
