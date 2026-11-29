@@ -21,7 +21,7 @@ const ACTION_LABEL = {
 const TARGET_LABEL = {
   cate: ['分类', 'category'],
   group: ['分组', 'group'],
-  site: ['站点', 'bookmark'],
+  site: ['书签', 'bookmark'],
 } as const
 
 export const useModalStore = defineStore('modal', () => {

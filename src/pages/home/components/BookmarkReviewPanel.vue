@@ -46,7 +46,7 @@ function toggle(kind: Kind) {
 <template>
   <div class="review-panel">
     <p v-if="changes.length" class="summary">
-      {{ t(`个人目录有 ${changes.length} 项待确认的更改。`, `${changes.length} proposed change${changes.length === 1 ? '' : 's'} to your personal bookmarks.`) }}
+      {{ t(`自定义书签有 ${changes.length} 项待确认的更改。`, `${changes.length} proposed change${changes.length === 1 ? '' : 's'} to your custom bookmarks.`) }}
     </p>
     <p v-else class="summary">
       {{ emptyMessage }}

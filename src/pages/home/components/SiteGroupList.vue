@@ -94,7 +94,7 @@ watch(() => siteStore.cateIndex, () => {
               </template>
               <template #footer>
                 <div v-if="!settingStore.isDragging && settingStore.isEditingBookmarks && group.siteList.length < SITES_PER_GROUP" class="add-slot">
-                  <button class="add-chip" type="button" :aria-label="t('添加站点', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">
+                  <button class="add-chip" type="button" :aria-label="t('添加书签', 'Add bookmark')" @click="modalStore.showModal('add', 'site', i)">
                     +
                   </button>
                 </div>
