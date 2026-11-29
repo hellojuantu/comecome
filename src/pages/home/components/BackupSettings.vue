@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -8,7 +8,7 @@ import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
 import { useDriveBackupStore } from '@/stores/drive-backup'
-import { driveConfigured, preloadDriveAuthorization } from '@/utils/google-drive'
+import { driveConfigured } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
@@ -24,10 +24,6 @@ const driveError = computed(() => {
     case 'storage': return t('无法读取或保存本机数据。', 'Could not read or save your local data.')
     default: return ''
   }
-})
-onMounted(() => {
-  if (driveConfigured)
-    preloadDriveAuthorization().catch(() => {}) // The connect button can retry.
 })
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
@@ -243,7 +239,7 @@ async function transfer(action: 'save' | 'load') {
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
 h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
-.backup-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; border-bottom: 1px solid var(--control-border-c); }
+.backup-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; }
 h4 { margin: 0; font-size: .9375rem; font-weight: 550; }
 .backup-row:first-of-type .backup-actions button:first-child:not(:disabled) { background: var(--text-c); color: var(--main-bg-c); }
 .drive-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
