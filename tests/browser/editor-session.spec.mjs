@@ -120,6 +120,7 @@ test('deleting a category selects its previous neighbor or the first remaining c
 
   async function deleteSelected() {
     await selected.click()
+    await expect(dialog).toHaveCSS('opacity', '1')
     await dialog.getByRole('button', { name: 'Delete' }).click()
     await expect(dialog).toBeHidden()
   }
