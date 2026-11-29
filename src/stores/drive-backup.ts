@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { sameDriveRevision } from './browser-state'
+import type { BrowserState } from './browser-state'
 import { useSettingStore } from './setting'
 import { useSiteStore } from './site'
 import { readBackup, writeBackup } from '@/domain/backup'
@@ -9,10 +11,19 @@ import { DriveError, authorizeDrive, endDriveSession, offlineDrive, readDriveBac
 
 export type DriveProblem = DriveError['code'] | 'storage'
 type Phase = 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
+type PendingUpload = {
+  previous: BrowserState['driveRevision']
+  digest: string
+} & ({ attempted: string } | { uploaded: DriveBackup })
 interface Session {
   token: DriveToken
   remote: DriveBackup | null
-  savedJson: string | null
+  pending?: PendingUpload
+}
+
+async function backupDigest(json: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export const useDriveBackupStore = defineStore('drive-backup', () => {
@@ -57,9 +68,31 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     }
   }
 
-  async function snapshot() {
-    const { catalog, settings } = await site.readSavedState()
-    return writeBackup(catalog, settings)
+  async function readConnectionBackup(active: Session, local: Awaited<ReturnType<typeof site.readSavedState>>, attempt: number) {
+    const receipt = offlineDrive ? local.record.driveRevision : undefined
+    let cached: { id: string; etag: string; digest: string; json: string } | undefined
+    if (receipt) {
+      const json = writeBackup(local.catalog, local.settings)
+      if (receipt.digest === await backupDigest(json))
+        cached = { id: receipt.id, etag: receipt.etag, digest: receipt.digest, json }
+    }
+    if (attempt !== generation)
+      return null
+    const remote = await useToken(active, value => readDriveBackup(value, cached))
+    if (!remote)
+      return null
+    if (cached && sameDriveRevision(remote, cached))
+      return { remote, digest: cached.digest }
+
+    let backup: Backup
+    try {
+      backup = readBackup(remote.json)
+    }
+    catch {
+      throw new DriveError('invalid')
+    }
+    remote.json = writeBackup(backup.data ?? undefined, backup.settings)
+    return { remote, backup, digest: await backupDigest(remote.json) }
   }
 
   function clearSession() {
@@ -86,32 +119,81 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     notifyProblem?.(problem.value)
   }
 
+  async function recordUpload(active: Session, { previous, digest }: PendingUpload, remote: DriveBackup) {
+    active.remote = remote
+    active.pending = { previous, digest, uploaded: remote }
+    const recorded = await preferences.rememberDrive(true, { ...remote, digest }, { driveUsed: true, driveRevision: previous })
+    active.pending = undefined
+    if (!recorded && session === active)
+      dirty = true
+  }
+
+  async function reconcileUpload(active: Session, pending: PendingUpload) {
+    const remote = await useToken(active, token => readDriveBackup(token, active.remote ?? undefined))
+    const current = offlineDrive ? (await site.readSavedState()).record : undefined
+    if (session !== active)
+      return
+    if (current && !current.driveUsed) {
+      clearSession()
+      return
+    }
+    const receipt = current?.driveRevision
+    if (remote && receipt && !sameDriveRevision(receipt, pending.previous) && sameDriveRevision(remote, receipt)) {
+      active.remote = remote
+      active.pending = undefined
+      await site.refreshSavedState()
+    }
+    else if ('uploaded' in pending) {
+      if (!sameDriveRevision(remote, pending.uploaded))
+        throw new DriveError('conflict')
+      await recordUpload(active, pending, pending.uploaded)
+    }
+    else if (sameDriveRevision(remote, active.remote)) {
+      // Drive still has the pre-upload revision. Save the latest local snapshot against it.
+      active.pending = undefined
+    }
+    else if (remote && (!active.remote || remote.id === active.remote.id) && remote.json === pending.attempted) {
+      await recordUpload(active, pending, { ...remote, updatedAt: remote.updatedAt ?? Date.now() })
+    }
+    else {
+      throw new DriveError('conflict')
+    }
+  }
+
   async function saveChanges(active: Session) {
     const state = await site.readSavedState()
     if (session !== active)
       return
-    if (offlineDrive && !state.driveUsed) {
+    if (offlineDrive && !state.record.driveUsed) {
       clearSession()
+      return
+    }
+    if (active.pending) {
+      await reconcileUpload(active, active.pending)
+      if (session === active)
+        dirty = true
       return
     }
     const json = writeBackup(state.catalog, state.settings)
     // A different tab on this device may have finished a backup since our last write.
-    const known = state.driveRevision
-    if (offlineDrive && known && (known.id !== active.remote?.id || known.etag !== active.remote.etag)) {
+    const known = state.record.driveRevision
+    if (offlineDrive && known && !sameDriveRevision(known, active.remote)) {
       const remote = await useToken(active, readDriveBackup)
-      if (!remote || remote.id !== known.id || remote.etag !== known.etag)
+      if (!sameDriveRevision(remote, known))
         throw new DriveError('conflict')
       active.remote = remote
-      active.savedJson = remote.json
     }
-    if (session !== active || json === active.savedJson)
+    if (session !== active || json === active.remote?.json)
       return
+    const digest = await backupDigest(json)
+    if (session !== active)
+      return
+    const pending = { previous: known, digest, attempted: json }
+    active.pending = pending
     const remote = await useToken(active, value => saveDriveBackup(value, json, active.remote))
     if (session !== active)
       return
-    active.remote = remote
-    active.savedJson = json
-    await preferences.rememberDrive(true, remote)
+    await recordUpload(active, pending, remote)
   }
 
   async function save() {
@@ -169,49 +251,103 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
         }
         throw error
       }
-      const active: Session = { token, remote: null, savedJson: null }
-      const remote = await useToken(active, readDriveBackup)
-      if (attempt !== generation)
-        return
-      const known = offlineDrive ? preferences.driveRevision : expiredFile
-      if (remote) {
-        let backup: Backup
-        try {
-          backup = readBackup(remote.json)
+      const active: Session = { token, remote: null }
+      let local = await site.readSavedState()
+      while (attempt === generation) {
+        if (mode === 'automatic' && !local.record.driveUsed) {
+          clearSession()
+          return
         }
-        catch {
-          throw new DriveError('invalid')
+        const beforeRead = local.record
+        const downloaded = await readConnectionBackup(active, local, attempt).catch((error: unknown) => {
+          if (offlineDrive && error instanceof DriveError && error.code === 'conflict')
+            return error
+          throw error
+        })
+        local = await site.readSavedState()
+        if (attempt !== generation)
+          return
+        const current = local.record
+        if (beforeRead.driveUsed && !current.driveUsed) {
+          clearSession()
+          await site.refreshSavedState()
+          return
         }
-        active.savedJson = writeBackup(backup.data ?? undefined, backup.settings)
-        const sameFile = remote.id === known?.id && remote.etag === known.etag
-        if (!sameFile && active.savedJson !== await snapshot()) {
+
+        const recorded = current.driveRevision
+        const receiptChanged = !sameDriveRevision(beforeRead.driveRevision, recorded)
+        if (receiptChanged) {
+          await site.refreshSavedState()
+          if (attempt !== generation)
+            return
+        }
+        if (downloaded instanceof DriveError) {
+          if (receiptChanged)
+            continue
+          throw downloaded
+        }
+        const remote = downloaded?.remote ?? null
+        const sameRevision = sameDriveRevision(remote, recorded)
+        // Retry a superseded download unless it already matches the new local receipt.
+        if (offlineDrive && receiptChanged && !sameRevision)
+          continue
+
+        const known = offlineDrive ? recorded : expiredFile
+        const backup = downloaded?.backup
+        let restore: Backup | undefined
+        if (backup && remote && !sameDriveRevision(remote, known) && remote.json !== writeBackup(local.catalog, local.settings)) {
           if (!confirmRestore)
             throw new DriveError('conflict')
           if (!confirmRestore(backup)) {
             clearSession()
+            await site.refreshSavedState()
             if (offlineDrive && !preferences.driveUsed)
               await endDriveSession()
             return
           }
-          await site.restoreSavedState(backup.data ?? undefined, backup.settings)
+          const reviewed = await useToken(active, value => readDriveBackup(value, remote))
+          if (!sameDriveRevision(reviewed, remote))
+            throw new DriveError('conflict')
+          restore = backup
         }
-      }
-      else if (mode === 'automatic' || (known && !reviewingCloud)) {
-        // A deleted or missing cloud file needs an explicit decision before re-creation.
-        throw new DriveError('conflict')
-      }
-      if (attempt !== generation)
+        if (!remote && (mode === 'automatic' || (known && !reviewingCloud)))
+          throw new DriveError('conflict')
+        if (attempt !== generation)
+          return
+
+        const revision = downloaded
+          ? {
+              id: downloaded.remote.id,
+              etag: downloaded.remote.etag,
+              digest: downloaded.digest,
+              updatedAt: downloaded.remote.updatedAt ?? (sameRevision ? recorded?.updatedAt : undefined),
+            }
+          : undefined
+        let acknowledged = true
+        if (restore && revision)
+          acknowledged = await site.restoreSavedState(restore.data ?? undefined, restore.settings, { expected: current, revision })
+        else if (!current.driveUsed || !sameRevision || revision?.digest !== recorded?.digest || revision?.updatedAt !== recorded?.updatedAt)
+          acknowledged = await preferences.rememberDrive(true, revision, current)
+        if (!acknowledged) {
+          await site.refreshSavedState()
+          if (attempt !== generation)
+            return
+          if (current.driveUsed && !preferences.driveUsed) {
+            clearSession()
+            return
+          }
+          if (restore)
+            throw new DriveError('conflict')
+          continue
+        }
+        if (attempt !== generation)
+          return
+        expiredFile = undefined
+        active.remote = remote
+        session = active
+        await save()
         return
-      const recorded = preferences.driveRevision
-      if (!preferences.driveUsed || remote?.etag !== recorded?.etag || remote?.id !== recorded?.id
-        || (remote?.updatedAt !== undefined && remote.updatedAt !== recorded?.updatedAt))
-        await preferences.rememberDrive(true, remote ?? undefined)
-      if (attempt !== generation)
-        return
-      expiredFile = undefined
-      active.remote = remote
-      session = active
-      await save()
+      }
     }
     catch (error) {
       if (attempt === generation)
