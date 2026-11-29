@@ -90,8 +90,7 @@ select:disabled { cursor: default; opacity: .6; }
 }
 .compact select:disabled + .selection-face { opacity: .6; }
 @media (hover: hover) and (pointer: fine) {
-  select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
-  .compact select:enabled:hover + .selection-face { background: var(--site-hover-c); }
+  .app-select:not(.compact) select:enabled:hover { background: color-mix(in srgb, var(--text-c) 11%, var(--main-bg-c)); }
 }
 @media (pointer: coarse) {
   select, .selection-face { min-height: 2.75rem; }

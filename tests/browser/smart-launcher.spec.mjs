@@ -73,6 +73,21 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   await expect(picker).toHaveValue('chatgpt')
 })
 
+test('the platform icon keeps its resting surface without a hover tooltip', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('search')
+  const picker = search.getByRole('combobox', { name: 'Destination' })
+  const face = search.locator('.selection-face')
+
+  await picker.selectOption('perplexity')
+  await expect(search.getByRole('combobox', { name: 'Ask Perplexity' })).toBeFocused()
+  await page.mouse.move(0, 0)
+  const rest = await face.evaluate(element => getComputedStyle(element).backgroundColor)
+  await picker.hover()
+  await expect(face).toHaveCSS('background-color', rest)
+  await expect(search.locator('.app-select [title], .app-select[title]')).toHaveCount(0)
+})
+
 for (const [id, label, action, host, path] of [
   ['claude', 'Claude', 'Ask Claude', 'claude.ai', '/new'],
   ['perplexity', 'Perplexity', 'Ask Perplexity', 'www.perplexity.ai', '/search'],

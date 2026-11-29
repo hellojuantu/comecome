@@ -278,7 +278,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 <template>
   <div class="search-wrap">
     <div ref="searchPanel" class="web-search" role="search" @focusout="(event) => { if (!$el.contains(event.relatedTarget)) dismiss() }">
-      <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" :title="platform.label" @focus="dismiss" @change="input?.focus()">
+      <AppSelect v-model="provider" :label="t('目标平台', 'Destination')" :options="providerOptions" @focus="dismiss" @change="input?.focus()">
         <template #display>
           <img v-if="platformIcon" :key="platformIcon" class="provider-icon" :src="platformIcon" alt="" width="28" height="28">
         </template>
