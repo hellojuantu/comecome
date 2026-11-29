@@ -16,7 +16,6 @@ test('a custom bookmark icon keeps its place while loading and sends no page add
     const favicon = `${icons.origin}/private.svg`
     await page.goto('/')
     await writeBrowserState(page, {
-      settings: JSON.stringify({ catalogSource: 'custom' }),
       catalog: JSON.stringify([{
         id: 1,
         name: 'Personal',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
-import { createBackupSnapshot, prepareSyncCatalog, readDriveSnapshot, serializeDriveSnapshot } from '../src/domain/backup.ts'
+import { createBackupSnapshot, prepareSyncCatalog, readDriveSnapshot, serializeDriveSnapshot, writeDriveFile } from '../src/domain/backup.ts'
 import { normalizeSettings } from '../src/domain/settings.ts'
 import { addCategory, addGroup, addSite, deleteSite, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
@@ -123,3 +123,8 @@ assert.equal(serializeDriveSnapshot(reorderedKeys), serializeDriveSnapshot(sync)
 assert.deepEqual(readDriveSnapshot(serializeDriveSnapshot(sync)), sync)
 assert.equal(prepareSyncCatalog(sync.data), sync.data)
 assert.notEqual(prepareSyncCatalog(inputCatalog)[0].groupList[0].siteList[1].id, syncedSites[1].id)
+
+const emptyDrive = createBackupSnapshot(undefined, normalizeSettings())
+assert.equal(JSON.parse(writeDriveFile(emptyDrive, {})).settings.catalogSource, 'global')
+assert.equal(JSON.parse(writeDriveFile(sync, {})).settings.catalogSource, 'custom')
+assert.deepEqual(readDriveSnapshot(writeDriveFile(sync, {})), sync)

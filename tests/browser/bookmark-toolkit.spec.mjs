@@ -38,7 +38,7 @@ const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 async function openImport(page, seed = archive) {
   if (seed !== null) {
     await page.goto('/')
-    await writeBrowserState(page, { catalog: JSON.stringify(seed), settings: JSON.stringify({ catalogSource: 'custom' }) })
+    await writeBrowserState(page, { catalog: JSON.stringify(seed) })
   }
   await page.goto('/setting/bookmarks/import')
   await expect(page.getByRole('heading', { name: 'Import bookmarks', exact: true })).toBeVisible()
@@ -187,19 +187,20 @@ for (const [initialState, seed] of [['an existing catalog', archive], ['no saved
     }
     await Promise.all(tabs.map(tab => expect(button(tab)).toHaveCount(0)))
     const statuses = await Promise.all(tabs.map(tab => tab.getByRole('status').innerText()))
-    const success = 'Saved to your custom bookmarks.'
+    const success = 'Bookmarks saved.'
     expect([...statuses].sort()).toEqual(['Bookmarks changed in another tab. Reload and preview again.', success])
     const winner = statuses.indexOf(success)
 
     const observer = await context.newPage()
     await observer.goto('/')
     const link = observer.getByRole('link', { name: names[winner], exact: true })
-    // Existing catalogs open at their first category. The import is in its own category.
-    if (seed !== null)
-      await observer.getByRole('button', { name: 'Imported bookmarks', exact: true }).click()
+    await observer.getByRole('button', { name: 'Imported bookmarks', exact: true }).click()
     await expect(link).toHaveAttribute('href', urls[winner])
     const catalog = await saved(observer)
-    expect(catalog.slice(0, -1)).toEqual(seed ?? [])
+    if (seed)
+      expect(catalog.slice(0, -1)).toEqual(seed)
+    else
+      expect(catalog.slice(0, -1).map(category => category.enName)).toEqual(['Everyday', 'Development', 'Design'])
     expect(catalog.at(-1).groupList).toEqual([
       expect.objectContaining({ siteList: [expect.objectContaining({ name: names[winner], url: urls[winner] })] }),
     ])
@@ -270,16 +271,15 @@ test('an oversized export fails without importing a partial collection', async (
   expect(await saved(page)).toEqual(archive)
 })
 
-test('a new user can import into custom bookmarks without copying the built-in catalog', async ({ page }) => {
+test('a first HTML import adds to the default catalog', async ({ page }) => {
   await page.goto('/setting/bookmarks/import')
-  await expect(page.getByRole('button', { name: 'Find duplicates' })).toHaveCount(0)
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Choose HTML file' }).click()
   await (await chooser).setFiles({ name: 'Reading.html', mimeType: 'text/html', buffer: Buffer.from(html) })
   expect(await saved(page)).toBeNull()
   await apply(page)
   const catalog = await saved(page)
-  expect(catalog.map(category => category.enName)).toEqual(['Imported bookmarks'])
+  expect(catalog.map(category => category.enName)).toEqual(['Everyday', 'Development', 'Design', 'Imported bookmarks'])
   await expect(page.getByRole('button', { name: 'Find duplicates' })).toBeVisible()
   await page.goto('/')
   const input = page.getByRole('search').locator('input[role="combobox"]')

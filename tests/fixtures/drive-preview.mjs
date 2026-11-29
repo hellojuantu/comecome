@@ -15,7 +15,7 @@ const modifiedDate = '2026-01-01T09:00:00.000Z'
 const backup = {
   version: 2,
   syncWrites: {},
-  settings: normalizeSettings({ locale: 'en', catalogSource: 'custom' }),
+  settings: normalizeSettings({ locale: 'en' }),
   data: [{
     id: 1,
     name: 'Sample bookmarks',
@@ -91,15 +91,14 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
   const disconnect = settings.getByRole('button', { name: 'Disconnect', exact: true })
   await expect(settings.getByRole('button')).toHaveText(['Disconnect'])
   await disconnect.scrollIntoViewIfNeeded()
-  const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
-    expect(dialog.type()).toBe('confirm')
-    const text = dialog.message()
-    await dialog.dismiss()
-    return text
-  })
+  await capture('settings', 'Drive sync and local backup controls.')
   await disconnect.click()
-  await expect(disconnect).toBeVisible()
-  await capture('settings', `Disconnect confirmation: ${await confirmation}`)
+  const confirmation = page.getByRole('dialog', { name: 'Disconnect Google Drive sync?' })
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(confirmation).toHaveCSS('opacity', '1')
+  await capture('disconnect', 'Confirm or cancel disconnecting this browser.')
+  await confirmation.getByRole('button', { name: 'Cancel' }).click()
+  await expect(confirmation).toBeHidden()
   if (paused) {
     await page.getByRole('link', { name: 'Back to home', exact: true }).click()
     await status.click()
@@ -115,8 +114,8 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
   }
-  page.once('dialog', dialog => dialog.accept())
   await disconnect.click()
+  await confirmation.getByRole('button', { name: 'Disconnect' }).click()
   await expect(settings.getByRole('button', { name: 'Connect', exact: true })).toBeVisible()
   expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(backup.data)
   await page.context().close()
@@ -153,8 +152,6 @@ try {
     const pages = []
     for (const paused of [false, true]) {
       const { page } = await openScenario(browser, server.origin, values.narrow ? narrow : desktop, paused)
-      // Leave the actual browser confirmation open for the person operating this window.
-      page.on('dialog', dialog => console.log(dialog.message()))
       pages.push(page)
     }
     await pages[0].bringToFront()

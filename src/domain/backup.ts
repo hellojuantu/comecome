@@ -85,7 +85,9 @@ export function readDriveFile(json: string) {
 }
 
 export function writeDriveFile(backup: Backup, syncWrites: Record<string, string>): string {
-  return JSON.stringify({ ...backup, syncWrites })
+  // Older open tabs still require this field in a version 2 Drive file.
+  const settings = { ...backup.settings, catalogSource: backup.data === null ? 'global' : 'custom' }
+  return JSON.stringify({ ...backup, settings, syncWrites })
 }
 
 // Manual imports can repeat IDs. Assign each occurrence an identity when committing it to a synced catalog.

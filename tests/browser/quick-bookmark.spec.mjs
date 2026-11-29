@@ -41,6 +41,8 @@ test('the home /add dialog validates and saves one bookmark without leaving the 
   await expect(page).toHaveURL(/\/$/)
   await expect(saved).toHaveAttribute('href', destination)
   await page.reload()
+  await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Quick saves', exact: true }).click()
   await expect(saved).toHaveAttribute('href', destination)
 })
 
@@ -91,6 +93,7 @@ test('a queued quick save leaves the next bookmark dialog editable after history
   await save.click()
   await expect(editor).toBeHidden()
   await page.reload()
+  await page.getByRole('button', { name: 'Quick saves', exact: true }).click()
   await expect(page.getByRole('link', { name: 'First', exact: true })).toHaveAttribute('href', 'https://example.org/first')
   await expect(page.getByRole('link', { name: 'Second', exact: true })).toHaveAttribute('href', 'https://example.org/second')
 })

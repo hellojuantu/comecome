@@ -1,44 +1,38 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { syncChangeNotice } from '../drive-messages'
 import DriveSyncSettings from './DriveSyncSettings.vue'
+import ConfirmationDialog from './ConfirmationDialog.vue'
 import { readBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
-import { confirmUserAction } from '@/utils/confirm-user-action'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
 const fileInput = ref<HTMLInputElement | null>(null)
 const status = ref('')
-let active = true
-onBeforeUnmount(() => {
-  active = false
-})
+const pendingBackup = shallowRef<Backup | null>(null)
+const busy = ref(false)
+const bookmarkCount = computed(() => pendingBackup.value?.data?.reduce((count, category) =>
+  count + category.groupList.reduce((total, group) => total + group.siteList.length, 0), 0))
 
-function confirmRestore(backup: Backup) {
-  const count = backup.data?.reduce((n, category) =>
-    n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
-  const prompt = count === undefined
-    ? t('备份中没有自定义目录。要删除此设备的自定义目录，并用备份恢复目录来源和偏好设置吗？',
-      'This backup has no custom catalog. Delete the custom catalog on this device and restore the backup’s catalog source and preferences?')
-    : t(`要用备份中的 ${count} 个书签替换此设备的自定义目录吗？目录来源和偏好设置也会从备份恢复。`,
-        `Replace the custom catalog on this device with the bookmarks in this backup (${count} total)? This also restores the catalog source and preferences from the backup.`)
-  const message = settingStore.driveUsed ? `${prompt} ${t(...syncChangeNotice)}` : prompt
-  return active && confirmUserAction(message)
-}
-
-async function restore(backup: Backup) {
-  if (!confirmRestore(backup))
+async function restore() {
+  const backup = pendingBackup.value
+  if (!backup || busy.value)
     return
+  busy.value = true
   try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
   }
   catch {
     status.value = t('浏览器未能保存恢复的书签和偏好设置。', 'Your browser could not save the restored bookmarks and preferences.')
+  }
+  finally {
+    busy.value = false
+    pendingBackup.value = null
   }
 }
 
@@ -63,15 +57,19 @@ async function exportFile() {
 
 async function importFile() {
   const file = fileInput.value?.files?.[0]
-  if (!file || !fileInput.value)
+  if (!file || !fileInput.value || busy.value || pendingBackup.value)
     return
   fileInput.value.value = ''
   status.value = ''
+  busy.value = true
   try {
-    await restore(readBackup(await file.text()))
+    pendingBackup.value = readBackup(await file.text())
   }
   catch {
     status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
+  }
+  finally {
+    busy.value = false
   }
 }
 </script>
@@ -86,7 +84,7 @@ async function importFile() {
         <button type="button" @click="exportFile">
           {{ t('导出 JSON', 'Export JSON') }}
         </button>
-        <button type="button" @click="fileInput?.click()">
+        <button type="button" :disabled="busy" @click="fileInput?.click()">
           {{ t('导入 JSON', 'Import JSON') }}
         </button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
@@ -95,6 +93,24 @@ async function importFile() {
     <p v-if="status" class="status" role="status">
       {{ status }}
     </p>
+    <ConfirmationDialog
+      :show="pendingBackup !== null"
+      :title="t('恢复备份？', 'Restore backup?')"
+      :confirm-label="t('恢复', 'Restore')"
+      :busy="busy"
+      @cancel="pendingBackup = null"
+      @confirm="restore"
+    >
+      <p v-if="bookmarkCount === undefined">
+        {{ t('此备份使用默认书签。恢复后，此设备将使用默认书签和备份中的偏好设置。', 'This backup uses the default bookmarks. Restoring it replaces your current bookmarks with the defaults and applies the saved preferences.') }}
+      </p>
+      <p v-else>
+        {{ t(`此设备上的书签将替换为备份中的 ${bookmarkCount} 个书签，偏好设置也将从备份恢复。`, `This replaces the bookmarks on this device with the ones in the backup (${bookmarkCount} total) and restores the saved preferences.`) }}
+      </p>
+      <p v-if="settingStore.driveUsed">
+        {{ t(...syncChangeNotice) }}
+      </p>
+    </ConfirmationDialog>
   </section>
 </template>
 

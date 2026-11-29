@@ -3,7 +3,6 @@ import type { Provider } from './launcher'
 export type Language = 'zh-CN' | 'en'
 
 export interface Settings {
-  catalogSource: 'global' | 'custom'
   defaultProvider: Provider
   locale: Language | 'auto'
   theme: string

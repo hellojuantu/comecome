@@ -17,7 +17,6 @@ test('the daily bookmark and image rotate at local midnight with a custom catalo
   await page.goto('/')
   await writeBrowserState(page, {
     catalog: JSON.stringify(custom),
-    settings: JSON.stringify({ catalogSource: 'custom' }),
   })
   await page.reload()
   const banner = page.getByRole('link', { name: /Daily bookmark/ })

@@ -32,7 +32,7 @@ const persistentTest = driveTests(true)
 const existingBackup = {
   syncWrites: {},
   version: 2,
-  settings: normalizeSettings({ locale: 'en', theme: 'VastOcean', catalogSource: 'custom' }),
+  settings: normalizeSettings({ locale: 'en', theme: 'VastOcean' }),
   data: [{
     id: 10,
     name: 'Research',
@@ -69,17 +69,19 @@ async function recoverFromSettings(page, status = 'Sync paused') {
 }
 
 async function chooseDisconnect(page, accept) {
-  const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
-    const prompt = { type: dialog.type(), message: dialog.message() }
-    if (accept)
-      await dialog.accept()
-    else
-      await dialog.dismiss()
-    return prompt
-  })
-  const [prompt] = await Promise.all([confirmation, driveButton(page, 'Disconnect').click()])
-  expect(prompt.type).toBe('confirm')
-  expect(prompt.message).toContain('Disconnect Google Drive sync in this browser?')
+  const trigger = page.getByRole('group', { name: 'Google Drive sync' }).getByRole('button', { name: 'Disconnect' })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Disconnect Google Drive sync?' })
+  await expect(dialog).toHaveAccessibleDescription('This browser will stop syncing. Your local bookmarks and the file in Drive will be kept.')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  if (accept) {
+    await dialog.getByRole('button', { name: 'Disconnect' }).click()
+  }
+  else {
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+  }
+  await expect(dialog).toBeHidden()
 }
 
 async function createBackup(page, origin) {
@@ -120,11 +122,13 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
   })
   await connect.click()
   await expect(driveButton(page, 'Disconnect')).toHaveAttribute('title', /^Last cloud update ·/)
-  expect(drive.backup).toMatchObject({ version: 2, data: null, settings: { catalogSource: 'global' } })
+  expect(drive.backup).toMatchObject({ version: 2, data: null })
   await saveBookmarkFromHome(page)
-  await expect.poll(() => drive.backup.data).toEqual([expect.objectContaining({
-    groupList: [expect.objectContaining({ siteList: [expect.objectContaining({ name: 'Local notes', url: 'https://saved.example/' })] })],
-  })])
+  await expect.poll(() => drive.backup.data?.at(-1)).toMatchObject({
+    enName: 'Quick saves',
+    groupList: [{ siteList: [{ name: 'Local notes', url: 'https://saved.example/' }] }],
+  })
+  expect(drive.backup.data[0].enName).toBe('Everyday')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Theme palette').selectOption('EarlySpring')
   await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
@@ -134,17 +138,12 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
 test('an empty device pulls an existing Drive catalog without a write or a restore prompt', async ({ page, context, driveOrigin }) => {
   const drive = await stubDrive(context, existingBackup)
   await page.goto(`${driveOrigin}/setting`)
-  const dialogs = []
-  page.on('dialog', async (dialog) => {
-    dialogs.push(dialog.message())
-    await dialog.dismiss()
-  })
   await driveButton(page).click()
   await expect(driveButton(page, 'Disconnect')).toBeEnabled()
   const restored = await readBrowserState(page)
   expect(JSON.parse(restored.catalog)).toEqual(existingBackup.data)
   expect(JSON.parse(restored.settings)).toMatchObject(existingBackup.settings)
-  expect(dialogs).toEqual([])
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(drive.uploads).toEqual([])
 })
 
@@ -195,7 +194,7 @@ for (const failure of ['auth', 'network']) {
     const retry = await openRecoveryAction(page, failure === 'auth' ? 'Sync paused' : 'Sync failed')
     expect(drive.uploads).toEqual(['POST'])
     const local = JSON.parse((await readBrowserState(page)).catalog)
-    expect(local[0].groupList[0].siteList[0].name).toBe('Local notes')
+    expect(local.at(-1).groupList[0].siteList[0].name).toBe('Local notes')
     drive.uploadError = null
     await retry.click()
     await expect.poll(() => drive.backup.data).toEqual(local)
@@ -422,8 +421,8 @@ test('first quick saves from two disconnected devices share one destination and 
     for (const device of [page, other]) {
       await expect.poll(async () => {
         const tree = JSON.parse((await readBrowserState(device)).catalog)
-        return tree.map(category => category.groupList.map(group => group.siteList.map(site => site.name).sort()))
-      }).toEqual([[['Browser docs', 'Editor docs']]])
+        return tree.find(category => category.enName === 'Quick saves')?.groupList.flatMap(group => group.siteList.map(site => site.name)).sort()
+      }).toEqual(['Browser docs', 'Editor docs'])
     }
   }
   finally {
@@ -469,7 +468,7 @@ test('two devices merge independent preferences and combine a rename with a move
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     for (const device of [page, other]) {
       await expect.poll(async () => JSON.parse((await readBrowserState(device)).catalog)).toEqual(merged)
-      expect(JSON.parse((await readBrowserState(device)).settings)).toMatchObject(drive.backup.settings)
+      expect(JSON.parse((await readBrowserState(device)).settings)).toMatchObject(normalizeSettings(drive.backup.settings))
       await expect(device.getByRole('dialog')).toHaveCount(0)
     }
   }

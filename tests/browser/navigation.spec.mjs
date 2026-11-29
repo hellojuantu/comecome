@@ -177,7 +177,7 @@ test('a backup exported in an older tab includes the latest saved catalog and pr
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export JSON' }).click()
   const data = JSON.parse(await readFile(await (await download).path(), 'utf8'))
-  expect(data.settings.catalogSource).toBe('custom')
+  expect(data.settings).not.toHaveProperty('catalogSource')
   expect(data.data.flatMap(category => category.groupList).flatMap(group => group.siteList))
     .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
 })
@@ -267,21 +267,12 @@ test('changing the interface language keeps the international catalog', async ({
   await expect(bookmarks.first()).toBeVisible()
   const internationalUrls = await bookmarks.evaluateAll(links => links.map(link => link.href))
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  const source = page.getByLabel('Catalog source', { exact: true })
-  await expect(source).toHaveValue('global')
-  await expect(source.locator('option')).toHaveText(['Default', 'Custom'])
+  await expect(page.getByLabel('Catalog source', { exact: true })).toHaveCount(0)
   await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
   await page.getByRole('link', { name: '返回首页', exact: true }).click()
   await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible()
   expect(await bookmarks.evaluateAll(links => links.map(link => link.href))).toEqual(internationalUrls)
 })
-
-async function selectCatalog(page, source) {
-  await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await page.getByLabel('Catalog source', { exact: true }).selectOption(source)
-  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
-  await expect(page).toHaveURL('/')
-}
 
 function savedBookmark(id, name) {
   return { id, name, url: `https://example.org/${id}`, favicon: '/svg/favicon.svg' }
@@ -305,18 +296,22 @@ test('a valid JSON backup can be retried after the browser fails to save it', as
   await page.goto('/setting')
   const original = await exportBackup(page)
   const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean', defaultProvider: 'perplexity' } }
-  page.once('dialog', dialog => dialog.dismiss())
   await importBackup(page, backup)
+  const dialog = page.getByRole('dialog', { name: 'Restore backup?' })
+  await expect(dialog).toHaveAccessibleDescription(/0 total/)
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
   expect(await exportBackup(page)).toEqual(original)
 
   await failNextStorageWrite(page)
-  page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
   expect(await exportBackup(page)).toEqual(original)
 
-  page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
   expect(await exportBackup(page)).toEqual(backup)
 })
@@ -326,8 +321,8 @@ test('a current backup with invalid preferences is rejected', async ({ page }) =
   const backup = await exportBackup(page)
   await importBackup(page, { ...backup, settings: { ...backup.settings, theme: 'unknown-theme' } })
   await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
-  page.once('dialog', dialog => dialog.accept())
   await importBackup(page, backup)
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 })
 
@@ -374,7 +369,7 @@ test('JSON export rejects a damaged stored catalog and preserves valid public bo
   expect(backup.settings.theme).toBe('VastOcean')
 })
 
-test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {
+test('restoring an older backup preserves the saved catalog and its order', async ({ page }) => {
   const categories = [
     {
       id: 20,
@@ -391,8 +386,8 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
     },
   ]
   await page.goto('/setting')
-  page.once('dialog', dialog => dialog.accept())
-  await importBackup(page, { version: 2, data: categories, settings: { catalogSource: 'custom' } })
+  await importBackup(page, { version: 2, data: categories, settings: { catalogSource: 'global' } })
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
 
@@ -413,13 +408,6 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
   }
 
   await expectSavedOrder()
-  await selectCatalog(page, 'global')
-  await page.reload()
-  await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'My bookmarks', exact: true })).toHaveCount(0)
-
-  await selectCatalog(page, 'custom')
-  await expectSavedOrder()
   await page.reload()
   await expectSavedOrder()
 })
@@ -434,8 +422,8 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
   await context.route('https://chatgpt.com/**', serveDestination)
 
   await page.goto('/setting')
-  page.once('dialog', dialog => dialog.accept())
-  await importBackup(page, { version: 2, data: catalog, settings: { catalogSource: 'custom' } })
+  await importBackup(page, { version: 2, data: catalog, settings: {} })
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
   await page.goto('/')

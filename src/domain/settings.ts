@@ -80,16 +80,10 @@ export const languageChoices: readonly SettingChoice<Settings['locale']>[] = [
   { value: 'en', zh: 'English', en: 'English' },
 ]
 
-export const catalogSourceChoices: readonly SettingChoice<Settings['catalogSource']>[] = [
-  { value: 'global', zh: '默认', en: 'Default' },
-  { value: 'custom', zh: '自定义', en: 'Custom' },
-]
-
 const defaults: Settings = {
   theme: 'MoonWhite',
   iconStyle: 'Plain',
   siteStyle: 'auto',
-  catalogSource: 'global',
   defaultProvider: 'chatgpt',
   locale: 'auto',
 }
@@ -117,7 +111,6 @@ export function normalizeSettings(raw?: unknown): Settings {
     theme: findChoice(themeChoices, raw.theme)?.value ?? defaults.theme,
     iconStyle: findChoice(iconChoices, raw.iconStyle)?.value ?? defaults.iconStyle,
     siteStyle: findChoice(appearanceChoices, raw.siteStyle)?.value ?? defaults.siteStyle,
-    catalogSource: findChoice(catalogSourceChoices, raw.catalogSource)?.value ?? defaults.catalogSource,
     defaultProvider: providers.find(provider => provider === raw.defaultProvider) ?? defaults.defaultProvider,
     locale: findChoice(languageChoices, raw.locale)?.value ?? defaults.locale,
   }

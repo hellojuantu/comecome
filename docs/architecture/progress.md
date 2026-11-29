@@ -6,7 +6,7 @@ This record tracks changes that explain the current code or a regression test. T
 
 The first cleanup moved tree edits and ID allocation into the domain. It made the preset module responsible for copying the built-in catalog. The editor later took ownership of drag-and-drop, so the homepage can display the same list without loading the editor's drag code.
 
-The early catalog had regional variants. The homepage now ships one international catalog and saves the user's custom catalog separately. Settings originally had drafts and a page-level Save. Preferences now save each selection. The bookmark editor saves a confirmed edit or reorder. The [navigation study](navigation-study.md) records the earlier interaction.
+The early catalog had regional variants. The homepage now starts with one international catalog, and the first bookmark change saves the resulting catalog. The homepage, editor, and WebMCP all use that saved catalog. Settings originally had drafts and a page-level Save. Preferences now save each selection. The bookmark editor saves a confirmed edit or reorder. The [navigation study](navigation-study.md) records the earlier interaction.
 
 Three regressions explain how the editor treats identity:
 

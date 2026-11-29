@@ -8,9 +8,9 @@ const googleSuggestions = 'https://www.google.com/complete/search?'
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
   await page.goto('/')
-  await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', ...preferences }),
-    catalog: JSON.stringify([{
+  const catalog = additionalSites === null
+    ? null
+    : JSON.stringify([{
       id: 1,
       name: 'Work',
       groupList: [{
@@ -22,7 +22,10 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
           ...additionalSites,
         ],
       }],
-    }]),
+    }])
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', ...preferences }),
+    catalog,
   })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
@@ -204,7 +207,7 @@ test('the selector keeps the system keyboard cue in forced colors', async ({ pag
 
 for (const locale of ['en', 'zh-CN']) {
   test(`Enter sends the complete question directly to ChatGPT (${locale})`, async ({ page, context }) => {
-    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale, catalogSource: 'custom' })
+    const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale })
     await expect(picker).toHaveAccessibleName(locale === 'en' ? 'Destination' : '目标平台')
     await expect(input).toHaveAccessibleName(locale === 'en' ? 'Ask ChatGPT' : '问 ChatGPT')
     const term = 'Plan dinner & compare C++ #1 中文'
@@ -247,7 +250,7 @@ test('opening the bookmark menu uses bundled icons without requesting private bo
   await page.goto('/')
   const folder = (id, name, site) => ({ id, name, groupList: [{ id, name, siteList: [site] }] })
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom' }),
+    settings: JSON.stringify({ locale: 'en' }),
     catalog: JSON.stringify([
       folder(1, 'Work', { id: 3, name: 'Vercel', url: 'https://vercel.com/' }),
       folder(2, 'Other', { id: 4, name: 'Private Atlas', url: 'https://private-icon.example/', favicon: 'https://private-icon.example/icon.png' }),
@@ -297,8 +300,8 @@ test('a mention switches Google to ChatGPT and retains the requested action', as
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Summarize [Vercel](https://vercel.com/) and explain deployment' && !url.searchParams.has('hints'))
 })
 
-test('mention results follow the active directory and send the requested task', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context }, { catalogSource: 'global' })
+test('mention results search the default catalog before the first edit', async ({ page, context }) => {
+  const { input, outbound } = await launch({ page, context }, {}, null)
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@private')
   await expect(choices.filter({ hasText: 'Private Atlas' })).toHaveCount(0)

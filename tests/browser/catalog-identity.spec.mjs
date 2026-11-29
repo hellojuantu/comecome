@@ -22,7 +22,7 @@ function category(id, name, siteIds) {
 }
 
 const catalog = [category(20, 'Personal', [1, 2, 2, 3]), category(21, 'Work', [3, 2, 2, 1])]
-const settings = { catalogSource: 'custom' }
+const settings = { locale: 'en' }
 
 async function checkCategorySwitches(page) {
   const nav = page.getByRole('navigation', { name: 'Bookmark categories' })
@@ -56,12 +56,14 @@ test('restoring a version 2 backup preserves duplicate IDs and displays the orig
   await page.goto('/setting')
   const picker = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Import JSON' }).click()
-  page.once('dialog', dialog => dialog.accept())
   await (await picker).setFiles({
     name: 'bookmarks.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ version: 2, data: catalog, settings })),
   })
+  const dialog = page.getByRole('dialog', { name: 'Restore backup?' })
+  await expect(dialog).toHaveAccessibleDescription(/8 total/)
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
   expect(await savedCatalog(page)).toEqual(catalog)

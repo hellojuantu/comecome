@@ -55,7 +55,7 @@ test('personal AI research links remain available alongside every ranked match',
   ]
   await page.goto('/')
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom' }),
+    settings: JSON.stringify({ locale: 'en' }),
     catalog: JSON.stringify([{ id: 1, name: 'Personal', groupList: [{ id: 6000, name: 'AI', siteList: sites }] }]),
   })
   await page.reload()

@@ -160,7 +160,7 @@ test('a fresh device adopts a populated account, preserving independent non-defa
   const base = { ...backup(), data: null }
   const local = structuredClone(base)
   const cloud = backup(category(1, group(2, 3)))
-  cloud.settings.catalogSource = 'custom'
+  cloud.settings.iconStyle = 'Vivid'
   local.settings.theme = 'VastOcean'
   const result = mergeBackups(base, local, cloud)
   assert.deepEqual(result, { ...cloud, settings: { ...cloud.settings, theme: 'VastOcean' } })

@@ -38,7 +38,7 @@ async function call(page, name, input = {}) {
 
 async function seed(page, catalog = initial) {
   await page.goto('/')
-  await writeBrowserState(page, { catalog: JSON.stringify(catalog), settings: JSON.stringify({ catalogSource: 'custom' }) })
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog), settings: JSON.stringify({ locale: 'en' }) })
   await page.reload()
   await ready(page)
 }
@@ -53,21 +53,50 @@ test.describe('native WebMCP', () => {
   test('native browser tools read, search and persist a first custom bookmark', async ({ page }) => {
     await page.goto('/')
     await ready(page)
-    const empty = await call(page, 'list_bookmarks')
-    expect(empty).toMatchObject({ ok: true, catalog: null })
-    expect(empty.revision).toMatch(/^[a-f0-9]{64}$/)
+    const starter = await call(page, 'list_bookmarks')
+    expect(starter.ok).toBe(true)
+    expect(starter.catalog.map(category => category.enName)).toEqual(['Everyday', 'Development', 'Design'])
+    expect(starter.revision).toMatch(/^[a-f0-9]{64}$/)
+    expect((await readBrowserState(page)).catalog).toBeNull()
+    const builtIn = await call(page, 'search_bookmarks', { query: 'https://chatgpt.com/' })
+    expect(builtIn).toMatchObject({ ok: true, revision: starter.revision })
+    expect(builtIn.matches.some(({ site }) => site.url === 'https://chatgpt.com/')).toBe(true)
 
-    const added = await call(page, 'add_bookmark', addition(empty.revision))
+    const added = await call(page, 'add_bookmark', addition(starter.revision))
     expect(added.ok).toBe(true)
-    expect(added.revision).not.toBe(empty.revision)
+    expect(added.revision).not.toBe(starter.revision)
+    expect(added.catalog.slice(0, starter.catalog.length)).toEqual(starter.catalog)
+    await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Work', exact: true }).click()
     await expect(page.getByRole('link', { name: 'New bookmark', exact: true })).toHaveAttribute('href', 'https://new.example/path')
     const found = await call(page, 'search_bookmarks', { query: 'INBOX' })
-    expect(found.matches).toEqual([{ position: { category: 0, group: 0, site: 0 }, site: { id: added.catalog[0].groupList[0].siteList[0].id, name: 'New bookmark', url: 'https://new.example/path' } }])
+    const work = added.catalog[starter.catalog.length]
+    expect(found.matches).toEqual([{ position: { category: starter.catalog.length, group: 0, site: 0 }, site: work.groupList[0].siteList[0] }])
 
     await page.reload()
     await ready(page)
+    await page.getByRole('button', { name: 'Work', exact: true }).click()
     await expect(page.getByRole('link', { name: 'New bookmark', exact: true })).toBeVisible()
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(added.catalog)
+  })
+
+  test('the first tool write can move a default bookmark while keeping the full catalog', async ({ page }) => {
+    await page.goto('/')
+    await ready(page)
+    const starter = await call(page, 'list_bookmarks')
+    const search = await call(page, 'search_bookmarks', { query: 'https://www.cloudflare.com/' })
+    expect(search.matches).toHaveLength(1)
+    const [match] = search.matches
+    const moved = await call(page, 'organize_bookmarks', {
+      revision: search.revision, positions: [match.position], categoryName: 'Work', groupName: 'Cloud',
+    })
+    expect(moved.ok).toBe(true)
+    expect(moved.revision).not.toBe(starter.revision)
+    const urls = catalog => catalog.flatMap(category => category.groupList.flatMap(group => group.siteList.map(site => site.url))).sort()
+    expect(urls(moved.catalog)).toEqual(urls(starter.catalog))
+    expect(moved.catalog.at(-1).groupList[0].siteList).toEqual([match.site])
+    await page.getByRole('button', { name: 'Work', exact: true }).click()
+    await expect(page.getByRole('link', { name: 'Cloudflare', exact: true })).toHaveAttribute('href', new URL(match.site.url).href)
   })
 
   test('bookmark tools count Unicode characters at the title and category limits', async ({ page }) => {
@@ -191,7 +220,7 @@ test.describe('native WebMCP', () => {
 test('browsers without WebMCP keep the normal bookmark editor and storage', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(document, 'modelContext', { value: undefined }))
   await page.goto('/')
-  await writeBrowserState(page, { catalog: JSON.stringify(initial), settings: JSON.stringify({ catalogSource: 'custom' }) })
+  await writeBrowserState(page, { catalog: JSON.stringify(initial), settings: JSON.stringify({ locale: 'en' }) })
   await page.reload()
   await expect(page.getByRole('link', { name: 'First', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()

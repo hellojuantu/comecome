@@ -10,7 +10,7 @@ import { useSiteStore } from '@/stores/site'
 const settings = useSettingStore()
 const sites = useSiteStore()
 const { t, bookmarkLabel } = settings
-const base = computed(() => sites.customCatalog ?? [])
+const base = computed(() => sites.visibleData)
 const fileInput = ref<HTMLInputElement>()
 const review = shallowRef<BookmarkReview>()
 const source = ref<'import' | 'duplicates'>('import')
@@ -25,7 +25,7 @@ const emptyMessage = computed(() => ({
 const importButton = ref<HTMLButtonElement>()
 const duplicatesButton = ref<HTMLButtonElement>()
 const titleElement = ref<HTMLHeadingElement>()
-const personalCount = computed(() => base.value.reduce((total, category) =>
+const bookmarkCount = computed(() => base.value.reduce((total, category) =>
   total + category.groupList.reduce((count, group) => count + group.siteList.length, 0), 0))
 const status = ref('')
 const pending = ref(false)
@@ -101,7 +101,7 @@ async function apply() {
       return
     }
     reset()
-    status.value = t('已保存到自定义书签。', 'Saved to your custom bookmarks.')
+    status.value = t('书签已保存。', 'Bookmarks saved.')
   }
   catch {
     status.value = t('浏览器未能保存更改，请检查本机存储空间。', 'Your browser could not save the changes. Check the available storage.')
@@ -119,14 +119,14 @@ async function apply() {
         <h2>{{ t('导入书签', 'Import bookmarks') }}</h2>
       </header>
       <p class="tool-description">
-        {{ personalCount ? t(`已有 ${personalCount} 个自定义书签。`, `${personalCount} custom bookmark${personalCount === 1 ? '' : 's'}.`) : t('选择浏览器导出的书签 HTML 文件，即可导入到自定义书签。', 'Import a bookmark HTML file from your browser into your custom bookmarks.') }}
+        {{ bookmarkCount ? t(`已有 ${bookmarkCount} 个书签。`, `${bookmarkCount} bookmark${bookmarkCount === 1 ? '' : 's'}.`) : t('选择浏览器导出的书签 HTML 文件。', 'Import a bookmark HTML file from your browser.') }}
       </p>
       <div class="tool-actions">
         <button ref="importButton" class="tool-button primary" type="button" :disabled="pending" @click="fileInput?.click()">
           <span i-carbon:upload aria-hidden="true" />{{ t('选择 HTML 文件', 'Choose HTML file') }}
         </button>
         <input ref="fileInput" type="file" accept=".htm,.html,text/html" hidden @change="importHtml">
-        <button v-if="personalCount" ref="duplicatesButton" class="tool-button" type="button" :disabled="pending" @click="findDuplicates">
+        <button v-if="bookmarkCount" ref="duplicatesButton" class="tool-button" type="button" :disabled="pending" @click="findDuplicates">
           {{ t('查找重复书签', 'Find duplicates') }}
         </button>
       </div>

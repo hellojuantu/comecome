@@ -111,29 +111,21 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     }
   }
 
-  function customState(current: BrowserState, catalog: Category[], settings: Settings): BrowserState {
-    return {
-      ...current,
-      catalog: JSON.stringify(catalog),
-      settings: JSON.stringify({ ...settings, catalogSource: 'custom' }),
-    }
-  }
-
   function saveCustomCatalog(catalog: Category[], expectedRevision = revision.value) {
     return write((current) => {
       if (current.catalog !== expectedRevision)
         return { result: false }
-      const backup = localBackupSnapshot(current, 'manual')
-      return { result: true, next: customState(current, catalog, backup.settings) }
+      localBackupSnapshot(current, 'manual')
+      return { result: true, next: { ...current, catalog: JSON.stringify(catalog) } }
     })
   }
 
   function addQuickBookmark(site: Pick<Site, 'name' | 'url'>) {
     return write((current) => {
       const backup = localBackupSnapshot(current, 'manual')
-      const catalog = backup.data ?? []
+      const catalog = backup.data ?? copyBuiltInCatalog()
       const result = addQuickSite(catalog, site)
-      return { result, next: typeof result === 'number' ? customState(current, catalog, backup.settings) : undefined }
+      return { result, next: typeof result === 'number' ? { ...current, catalog: JSON.stringify(catalog) } : undefined }
     })
   }
 
@@ -148,11 +140,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write((current) => {
       const settings = readBackupSettings(storedSettings(current.settings))
       const next = normalizeSettings({ ...settings, ...changes })
-      const seedCustom = next.catalogSource === 'custom' && current.catalog === null
-      return {
-        result: undefined,
-        next: { ...current, catalog: seedCustom ? JSON.stringify(copyBuiltInCatalog()) : current.catalog, settings: JSON.stringify(next) },
-      }
+      return { result: undefined, next: { ...current, settings: JSON.stringify(next) } }
     })
   }
 
