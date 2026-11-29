@@ -63,6 +63,18 @@
 - Added catalog selection by display language, separate storage for the custom catalog, and an option to hide the home banner.
 - Shared the site tree decoder between legacy browser data and backups, derived theme state from saved preferences, and verified the build on Node.js 22.
 
+## UI fixture review
+
+A fixture earns a place here when a reviewer needs to interact with a state that is difficult to reach on demand. Each fixture uses synthetic inputs and the production component. The browser suites keep the assertions.
+
+| Priority | State a reviewer can inspect | Interaction and existing evidence |
+| --- | --- | --- |
+| Available | Drive connected, paused and disconnect confirmation | Run `npm run preview:drive` for isolated healthy and paused sessions. Check icon hover, arrow alignment, Retry, and both confirmation choices at desktop and mobile sizes. See [Drive preview](../drive-preview.md). |
+| Next | Bookmark HTML import with duplicate links, nested folders and a stale preview | Check the proposed changes, cancel once, then change the catalog in a second tab before applying. `bookmark-toolkit.spec.mjs` covers each outcome. |
+| Next | Model organization before sending and before applying suggestions | Switch a batch across the 50-item boundary, inspect what will be sent, and review a simulated response that moves, renames and tags a bookmark. `bookmark-toolkit.spec.mjs` also covers a provider change between preview and send. |
+| Useful for layout work | Mobile launcher with a long list of bookmark mentions | Enter `@`, navigate past the visible rows, select a bookmark, then try an unmatched query. `bookmark-mention-picker.spec.mjs` covers scrolling, keyboard selection and the empty result. |
+| Keep in the test suite | Aborted IndexedDB writes, conditional Drive uploads, SQLite revision conflicts and OAuth callbacks | Their important outcomes are the persisted bytes, revision or request count. Browser and API tests assert those outcomes directly. |
+
 ## Open work
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
