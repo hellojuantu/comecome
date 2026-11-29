@@ -37,6 +37,8 @@ const connectLabel = computed(() => {
     return t('检查云端备份', 'Review cloud backup')
   if (drive.phase === 'reconnect')
     return t('重新连接 Google Drive', 'Reconnect Google Drive')
+  if (settingStore.driveUsed)
+    return t('继续备份到 Google Drive', 'Resume Google Drive backup')
   return t('连接 Google Drive', 'Connect Google Drive')
 })
 

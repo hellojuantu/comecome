@@ -31,7 +31,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     return writeBackup(catalog, settings)
   }
 
-  function disconnect() {
+  function clearSession() {
     session = undefined
     expiredFile = undefined
     notifyProblem = undefined
@@ -113,18 +113,31 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
         const sameFile = remote.id === expiredFile?.id && remote.etag === expiredFile.etag
         if (!sameFile && savedJson !== await snapshot()) {
           if (!confirmRestore(backup)) {
-            disconnect()
+            clearSession()
             return
           }
           await site.restoreSavedState(backup.data ?? undefined, backup.settings)
         }
       }
+      if (!preferences.driveUsed)
+        await preferences.rememberDrive(true)
       expiredFile = undefined
       session = { token, remote, savedJson }
       await save()
     }
     catch (error) {
       fail(error)
+    }
+  }
+
+  async function disconnect() {
+    const notify = notifyProblem
+    clearSession()
+    try {
+      await preferences.rememberDrive(false)
+    }
+    catch {
+      notify?.('storage')
     }
   }
 

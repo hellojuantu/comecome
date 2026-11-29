@@ -40,6 +40,8 @@ export const useSettingStore = defineStore('setting', () => {
   const isWhiteTheme = computed(() => saved.settings.theme === 'MoonWhite')
 
   return {
+    driveUsed: computed(() => saved.driveUsed),
+    rememberDrive: saved.rememberDrive,
     isWhiteTheme,
     theme,
     isSetting,

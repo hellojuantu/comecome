@@ -90,8 +90,8 @@ const defaults: Settings = {
   iconStyle: 'Plain',
   siteStyle: 'auto',
   catalogSource: 'global',
-  locale: 'auto',
   defaultProvider: 'chatgpt',
+  locale: 'auto',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
