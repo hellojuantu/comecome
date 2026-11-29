@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { driveProblems } from '../drive-messages'
+import DriveDisconnectButton from './DriveDisconnectButton.vue'
 import { useSettingStore } from '@/stores/setting'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { driveConfigured, offlineDrive } from '@/utils/google-drive'
@@ -66,21 +67,16 @@ const syncStatus = computed(() => {
       <button v-else-if="drive.phase === 'retry'" type="button" :title="problemTitle" @click="drive.retry">
         {{ t('重试同步', 'Retry sync') }}
       </button>
-      <button
-        v-if="drive.phase === 'connected' || drive.phase === 'saving' || drive.phase === 'retry' || (drive.phase === 'reconnect' && settings.driveUsed)"
-        type="button" class="disconnect" :disabled="drive.phase === 'saving'" :title="syncStatus" @click="drive.disconnect"
-      >
-        {{ drive.phase === 'saving' ? t('正在同步…', 'Syncing…') : t('断开', 'Disconnect') }}
+      <button v-else-if="drive.phase === 'saving'" type="button" disabled>
+        {{ t('正在同步…', 'Syncing…') }}
       </button>
+      <DriveDisconnectButton v-else :title="syncStatus" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.preference-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.preference-actions .disconnect:not(:only-child) { background-color: transparent; color: var(--text-c-1); }
-.preference-actions .disconnect:not(:only-child):is(:hover, :focus-visible) { color: var(--text-c); }
 @container (max-width: 21rem) {
-  .preference-row[role="group"] { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .preference-row[role="group"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 </style>

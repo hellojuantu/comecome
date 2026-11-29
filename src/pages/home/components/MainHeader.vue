@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { NPopover } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { driveProblems } from '../drive-messages'
+import DriveDisconnectButton from './DriveDisconnectButton.vue'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
 
@@ -73,6 +74,7 @@ const canReconnect = computed(() => drive.problem === 'auth' || drive.problem ==
         <RouterLink v-else-if="drive.phase === 'reconnect'" to="/setting" @click="showDetails = false">
           {{ t('查看同步设置', 'Open sync settings') }}
         </RouterLink>
+        <DriveDisconnectButton v-if="settingStore.driveUsed && (drive.phase === 'disconnected' || drive.phase === 'reconnect' || drive.phase === 'retry')" />
       </div>
     </NPopover>
     <RouterLink
@@ -105,7 +107,7 @@ const canReconnect = computed(() => drive.problem === 'auth' || drive.problem ==
 }
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
-.backup-detail { display: grid; gap: 4px; }
+.backup-detail { display: grid; gap: 4px; max-width: min(24rem, 70vw); }
 .backup-detail > button, .backup-detail > a {
   justify-self: start;
   padding: 4px 0;
