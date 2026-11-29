@@ -62,6 +62,8 @@ npm run check:browser
 npm run check:browser -- --browser=webkit
 ```
 
+Set `C2TAB_TEST_PORT` to a different port in each worktree when running browser suites in parallel. The default is 4173.
+
 The README screenshots use a fixed clock and English locale. The homepage connects to a simulated Google Drive account. With Docker running, use `npm run screenshots:update` to capture both from a production build. CI runs `npm run check:screenshots` with the same Chromium image.
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.
