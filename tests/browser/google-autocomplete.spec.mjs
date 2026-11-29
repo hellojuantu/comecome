@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 const googleSuggestions = 'https://www.google.com/complete/search?*'
 
@@ -12,7 +13,7 @@ async function returnSuggestions(route, suggestions) {
   })
 }
 
-test('Google autocomplete works without a preference and submits to ChatGPT', async ({ page }) => {
+test('Google autocomplete works even if saved data asks to turn it off', async ({ page }) => {
   const requests = []
   await page.route(googleSuggestions, async (route) => {
     requests.push(route.request())
@@ -20,8 +21,9 @@ test('Google autocomplete works without a preference and submits to ChatGPT', as
   })
   await page.route('https://chatgpt.com/**', route => route.fulfill({ body: 'Destination' }))
   await page.goto('/')
+  await writeBrowserState(page, { settings: JSON.stringify({ googleAutocomplete: false }) })
 
-  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.goto('/setting')
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   await expect(page.getByText('Google autocomplete', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
