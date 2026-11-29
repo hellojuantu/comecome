@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import { startTestCompanion } from '../support/http-server.mjs'
-import { readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
+import { failNextStorageWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 import { stubDrive } from './support/google-drive.mjs'
 
 const clientId = 'drive-tests.apps.googleusercontent.com'
@@ -207,6 +207,50 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   expect(drive.uploads).toEqual(['POST'])
 })
 
+for (const [cloud, local] of [
+  ['committed', 'EarlySpring'], ['committed', 'MoonWhite'], ['committed', 'VastOcean'],
+  ['external', 'VastOcean'], ['uncommitted', 'VastOcean'],
+]) {
+  test(`retry after a lost PUT response with ${cloud} cloud data and local ${local}`, async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    await createBackup(page, driveOrigin)
+    const before = (await readBrowserState(page)).driveRevision
+    await context.route('https://www.googleapis.com/upload/**', async (route) => {
+      if (cloud !== 'uncommitted') {
+        drive.backup = route.request().postDataJSON()
+        drive.version++
+      }
+      await route.abort('failed')
+    }, { times: 1 })
+    const theme = page.getByLabel('Theme palette')
+    await theme.selectOption('EarlySpring')
+    const retry = driveButton(page, 'Retry backup')
+    await expect(retry).toBeVisible()
+    if (local !== 'EarlySpring')
+      await theme.selectOption(local)
+    await expect.poll(async () => JSON.parse((await readBrowserState(page)).settings).theme).toBe(local)
+    if (cloud === 'external') {
+      drive.backup.settings.theme = 'EndlessDesert'
+      drive.version++
+    }
+    const beforeRetry = `"v${drive.version}"`
+    await retry.click()
+    if (cloud === 'external') {
+      await expect(driveButton(page, 'Review cloud backup')).toBeVisible()
+      expect(drive.backup.settings.theme).toBe('EndlessDesert')
+      expect((await readBrowserState(page)).driveRevision).toEqual(before)
+      expect(drive.putAttempts).toEqual([before.etag])
+    }
+    else {
+      await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^(Backed up ·|Connected\. Your backup is up to date)/)
+      expect(drive.backup.settings.theme).toBe(local)
+      expect((await readBrowserState(page)).driveRevision.etag).toBe(`"v${drive.version}"`)
+      expect(drive.putAttempts).toEqual(local === 'EarlySpring' ? [before.etag] : [before.etag, beforeRetry])
+    }
+    expect(JSON.parse((await readBrowserState(page)).settings).theme).toBe(local)
+  })
+}
+
 persistentTest.describe('persistent Drive backup', () => {
   async function authorizeDevice(context) {
     const device = { authorized: false, consents: 0, tokens: 0 }
@@ -239,11 +283,13 @@ persistentTest.describe('persistent Drive backup', () => {
     const tomorrow = await context.newPage()
     const start = new Date('2030-01-02T12:00:00Z')
     await tomorrow.clock.setFixedTime(start)
+    const requestsBeforeReload = drive.requests
     await tomorrow.goto(driveOrigin)
     await tomorrow.getByRole('button', { name: 'Backed up', exact: true }).click()
     await expect(tomorrow.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', drive.modifiedDate)
     expect(device.consents).toBe(1)
     expect(drive.uploads).toEqual(['POST'])
+    expect(drive.requests - requestsBeforeReload).toBe(1)
     const tokens = device.tokens
     await tomorrow.clock.setFixedTime(new Date(start.getTime() + 86400000))
     await tomorrow.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -271,6 +317,70 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(device.tokens).toBe(afterDisconnect)
     expect(drive.uploads).toEqual(['POST', 'PUT', 'PUT', 'PUT'])
   })
+
+  persistentTest('legacy receipts download once and preserve the last backup time', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const { driveRevision } = await readBrowserState(page)
+    const { id, etag, updatedAt } = driveRevision
+    await writeBrowserState(page, { driveRevision: { id, etag, updatedAt } })
+    const before = drive.requests
+    await page.goto(driveOrigin)
+    await expect(driveButton(page, 'Backed up')).toBeVisible()
+    expect(drive.requests - before).toBe(3)
+    expect((await readBrowserState(page)).driveRevision.updatedAt).toBe(updatedAt)
+    const afterMigration = drive.requests
+    await page.reload()
+    await expect(driveButton(page, 'Backed up')).toBeVisible()
+    expect(drive.requests - afterMigration).toBe(1)
+    expect(drive.uploads).toEqual(['POST'])
+  })
+
+  for (const cloud of ['unchanged', 'edited on another device', 'saved by another tab']) {
+    persistentTest(`retry after a failed local receipt with a backup ${cloud}`, async ({ page, context, driveOrigin }) => {
+      const drive = await stubDrive(context)
+      await authorizeDevice(context)
+      await createBackup(page, driveOrigin)
+      const before = (await readBrowserState(page)).driveRevision
+      await context.route('https://www.googleapis.com/upload/**', async (route) => {
+        await failNextStorageWrite(page)
+        await route.fallback()
+      }, { times: 1 })
+      await page.getByLabel('Theme palette').selectOption('EarlySpring')
+      const retry = driveButton(page, 'Retry backup')
+      await expect(retry).toBeVisible()
+      expect(drive.backup.settings.theme).toBe('EarlySpring')
+      if (cloud === 'saved by another tab') {
+        const other = await context.newPage()
+        await other.goto(`${driveOrigin}/setting`)
+        await expect(driveButton(other, 'Disconnect Google Drive')).toBeEnabled()
+        await other.getByLabel('Theme palette').selectOption('VastOcean')
+        await expect.poll(async () => (await readBrowserState(other)).driveRevision.etag).toBe('"v4"')
+        await retry.click()
+        await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
+        expect(drive.backup.settings.theme).toBe('VastOcean')
+        expect(JSON.parse((await readBrowserState(page)).settings).theme).toBe('VastOcean')
+        expect(drive.putAttempts).toEqual([before.etag, '"v3"'])
+        return
+      }
+      if (cloud === 'unchanged') {
+        await retry.click()
+        await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
+        expect((await readBrowserState(page)).driveRevision.etag).toBe(`"v${drive.version}"`)
+      }
+      else {
+        drive.backup.settings.theme = 'EndlessDesert'
+        drive.version++
+        await retry.click()
+        await expect(driveButton(page, 'Review cloud backup')).toBeVisible()
+        expect((await readBrowserState(page)).driveRevision).toEqual(before)
+        expect(drive.backup.settings.theme).toBe('EndlessDesert')
+      }
+      expect(drive.putAttempts).toEqual([before.etag])
+      expect(JSON.parse((await readBrowserState(page)).settings).theme).toBe('EarlySpring')
+    })
+  }
 
   persistentTest('a browser previously using temporary authorization requests offline consent only on click', async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context, existingBackup)
@@ -348,4 +458,105 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(drive.uploads).toEqual(['POST'])
     expect(device.consents).toBe(1)
   })
+
+  persistentTest('a returning tab uploads its current edit against a receipt advanced during reconnect', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const returning = await context.newPage()
+    const list = 'https://www.googleapis.com/drive/v2/files?**'
+    const release = Promise.withResolvers()
+    await context.route(list, async (route) => {
+      await release.promise
+      await route.fallback()
+    }, { times: 1 })
+    const listing = returning.waitForRequest(list)
+    await returning.goto(`${driveOrigin}/setting`)
+    await listing
+    await page.getByLabel('Theme palette').selectOption('EarlySpring')
+    await expect.poll(async () => (await readBrowserState(page)).driveRevision.etag).toBe('"v3"')
+    await page.close()
+    await returning.getByLabel('Theme palette').selectOption('VastOcean')
+    await expect.poll(async () => JSON.parse((await readBrowserState(returning)).settings).theme).toBe('VastOcean')
+    release.resolve()
+
+    await expect(driveButton(returning, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
+    expect(drive.backup.settings.theme).toBe('VastOcean')
+    expect((await readBrowserState(returning)).driveRevision.etag).toBe('"v4"')
+    expect(drive.putAttempts).toEqual(['"v2"', '"v3"'])
+  })
+
+  persistentTest('a receipt advanced during a media download lets a returning tab resume', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const { id, etag, updatedAt } = (await readBrowserState(page)).driveRevision
+    await writeBrowserState(page, { driveRevision: { id, etag, updatedAt } })
+
+    const returning = await context.newPage()
+    const media = '**/drive/v2/files/*?alt=media'
+    const release = Promise.withResolvers()
+    await context.route(media, async (route) => {
+      await release.promise
+      await route.fallback()
+    }, { times: 1 })
+    const downloading = returning.waitForRequest(media)
+    await returning.goto(`${driveOrigin}/setting`)
+    await downloading
+    try {
+      await page.getByLabel('Theme palette').selectOption('EarlySpring')
+      await expect.poll(async () => (await readBrowserState(page)).driveRevision.etag).toBe('"v3"')
+    }
+    finally {
+      release.resolve()
+    }
+
+    await expect(driveButton(returning, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
+    await expect(returning.getByLabel('Theme palette')).toHaveValue('EarlySpring')
+    expect(drive.backup.settings.theme).toBe('EarlySpring')
+    expect(drive.putAttempts).toEqual([etag])
+  })
+
+  for (const change of ['local bookmark', 'backed-up bookmark', 'external cloud edit']) {
+    persistentTest(`an open Restore dialog preserves a newer ${change}`, async ({ page, context, driveOrigin }) => {
+      const drive = await stubDrive(context, existingBackup)
+      const device = await authorizeDevice(context)
+      device.authorized = true
+      const other = await context.newPage()
+      await Promise.all([page.goto(`${driveOrigin}/setting`), other.goto(`${driveOrigin}/setting`)])
+      const pending = page.waitForEvent('dialog')
+      const connecting = driveButton(page).click()
+      const dialog = await pending
+      if (change === 'external cloud edit') {
+        drive.backup = structuredClone(existingBackup)
+        drive.backup.data[0].groupList[0].siteList[0].name = 'Edited on another device'
+        drive.version++
+      }
+      else {
+        if (change === 'backed-up bookmark') {
+          other.once('dialog', dialog => dialog.accept())
+          await driveButton(other).click()
+          await expect(driveButton(other, 'Disconnect Google Drive')).toBeEnabled()
+        }
+        await saveBookmarkFromHome(other)
+        if (change === 'backed-up bookmark')
+          await expect.poll(async () => (await readBrowserState(other)).driveRevision?.etag).toBe('"v2"')
+      }
+      const local = await readBrowserState(other)
+      const cloud = structuredClone(drive.backup)
+      await dialog.accept()
+      await connecting
+      await expect(driveButton(page, 'Review cloud backup').or(driveButton(page, 'Disconnect Google Drive')).first()).toBeVisible()
+
+      expect(await readBrowserState(other)).toEqual(local)
+      expect(drive.backup).toEqual(cloud)
+      expect(drive.putAttempts).toEqual(change === 'backed-up bookmark' ? ['"v1"'] : [])
+      if (change !== 'external cloud edit') {
+        await other.reload()
+        if (change === 'backed-up bookmark')
+          await other.getByRole('button', { name: 'Quick saves', exact: true }).click()
+        await expect(other.getByRole('link', { name: 'Local notes', exact: true })).toHaveAttribute('href', 'https://saved.example/')
+      }
+    })
+  }
 })

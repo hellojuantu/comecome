@@ -10,8 +10,13 @@ export async function stubDrive(context, backup) {
     requests: 0,
     changeDuringDownload: false,
     uploads: [],
+    putAttempts: [],
     uploadError: null,
   }
+  context.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().startsWith('https://www.googleapis.com/upload/'))
+      drive.putAttempts.push(request.headers()['if-match'])
+  })
   await context.route('https://accounts.google.com/gsi/client', route => route.fulfill({
     contentType: 'application/javascript',
     body: `window.google = { accounts: { oauth2: { initTokenClient(options) {
