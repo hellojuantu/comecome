@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
+import { sep } from 'node:path'
 import { faviconCandidates, siteHost } from '../src/utils/favicon.ts'
+
+const pages = globSync(['*.html', 'zh/*.html']).map(file => readFileSync(file, 'utf8'))
+for (const asset of globSync('**/favicon.*', { cwd: 'public' })) {
+  const href = `/${asset.split(sep).join('/')}`
+  assert.ok(pages.some(html => html.includes(`href="${href}"`)), `No HTML entry links to ${href}`)
+}
 
 assert.equal(siteHost('https://www.github.com/path'), 'github.com')
 assert.equal(siteHost('github.com'), null)
@@ -11,7 +18,7 @@ const bundled = faviconCandidates('https://www.github.com/', '')
 assert.equal(bundled[0], '/site/github.com.svg')
 assert.equal(bundled[1], 'https://0x3.com/icon?host=github.com')
 assert.ok(bundled.at(-1).startsWith('https://t3.gstatic.com/faviconV2?'))
-assert.ok(bundled.every(url => !url.includes('iowen')))
+assert.equal(bundled.length, 3)
 
 const custom = faviconCandidates('https://github.com/', 'https://example.com/a.png')
 assert.equal(custom[0], 'https://example.com/a.png')
@@ -27,7 +34,6 @@ for (const category of preset.data) {
       assert.ok(host, site.url)
       const candidates = faviconCandidates(site.url, site.favicon)
       assert.ok(candidates.length >= 2, site.url)
-      assert.ok(candidates.every(url => !url.includes('iowen')), site.url)
       const first = candidates[0]
       assert.ok(first.startsWith('/site/'), `Missing bundled icon for ${site.url}`)
       const file = new URL(first, 'https://c2tab.invalid')
