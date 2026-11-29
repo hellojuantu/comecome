@@ -15,7 +15,7 @@ const organize = {
       return toModelBookmark({
         id: id(item.id),
         title: label(item.title, MODEL_BOOKMARK_TITLE_LIMIT),
-        url: webUrl(item.url, MODEL_BOOKMARK_URL_LIMIT),
+        url: webUrl(label(item.url, MODEL_BOOKMARK_URL_LIMIT)),
       })
     })
     if (new Set(bookmarks.map(item => item.id)).size !== bookmarks.length)

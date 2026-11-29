@@ -60,7 +60,8 @@ export function readFields(input: unknown, required: string[]): Record<string, u
 }
 
 function readText(value: unknown, schema = textSchema): string {
-  if (typeof value !== 'string' || !value.trim() || value.length > schema.maxLength)
+  // JSON Schema maxLength counts Unicode code points.
+  if (typeof value !== 'string' || !value.trim() || [...value].length > schema.maxLength)
     throw new BookmarkToolError('invalid-input', 'Expected non-empty text within the field length limit.')
   return value.trim()
 }
