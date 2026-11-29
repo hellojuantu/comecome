@@ -1,12 +1,9 @@
-import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { test as base, expect } from '@playwright/test'
 import { normalizeSettings } from '../../src/domain/settings.ts'
-import { startTestCompanion } from '../support/http-server.mjs'
+import { startBuiltTestCompanion } from '../support/http-server.mjs'
 import { failNextStorageWrite, readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 import { stubDrive } from './support/google-drive.mjs'
 
@@ -18,12 +15,7 @@ function driveTests(offlineAuthorization) {
       const folder = await mkdtemp(join(tmpdir(), `c2tab-drive-${browserName}-`))
       let server
       try {
-        const root = join(folder, 'dist')
-        const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url))
-        await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', root, '--logLevel', 'error'], {
-          env: { ...process.env, VITE_GOOGLE_DRIVE_CLIENT_ID: clientId, VITE_GOOGLE_DRIVE_OFFLINE: String(offlineAuthorization) },
-        })
-        server = await startTestCompanion({ root, file: join(folder, 'catalog.sqlite') })
+        server = await startBuiltTestCompanion(folder, { clientId, offlineDrive: offlineAuthorization })
         await use(server.origin)
       }
       finally {
@@ -566,6 +558,101 @@ persistentTest.describe('persistent Drive backup', () => {
     })
     return device
   }
+
+  async function pauseFromHome(page) {
+    await driveButton(page, 'Synced').click()
+    const details = page.getByRole('group', { name: 'Google Drive', exact: true })
+    await expect(details.getByRole('button')).toHaveText(['Pause syncing'])
+    await details.getByRole('button', { name: 'Pause syncing' }).click()
+    await expect(details.getByRole('button')).toHaveText(['Resume syncing'])
+  }
+
+  persistentTest('manual pause survives a reload and a second tab, then merges offline bookmarks with a cloud deletion', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context, existingBackup)
+    const device = await authorizeDevice(context)
+    await connectDevice(page, driveOrigin)
+    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+    const peer = await context.newPage()
+    await peer.goto(driveOrigin)
+    await expect(driveButton(peer, 'Synced')).toBeVisible()
+    const before = await readBrowserState(page)
+    await pauseFromHome(page)
+    await expect(driveButton(peer, 'Sync paused')).toBeVisible()
+    const requests = drive.requests
+    const tokens = device.tokens
+
+    await page.reload()
+    await expect(driveButton(page, 'Sync paused')).toBeVisible()
+    await peer.clock.install()
+    await peer.reload()
+    await expect(driveButton(peer, 'Sync paused')).toBeVisible()
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'Google Drive sync' }).getByRole('button')).toHaveText(['Disconnect'])
+    await saveBookmarkFromHome(page, 'Written while paused', 'https://paused.example/')
+    drive.backup.data[0].groupList[0].siteList = []
+    drive.version++
+    await peer.evaluate(() => {
+      window.dispatchEvent(new Event('online'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await peer.clock.fastForward(61000)
+    await expect(driveButton(peer, 'Sync paused')).toBeVisible()
+    expect(drive.requests).toBe(requests)
+    expect(device.tokens).toBe(tokens)
+    expect(device.authorized).toBe(true)
+    expect(drive.uploads).toEqual([])
+    expect((await readBrowserState(page)).driveRevision).toEqual(before.driveRevision)
+
+    await (await openRecoveryAction(page)).click()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    const merged = await readBrowserState(page)
+    expect(drive.backup.data.flatMap(category => category.groupList.flatMap(group => group.siteList.map(site => site.name)))).toEqual(['Written while paused'])
+    expect(JSON.parse(merged.catalog)).toEqual(drive.backup.data)
+    expect(merged.driveRevision.id).toBe(before.driveRevision.id)
+    expect(merged.driveClient).toBe(before.driveClient)
+    expect(device.consents).toBe(1)
+    expect(drive.uploads).toEqual(['PUT'])
+    await peer.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(driveButton(peer, 'Synced')).toBeVisible()
+  })
+
+  persistentTest('manual pause during another tab’s upload preserves the pending write and a later local revert', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context, existingBackup)
+    await authorizeDevice(context)
+    await connectDevice(page, driveOrigin)
+    const peer = await context.newPage()
+    await peer.goto(driveOrigin)
+    await expect(driveButton(peer, 'Synced')).toBeVisible()
+    const received = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    await context.route('https://www.googleapis.com/upload/**', async (route) => {
+      received.resolve()
+      await release.promise
+      await route.fallback()
+    }, { times: 1 })
+    try {
+      await page.getByLabel('Theme palette').selectOption('EarlySpring')
+      await received.promise
+      const pending = (await readBrowserState(page)).drivePending
+      expect(pending).toBeTruthy()
+      await pauseFromHome(peer)
+      await page.getByLabel('Theme palette').selectOption('VastOcean')
+      release.resolve()
+      await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
+      const after = await readBrowserState(peer)
+      expect(after.drivePending).toEqual(pending)
+      expect(JSON.parse(after.settings).theme).toBe('VastOcean')
+      await peer.reload()
+      await (await openRecoveryAction(peer)).click()
+      await expect(driveButton(peer, 'Synced')).toBeVisible()
+      expect(drive.backup.settings.theme).toBe('VastOcean')
+      expect((await readBrowserState(peer)).drivePending).toBeNull()
+      expect(drive.uploads).toEqual(['PUT', 'PUT'])
+    }
+    finally {
+      release.resolve()
+    }
+  })
 
   persistentTest('opening the homepage next day resumes automatically and renews before later saves', async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context)
