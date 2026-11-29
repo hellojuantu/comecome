@@ -2,6 +2,11 @@
 
 ## Completed
 
+- Trace exports, commands and local edits to their committed IndexedDB reads. Distinguish a damaged value from a missing value before creating a file, returning a tool result or saving an edit.
+- Keep suggested model group membership and published MCP input limits in their domain owners. Exercise both public transports, including supplementary Unicode characters.
+- Move the sortable renderer and drag lifecycle into the editor. Preserve per-list rendering identity for repeated bookmark IDs.
+- Include Pages Functions and declaration modules in the dependency checks. Export the same graph for review and allow separate worktrees to run browser suites on distinct ports.
+
 - Share bookmark tool queries, edits and schemas between the browser and the companion. Each adapter still owns its authorization, storage and revision checks.
 - Consolidate Drive reconciliation at the shared snapshot boundary and verify automatic merge, conditional writes and recovery across devices.
 
@@ -57,6 +62,8 @@
 - Shared the site tree decoder between legacy browser data and backups, derived theme state from saved preferences, and verified the build on Node.js 22.
 
 ## Open work
+
+- Product decision for a device with a previously published, whole-file Google Drive backup. Its local bookmarks and settings open independently. The two-way sync reader requires a write journal in the remote file. Adopting the old file or starting a new remote file needs an explicit retention decision. The startup fix leaves the remote file intact.
 
 - Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.

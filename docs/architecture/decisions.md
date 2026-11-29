@@ -56,7 +56,7 @@ The `setting` Pinia store exposes saved preferences from `saved-state`. It deriv
 
 ## Drag delay
 
-Dragging starts immediately on screens at least 640 pixels wide. Narrower screens use a 100-millisecond delay. Only the drag handler needs this breakpoint, so the media query lives there.
+Dragging starts immediately on screens at least 640 pixels wide. Narrower screens use a 100-millisecond delay. The bookmark editor owns this media query, the sortable renderer and the drag lifecycle. Each list supplies its handle, grouping and reorder behavior.
 
 ## Color mode
 
@@ -139,7 +139,7 @@ The dialog store fills in a site's name, link, icon, and background color when e
 ## Catalogs, editing, and appearance
 
 - The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The custom catalog survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
-- The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
+- The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering updates the draft and the editor commits it after the drag ends. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
 - The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Storage, backups, and shared catalogs retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
 - The preferences page saves each selection as a field update. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
 - The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
@@ -155,3 +155,13 @@ When two devices assign different values to one field, use the current cloud val
 The order of existing siblings belongs to their folder. A single-device reorder survives. If both devices reorder the same folder, the saved cloud order wins, with new entries from either device retained. This keeps ordering linear in the number of children.
 
 A lost HTTP response can mean Drive accepted a conditional write. The private file carries the most recent opaque operation ID for each writer so its browser can recognize that write even after another device edits the file. The public JSON export contains only bookmarks and preferences. If the previously connected file disappears or is replaced, sync pauses with local data intact. An explicit reconnect uses the ordinary first-connection merge.
+
+## Saved-state reads at write boundaries
+
+The homepage can render a default presentation if stored JSON is malformed. A command that exports data, modifies an existing value or publishes a catalog must distinguish a missing value from an unreadable value. The saved-state store makes that decision from a committed record. Quick Add checks the current catalog inside the write transaction. A preference change can initialize a catalog only when the stored catalog is absent. An explicit restore replaces the selected data.
+
+Manual backup files allow partial preferences and repeated bookmark IDs. Drive snapshots have fully specified preferences and unique identities for three-way merging. Both formats share the bookmark and preference validators. The manual backup UI receives only the public backup fields. Readers requesting only a catalog can still work when unrelated preferences are damaged.
+
+## Model and tool input contracts
+
+The model provider returns group assignments and the browser receives a companion HTTP response. Each adapter decodes its own envelope. The domain checks names, membership and complete coverage of the selected items for both. The public MCP tool schemas supply input field names and limits to both transports. Bookmark text limits count Unicode code points. The separate model transfer limit measures the UTF-8 size of the serialized request.
