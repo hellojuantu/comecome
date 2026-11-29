@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
 import type { Backup } from '@/domain/backup'
-import { prepareSyncCatalog } from '@/domain/backup'
+import { decodeSyncSnapshot, prepareSyncCatalog } from '@/domain/backup'
 import type { DriveBackup } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -24,9 +24,18 @@ export async function readSavedState() {
   return { record, catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
 }
 
+// A damaged stored value cannot be interpreted as a local deletion or a reset to defaults.
+export function localSyncSnapshot(record: BrowserState): Backup {
+  const data = record.catalog === null ? null : parseStoredJson<unknown>(record.catalog)
+  if (data === null && record.catalog !== null)
+    throw new Error('Invalid stored catalog')
+  const settings = record.settings === null ? normalizeSettings() : parseStoredJson<unknown>(record.settings)
+  return decodeSyncSnapshot({ version: 2, data, settings })
+}
+
 export function matchesSnapshot(current: BrowserState, expected: BrowserState) {
   return current.catalog === expected.catalog && current.settings === expected.settings
-    && Boolean(current.driveUsed) === Boolean(expected.driveUsed)
+    && current.driveStatus === expected.driveStatus && current.driveClient === expected.driveClient
     && sameDriveRevision(current.driveRevision, expected.driveRevision)
     && current.drivePending?.writeId === expected.drivePending?.writeId
 }
@@ -66,7 +75,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
       const committed = await changeBrowserState((current) => {
         const mutation = change(current)
         const next = mutation.next
-        if (next?.catalog && (next.driveUsed ?? current.driveUsed) && (!current.driveUsed || next.catalog !== current.catalog)) {
+        if (next?.catalog && next.driveStatus === 'enabled' && (current.driveStatus !== 'enabled' || next.catalog !== current.catalog)) {
           const catalog = decodeCatalog(next.catalog)
           if (!catalog)
             throw new Error('Invalid catalog for synchronization')
@@ -87,6 +96,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
 
   function customState(catalog: Category[], current: BrowserState): BrowserState {
     return {
+      ...current,
       catalog: JSON.stringify(catalog),
       settings: JSON.stringify({ ...decodeSettings(current.settings), catalogSource: 'custom' }),
     }
@@ -107,9 +117,9 @@ export const useSavedStateStore = defineStore('saved-state', () => {
   }
 
   function restoreSavedState(catalog: Category[] | undefined, preferences: Settings) {
-    return write(() => ({
+    return write(current => ({
       result: undefined,
-      next: { catalog: catalog ? JSON.stringify(catalog) : null, settings: JSON.stringify(normalizeSettings(preferences)) },
+      next: { ...current, catalog: catalog ? JSON.stringify(catalog) : null, settings: JSON.stringify(normalizeSettings(preferences)) },
     }))
   }
 
@@ -119,14 +129,14 @@ export const useSavedStateStore = defineStore('saved-state', () => {
       const seedCustom = next.catalogSource === 'custom' && decodeCatalog(current.catalog) === undefined
       return {
         result: undefined,
-        next: { catalog: seedCustom ? JSON.stringify(copyBuiltInCatalog()) : current.catalog, settings: JSON.stringify(next) },
+        next: { ...current, catalog: seedCustom ? JSON.stringify(copyBuiltInCatalog()) : current.catalog, settings: JSON.stringify(next) },
       }
     })
   }
 
   function prepareUpload(expected: BrowserState, pending: PendingUpload) {
     return write((current) => {
-      if (!matchesSnapshot(current, expected))
+      if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
         return { result: undefined }
       if (current.drivePending?.writeId === pending.writeId)
         return { result: current }
@@ -137,7 +147,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
 
   function completeSync(expected: BrowserState, backup: Backup, file: DriveBackup | null) {
     return write((current) => {
-      if (!matchesSnapshot(current, expected))
+      if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
         return { result: false }
       const catalog = backup.data === null ? null : JSON.stringify(backup.data)
       const settings = JSON.stringify(backup.settings)
@@ -148,19 +158,27 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function enableDrive() {
-    return write(current => (current.driveUsed && current.driveClient)
-      ? { result: undefined }
-      : { result: undefined, next: { ...current, driveUsed: true, driveClient: current.driveClient ?? crypto.randomUUID() } })
-  }
-
-  function disconnectDrive(expected?: BrowserState) {
+  function enableDrive(allowRebind: boolean) {
     return write((current) => {
-      if (expected && !matchesSnapshot(current, expected))
+      if (current.driveStatus === 'enabled')
+        return { result: true }
+      if (current.driveStatus === 'file-changed' && !allowRebind)
         return { result: false }
-      return { result: true, next: { ...current, driveUsed: false, driveRevision: null, drivePending: null } }
+      return { result: true, next: { ...current, driveStatus: 'enabled', driveClient: current.driveClient ?? crypto.randomUUID(), driveRevision: null, drivePending: null } }
     })
   }
 
-  return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), prepareUpload, completeSync, enableDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
+  function pauseDrive(expected: BrowserState) {
+    return write((current) => {
+      if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
+        return { result: false }
+      return { result: true, next: { ...current, driveStatus: 'file-changed' } }
+    })
+  }
+
+  function disconnectDrive() {
+    return write(({ catalog, settings, driveClient }) => ({ result: undefined, next: { catalog, settings, driveClient } }))
+  }
+
+  return { driveRevision: computed(() => record.value.driveRevision), driveStatus: computed(() => record.value.driveStatus), prepareUpload, completeSync, enableDrive, pauseDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
 })

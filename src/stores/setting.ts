@@ -47,7 +47,7 @@ export const useSettingStore = defineStore('setting', () => {
 
   return {
     driveCallback,
-    driveUsed: computed(() => saved.driveUsed),
+    driveUsed: computed(() => saved.driveStatus !== undefined),
     isWhiteTheme,
     theme,
     isSetting,

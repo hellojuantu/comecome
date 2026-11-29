@@ -83,6 +83,20 @@ async function sessionRequest(action: 'token' | 'disconnect') {
   return response
 }
 
+const authorizationIntent = 'c2tab-drive-authorization'
+
+export function beginDriveAuthorization(rebind: boolean) {
+  sessionStorage.setItem(authorizationIntent, rebind ? 'rebind' : 'connect')
+  window.location.assign('/api/drive/connect')
+}
+
+// A redirect authorizes only its originating tab's next visit, including a cancelled visit.
+export function takeDriveAuthorizationIntent() {
+  const intent = sessionStorage.getItem(authorizationIntent)
+  sessionStorage.removeItem(authorizationIntent)
+  return new URLSearchParams(window.location.search).get('drive') === 'connected' ? intent : null
+}
+
 export async function endDriveSession() {
   await sessionRequest('disconnect')
 }
@@ -109,22 +123,6 @@ export interface DriveBackup {
   etag: string
   json: string
   updatedAt?: number
-}
-
-// Other devices carry these stamps forward, so a writer can identify its accepted PUT
-// even when a later revision is already visible after a lost response.
-export function readDriveWrites(json: string): Record<string, string> | undefined {
-  const { syncWrites } = JSON.parse(json)
-  if (syncWrites === undefined)
-    return undefined
-  if (!syncWrites || typeof syncWrites !== 'object' || Array.isArray(syncWrites)
-    || Object.values(syncWrites).some(value => typeof value !== 'string'))
-    throw new DriveError('invalid')
-  return syncWrites
-}
-
-export function withDriveWrites(json: string, syncWrites: Record<string, string>): string {
-  return JSON.stringify({ ...JSON.parse(json), syncWrites })
 }
 
 async function request(token: string, url: URL | string, options: RequestInit = {}) {
@@ -155,7 +153,9 @@ function metadata(item: { id?: unknown; etag?: unknown; modifiedDate?: unknown }
 
 // Drive allows multiple files with the same name. All clients choose the same oldest file,
 // including when two devices create the empty synchronization file at the same time.
-export async function readDriveBackup(token: string, cached?: DriveBackup) {
+type DriveFile = { kind: 'file-changed' } | { kind: 'empty' } | { kind: 'current'; file: DriveBackup }
+
+export async function readDriveBackup(token: string, known: Pick<DriveBackup, 'id'> | DriveBackup | null): Promise<DriveFile> {
   const url = new URL(files)
   url.search = new URLSearchParams({
     spaces: 'appDataFolder',
@@ -175,34 +175,38 @@ export async function readDriveBackup(token: string, cached?: DriveBackup) {
       candidates.push({ ...metadata(item), created: typeof item.createdDate === 'string' ? item.createdDate : '' })
     page = list.nextPageToken
   } while (page)
-  candidates.sort((a, b) => a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  candidates.sort((a, b) => {
+    if (a.created !== b.created)
+      return a.created < b.created ? -1 : 1
+    return a.id < b.id ? -1 : Number(a.id > b.id)
+  })
   const primary = candidates[0]
+  if (known && !candidates.some(item => item.id === known.id))
+    return { kind: 'file-changed' }
   if (!primary)
-    return { file: null, previousExists: false }
+    return { kind: 'empty' }
   const { id, etag } = primary
-  if (cached?.id === id && cached.etag === etag)
-    return { file: { ...cached, updatedAt: primary.updatedAt ?? cached.updatedAt }, previousExists: true }
+  if (known?.id === id && 'json' in known && known.etag === etag)
+    return { kind: 'current', file: { ...known, updatedAt: primary.updatedAt ?? known.updatedAt } }
 
   const file = `${files}/${encodeURIComponent(id)}`
   const json = await (await request(token, `${file}?alt=media`)).text()
   const after = metadata(await (await request(token, `${file}?${metadataFields}`)).json())
   if (id !== after.id || etag !== after.etag)
     throw new DriveError('conflict')
-  return { file: { ...after, json }, previousExists: candidates.some(item => item.id === cached?.id) }
+  return { kind: 'current', file: { ...after, json } }
 }
 
 // Creation publishes only the empty baseline. The caller re-lists before putting user data.
-export async function createDriveBackup(token: string, emptyJson: string): Promise<DriveBackup> {
+export async function createDriveBackup(token: string, emptyJson: string) {
   const boundary = `c2tab-${crypto.randomUUID()}`
   const info = JSON.stringify({ title: filename, mimeType: 'application/json', parents: [{ id: 'appDataFolder' }] })
   const body = [info, emptyJson].map(part => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${part}\r\n`).join('')
-  const response = await request(token, `${uploads}?uploadType=multipart&${metadataFields}`, {
+  await request(token, `${uploads}?uploadType=multipart&${metadataFields}`, {
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body: `${body}--${boundary}--\r\n`,
   })
-  const file = metadata(await response.json())
-  return { ...file, json: emptyJson, updatedAt: file.updatedAt ?? Date.now() }
 }
 
 export async function saveDriveBackup(token: string, json: string, previous: DriveBackup): Promise<DriveBackup> {

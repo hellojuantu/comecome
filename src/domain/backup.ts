@@ -24,8 +24,7 @@ function readImportedSettings(raw: Record<string, unknown>): Settings {
   return settings
 }
 
-function decodeBackup(json: string, readSettings: (raw: Record<string, unknown>) => Settings): Backup {
-  const raw: unknown = JSON.parse(json)
+function decodeBackup(raw: unknown, readSettings: (raw: Record<string, unknown>) => Settings): Backup {
   if (!isRecord(raw) || !isRecord(raw.settings) || raw.version !== 2)
     throw new Error('Invalid C2Tab backup')
 
@@ -37,7 +36,7 @@ function decodeBackup(json: string, readSettings: (raw: Record<string, unknown>)
 }
 
 export function readBackup(json: string): Backup {
-  return decodeBackup(json, readImportedSettings)
+  return decodeBackup(JSON.parse(json), readImportedSettings)
 }
 
 function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
@@ -59,11 +58,32 @@ function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
   return duplicates
 }
 
-export function readDriveSnapshot(json: string): Backup {
-  const backup = decodeBackup(json, readSyncSettings)
+export function decodeSyncSnapshot(raw: unknown): Backup {
+  const backup = decodeBackup(raw, readSyncSettings)
   if (backup.data && duplicateSyncRecords(backup.data).length)
     throw new Error('Drive sync requires unique IDs for each kind of bookmark record')
   return backup
+}
+
+export function readDriveSnapshot(json: string): Backup {
+  return decodeSyncSnapshot(JSON.parse(json))
+}
+
+export function readDriveFile(json: string) {
+  const raw: unknown = JSON.parse(json)
+  if (!isRecord(raw) || !isRecord(raw.syncWrites))
+    throw new Error('Invalid Drive write history')
+  const writes: Record<string, string> = Object.create(null)
+  for (const [writer, stamp] of Object.entries(raw.syncWrites)) {
+    if (!writer || typeof stamp !== 'string' || !stamp)
+      throw new Error('Invalid Drive write history')
+    writes[writer] = stamp
+  }
+  return { backup: decodeSyncSnapshot(raw), writes }
+}
+
+export function writeDriveFile(backup: Backup, syncWrites: Record<string, string>): string {
+  return JSON.stringify({ ...backup, syncWrites })
 }
 
 // Manual imports can repeat IDs. Assign each occurrence an identity when committing it to a synced catalog.

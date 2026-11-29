@@ -8,14 +8,26 @@ export interface PendingUpload {
   writeId: string
 }
 
-export interface BrowserState {
+interface LocalState {
   catalog: string | null
   settings: string | null
-  driveClient?: string
-  driveUsed?: boolean
-  driveRevision?: DriveBackup | null
-  drivePending?: PendingUpload | null
 }
+
+interface LinkedDrive {
+  driveStatus: 'enabled' | 'file-changed'
+  driveClient: string
+  driveRevision: DriveBackup | null
+  drivePending: PendingUpload | null
+}
+
+interface DisabledDrive {
+  driveStatus?: undefined
+  driveClient?: string
+  driveRevision?: never
+  drivePending?: never
+}
+
+export type BrowserState = LocalState & (LinkedDrive | DisabledDrive)
 
 type FileVersion = Pick<DriveBackup, 'id' | 'etag'> | null | undefined
 
@@ -41,40 +53,34 @@ function isStoredString(value: unknown): value is string | null {
   return value === null || typeof value === 'string'
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function isRevision(value: unknown): value is DriveBackup {
+  return isObject(value) && hasText(value.id) && hasText(value.etag) && hasText(value.json)
+    && (value.updatedAt === undefined || (typeof value.updatedAt === 'number' && Number.isFinite(new Date(value.updatedAt).getTime())))
+}
+
+function isPending(value: unknown): value is PendingUpload {
+  return isObject(value) && hasText(value.id) && hasText(value.etag) && hasText(value.writeId) && hasText(value.base) && hasText(value.local)
+}
+
 function readRecord(value: unknown): BrowserState {
   if (value === undefined)
     return { catalog: null, settings: null }
-  if (!value || typeof value !== 'object'
-    || !('catalog' in value) || !isStoredString(value.catalog)
-    || !('settings' in value) || !isStoredString(value.settings))
+  if (!isObject(value) || !isStoredString(value.catalog) || !isStoredString(value.settings))
     throw new Error('Invalid browser state')
-  const record: BrowserState = { catalog: value.catalog, settings: value.settings }
-  if ('driveClient' in value && typeof value.driveClient === 'string')
-    record.driveClient = value.driveClient
-  if ('driveUsed' in value && value.driveUsed === true)
-    record.driveUsed = true
-  if (record.driveUsed && 'driveRevision' in value) {
-    const revision = value.driveRevision
-    if (revision && typeof revision === 'object'
-      && 'id' in revision && typeof revision.id === 'string'
-      && 'etag' in revision && typeof revision.etag === 'string'
-      && 'json' in revision && typeof revision.json === 'string') {
-      record.driveRevision = { id: revision.id, etag: revision.etag, json: revision.json }
-      if ('updatedAt' in revision && typeof revision.updatedAt === 'number' && Number.isFinite(new Date(revision.updatedAt).getTime()))
-        record.driveRevision.updatedAt = revision.updatedAt
-    }
-  }
-  if (record.driveUsed && 'drivePending' in value) {
-    const pending = value.drivePending
-    if (pending && typeof pending === 'object'
-      && 'id' in pending && typeof pending.id === 'string'
-      && 'etag' in pending && typeof pending.etag === 'string'
-      && 'base' in pending && typeof pending.base === 'string'
-      && 'writeId' in pending && typeof pending.writeId === 'string'
-      && 'local' in pending && typeof pending.local === 'string')
-      record.drivePending = { id: pending.id, etag: pending.etag, base: pending.base, local: pending.local, writeId: pending.writeId }
-  }
-  return record
+  const { catalog, settings, driveStatus, driveClient, driveRevision, drivePending } = value
+  if ((driveStatus === 'enabled' || driveStatus === 'file-changed') && hasText(driveClient) && (driveRevision === null || isRevision(driveRevision)) && (drivePending === null || isPending(drivePending)))
+    return { catalog, settings, driveStatus, driveClient, driveRevision, drivePending }
+  if (driveStatus === undefined && (driveClient === undefined || hasText(driveClient)) && driveRevision === undefined && drivePending === undefined)
+    return { catalog, settings, driveClient }
+  throw new Error('Invalid stored Drive sync state')
 }
 
 async function transact<T>(
@@ -93,10 +99,8 @@ async function transact<T>(
         try {
           const current = readRecord(request.result)
           outcome = change(current)
-          if (outcome.next) {
-            outcome.next = { ...current, ...outcome.next }
+          if (outcome.next)
             store.put(outcome.next, 'current')
-          }
         }
         catch (error) {
           failure = error
