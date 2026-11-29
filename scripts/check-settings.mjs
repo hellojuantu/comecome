@@ -7,7 +7,7 @@ const factory = {
   locale: 'auto',
   defaultProvider: 'chatgpt',
   catalogSource: 'global',
-  openInNewTab: true,
+  openInNewTab: false,
   showBanner: true,
   iconStyle: 'Plain',
   siteStyle: 'auto',
@@ -22,13 +22,13 @@ const partial = normalizeSettings({ theme: 'EarlySpring' })
 assert.equal(partial.theme, 'EarlySpring')
 
 const updated = normalizeSettings({
-  ...factory, locale: 'en', catalogSource: 'global', openInNewTab: false, showBanner: false,
+  ...factory, locale: 'en', catalogSource: 'global', openInNewTab: true, showBanner: false,
 })
 assert.equal(updated.locale, 'en')
 assert.equal(updated.catalogSource, 'global')
-assert.equal(updated.openInNewTab, false)
+assert.equal(updated.openInNewTab, true)
 assert.equal(updated.showBanner, false)
-assert.deepEqual(normalizeSettings({ openInNewTab: 'false', showBanner: null }), factory)
+assert.deepEqual(normalizeSettings({ openInNewTab: 'true', showBanner: null }), factory)
 assert.deepEqual(normalizeSettings([]), factory)
 
 for (const defaultProvider of providers)

@@ -92,7 +92,7 @@ const defaults: Settings = {
   catalogSource: 'global',
   locale: 'auto',
   defaultProvider: 'chatgpt',
-  openInNewTab: true,
+  openInNewTab: false,
   showBanner: true,
 }
 

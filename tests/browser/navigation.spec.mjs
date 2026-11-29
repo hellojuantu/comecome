@@ -45,6 +45,25 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
+test('the home banner starts enabled and links follow the saved tab preference', async ({ page }) => {
+  await page.goto('/')
+  const bookmark = page.getByRole('link', { name: 'X', exact: true })
+  const banner = page.locator('.daily-bookmark')
+  await expect(bookmark).toHaveAttribute('target', '_self')
+  await expect(banner).toHaveAttribute('target', '_self')
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Show the home banner' })).toBeChecked()
+  const newTab = page.getByRole('switch', { name: 'Open links in a new tab' })
+  await expect(newTab).not.toBeChecked()
+  await newTab.check()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(bookmark).toHaveAttribute('target', '_blank')
+  await page.reload()
+  await expect(bookmark).toHaveAttribute('target', '_blank')
+  await expect(banner).toHaveAttribute('target', '_blank')
+})
+
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/setting')
@@ -53,13 +72,13 @@ test('preferences and bookmarks use the same save and cancel controls', async ({
   await expect(save).toBeInViewport({ ratio: 1 })
   const preferenceActions = await actions.boundingBox()
   const openInNewTab = page.getByRole('switch', { name: 'Open links in a new tab' })
-  await expect(openInNewTab).toBeChecked()
-  await openInNewTab.uncheck()
+  await expect(openInNewTab).not.toBeChecked()
+  await openInNewTab.check()
   await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
   await expect(page).toHaveURL('/')
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(openInNewTab).toBeChecked()
+  await expect(openInNewTab).not.toBeChecked()
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
   await expect(save).toBeInViewport({ ratio: 1 })
   expect(await actions.boundingBox()).toEqual(preferenceActions)
