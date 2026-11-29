@@ -488,13 +488,17 @@ test('two devices settle concurrent renames and keep genuine edits on either sid
   async function edit(device, title, newTitle) {
     await device.getByRole('button', { name: title, exact: true }).click()
     const dialog = device.getByRole('dialog', { name: 'Edit bookmark' })
+    const name = dialog.getByPlaceholder('Name', { exact: true })
+    await expect(name).toHaveValue(title)
+    await expect(dialog).toHaveCSS('opacity', '1')
     if (newTitle) {
-      await dialog.getByPlaceholder('Name', { exact: true }).fill(newTitle)
+      await name.fill(newTitle)
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
     }
     else {
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
     }
+    await expect(dialog).toBeHidden()
     await expect(device.getByRole('button', { name: title, exact: true })).toHaveCount(0)
   }
   try {
