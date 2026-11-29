@@ -85,16 +85,24 @@ async function sessionRequest(action: 'token' | 'disconnect') {
 
 const authorizationIntent = 'c2tab-drive-authorization'
 
-export function beginDriveAuthorization(rebind: boolean) {
-  sessionStorage.setItem(authorizationIntent, rebind ? 'rebind' : 'connect')
+export type DriveIntent = 'connect' | 'rebind' | `resume:${string}`
+
+function isDriveIntent(value: string | null): value is DriveIntent {
+  return value === 'connect' || value === 'rebind' || value?.startsWith('resume:') === true
+}
+
+export function beginDriveAuthorization(intent: DriveIntent) {
+  sessionStorage.setItem(authorizationIntent, intent)
   window.location.assign('/api/drive/connect')
 }
 
 // A redirect authorizes only its originating tab's next visit, including a cancelled visit.
-export function takeDriveAuthorizationIntent() {
+export function takeDriveAuthorizationIntent(): DriveIntent | null {
   const intent = sessionStorage.getItem(authorizationIntent)
   sessionStorage.removeItem(authorizationIntent)
-  return new URLSearchParams(window.location.search).get('drive') === 'connected' ? intent : null
+  if (new URLSearchParams(window.location.search).get('drive') !== 'connected')
+    return null
+  return isDriveIntent(intent) ? intent : null
 }
 
 export async function endDriveSession() {

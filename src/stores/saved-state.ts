@@ -4,7 +4,7 @@ import { changeBrowserState, readBrowserState, sameDriveRevision } from './brows
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
 import type { Backup, BackupFormat } from '@/domain/backup'
 import { decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
-import type { DriveBackup } from '@/utils/google-drive'
+import type { DriveBackup, DriveIntent } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
 import { normalizeSettings } from '@/domain/settings'
@@ -75,10 +75,15 @@ export const useSavedStateStore = defineStore('saved-state', () => {
   const settings = computed(() => decodeSettings(record.value.settings))
   let pendingWrites = 0
 
-  async function refresh() {
+  async function refresh(waitForWrites = false) {
     // An editor opened during a local save starts from the last committed snapshot.
-    if (!pendingWrites)
-      record.value = await readBrowserState()
+    const previous = record.value
+    if (pendingWrites && !waitForWrites)
+      return previous
+    const committed = await readBrowserState()
+    if (!pendingWrites && record.value === previous)
+      record.value = committed
+    return committed
   }
 
   async function write<T>(change: (current: BrowserState) => StateChange<T>): Promise<T> {
@@ -175,21 +180,36 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function enableDrive(allowRebind: boolean) {
+  const driveIntent = computed<DriveIntent>(() => {
+    const current = record.value
+    if (current.driveStatus === 'paused')
+      return `resume:${current.drivePauseId}`
+    return current.driveStatus === 'file-changed' ? 'rebind' : 'connect'
+  })
+
+  function enableDrive(intent: DriveIntent) {
     return write((current) => {
       if (current.driveStatus === 'enabled')
         return { result: true }
-      if (current.driveStatus === 'file-changed' && !allowRebind)
+      if (current.driveStatus === 'paused') {
+        const { drivePauseId, ...link } = current
+        return intent === `resume:${drivePauseId}` ? { result: true, next: { ...link, driveStatus: 'enabled' } } : { result: false }
+      }
+      if (intent !== (current.driveStatus === 'file-changed' ? 'rebind' : 'connect'))
         return { result: false }
       return { result: true, next: { ...current, driveStatus: 'enabled', driveClient: current.driveClient ?? crypto.randomUUID(), driveRevision: null, drivePending: null } }
     })
   }
 
-  function pauseDrive(expected: BrowserState) {
+  function pauseDrive(...pause: ['paused'] | ['file-changed', BrowserState]) {
+    const [status, expected] = pause
     return write((current) => {
-      if (current.driveStatus !== 'enabled' || !matchesSnapshot(current, expected))
+      if (current.driveStatus !== 'enabled' || (expected && !matchesSnapshot(current, expected)))
         return { result: false }
-      return { result: true, next: { ...current, driveStatus: 'file-changed' } }
+      const next: BrowserState = status === 'paused'
+        ? { ...current, driveStatus: status, drivePauseId: crypto.randomUUID() }
+        : { ...current, driveStatus: status }
+      return { result: true, next }
     })
   }
 
@@ -197,5 +217,5 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write(({ catalog, settings, driveClient }) => ({ result: undefined, next: { catalog, settings, driveClient } }))
   }
 
-  return { driveRevision: computed(() => record.value.driveRevision), driveStatus: computed(() => record.value.driveStatus), prepareUpload, completeSync, enableDrive, pauseDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
+  return { driveIntent, driveRevision: computed(() => record.value.driveRevision), driveStatus: computed(() => record.value.driveStatus), prepareUpload, completeSync, enableDrive, pauseDrive, disconnectDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
 })

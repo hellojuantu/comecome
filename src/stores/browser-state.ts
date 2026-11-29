@@ -14,7 +14,6 @@ interface LocalState {
 }
 
 interface LinkedDrive {
-  driveStatus: 'enabled' | 'file-changed'
   driveClient: string
   driveRevision: DriveBackup | null
   drivePending: PendingUpload | null
@@ -27,7 +26,12 @@ interface DisabledDrive {
   drivePending?: never
 }
 
-export type BrowserState = LocalState & (LinkedDrive | DisabledDrive)
+type DriveLink = LinkedDrive & (
+  { driveStatus: 'paused'; drivePauseId: string }
+  | { driveStatus: 'enabled' | 'file-changed' }
+)
+
+export type BrowserState = LocalState & (DriveLink | DisabledDrive)
 
 type FileVersion = Pick<DriveBackup, 'id' | 'etag'> | null | undefined
 
@@ -76,8 +80,13 @@ function readRecord(value: unknown): BrowserState {
   if (!isObject(value) || !isStoredString(value.catalog) || !isStoredString(value.settings))
     throw new Error('Invalid browser state')
   const { catalog, settings, driveStatus, driveClient, driveRevision, drivePending } = value
-  if ((driveStatus === 'enabled' || driveStatus === 'file-changed') && hasText(driveClient) && (driveRevision === null || isRevision(driveRevision)) && (drivePending === null || isPending(drivePending)))
-    return { catalog, settings, driveStatus, driveClient, driveRevision, drivePending }
+  if (hasText(driveClient) && (driveRevision === null || isRevision(driveRevision)) && (drivePending === null || isPending(drivePending))) {
+    const linked = { catalog, settings, driveClient, driveRevision, drivePending }
+    if (driveStatus === 'paused' && hasText(value.drivePauseId))
+      return { ...linked, driveStatus, drivePauseId: value.drivePauseId }
+    if (driveStatus === 'enabled' || driveStatus === 'file-changed')
+      return { ...linked, driveStatus }
+  }
   // An inactive connection can still have a receipt from a previous release.
   if (driveStatus === undefined && (driveClient === undefined || hasText(driveClient)) && drivePending === undefined)
     return { catalog, settings, driveClient }
