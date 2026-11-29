@@ -1,14 +1,12 @@
-import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { parseArgs, promisify } from 'node:util'
+import { parseArgs } from 'node:util'
 import { chromium, expect } from '@playwright/test'
 import { normalizeSettings } from '../../src/domain/settings.ts'
 import { readBrowserState } from '../browser/support/browser-state.mjs'
 import { stubDrive } from '../browser/support/google-drive.mjs'
-import { startTestCompanion } from '../support/http-server.mjs'
+import { startBuiltTestCompanion } from '../support/http-server.mjs'
 
 const { values } = parseArgs({ options: { narrow: { type: 'boolean' }, capture: { type: 'string' } } })
 const desktop = { width: 1280, height: 850 }
@@ -146,12 +144,7 @@ const folder = await mkdtemp(join(tmpdir(), 'c2tab-drive-preview-'))
 let server
 let browser
 try {
-  const root = join(folder, 'dist')
-  const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url))
-  await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', root, '--logLevel', 'error'], {
-    env: { ...process.env, VITE_GOOGLE_DRIVE_OFFLINE: 'true', VITE_GOOGLE_DRIVE_CLIENT_ID: '' },
-  })
-  server = await startTestCompanion({ root, file: join(folder, 'catalog.sqlite') })
+  server = await startBuiltTestCompanion(folder, { offlineDrive: true })
   browser = await chromium.launch({ headless: Boolean(values.capture) })
   if (values.capture) {
     await captureGallery(browser, server.origin, resolve(values.capture))

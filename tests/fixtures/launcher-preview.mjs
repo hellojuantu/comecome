@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium, expect } from '@playwright/test'
-import { startTestCompanion } from '../support/http-server.mjs'
+import { startBuiltTestCompanion } from '../support/http-server.mjs'
 
 const { values } = parseArgs({
   options: {
@@ -37,7 +37,7 @@ const directory = await mkdtemp(join(tmpdir(), 'c2tab-launcher-'))
 let browser
 let server
 try {
-  server = await startTestCompanion({ file: join(directory, 'catalog.sqlite') })
+  server = await startBuiltTestCompanion(directory)
   browser = await chromium.launch({ headless: Boolean(values.capture) })
   const pages = []
   const figures = []
