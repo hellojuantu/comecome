@@ -1,7 +1,7 @@
 import type { Settings } from '../types/setting'
 import type { Category } from '../types/site'
 import { normalizeSettings } from './settings.ts'
-import { readSiteTree } from './site-tree.ts'
+import { copySiteTree, createSiteIdAllocator, readSiteTree } from './site-tree.ts'
 
 export interface Backup {
   version: 2
@@ -10,7 +10,7 @@ export interface Backup {
 }
 
 export function writeBackup(custom: Category[] | undefined, settings: Settings): string {
-  return JSON.stringify({ version: 2, data: custom ?? null, settings } satisfies Backup)
+  return JSON.stringify(localDriveSnapshot(custom, settings))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -34,39 +34,51 @@ export function readBackup(json: string): Backup {
   return { version: 2, data, settings }
 }
 
-function duplicateSyncIds(data: Category[]) {
-  const levels = [data, data.flatMap(category => category.groupList), data.flatMap(category => category.groupList.flatMap(group => group.siteList))]
-  return levels.map((rows) => {
-    const seen = new Set<number>()
-    const duplicates = rows.filter((row) => {
-      if (seen.has(row.id))
-        return true
-      seen.add(row.id)
-      return false
-    })
-    return { seen, duplicates }
-  })
+function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
+  const seen = { category: new Set<number>(), group: new Set<number>(), site: new Set<number>() }
+  const duplicates: { id: number }[] = []
+  function check(ids: Set<number>, row: { id: number }) {
+    if (ids.has(row.id))
+      duplicates.push(row)
+    ids.add(row.id)
+  }
+  for (const category of catalog) {
+    check(seen.category, category)
+    for (const group of category.groupList) {
+      check(seen.group, group)
+      for (const site of group.siteList)
+        check(seen.site, site)
+    }
+  }
+  return duplicates
 }
 
 export function readDriveSnapshot(json: string): Backup {
   const backup = readBackup(json)
-  if (backup.data && duplicateSyncIds(backup.data).some(level => level.duplicates.length))
+  if (backup.data && duplicateSyncRecords(backup.data).length)
     throw new Error('Drive sync requires unique IDs for each kind of bookmark record')
   return backup
 }
 
+// Manual imports can repeat IDs. Assign each occurrence an identity when committing it to a synced catalog.
+export function prepareSyncCatalog(catalog: Category[]): Category[] {
+  if (!duplicateSyncRecords(catalog).length)
+    return catalog
+  const prepared = copySiteTree(catalog)
+  const allocate = createSiteIdAllocator(prepared)
+  for (const row of duplicateSyncRecords(prepared))
+    row.id = allocate()
+  return prepared
+}
+
 export function localDriveSnapshot(catalog: Category[] | undefined, settings: Settings): Backup {
-  const data = catalog ? structuredClone(catalog) : null
-  if (data) {
-    // An imported file can reuse numeric IDs. Name each occurrence once before it joins Drive.
-    for (const { duplicates, seen } of duplicateSyncIds(data)) {
-      let id = Number.MAX_SAFE_INTEGER
-      for (const record of duplicates) {
-        while (seen.has(id))
-          id--
-        record.id = id--
-      }
-    }
-  }
-  return { version: 2, data, settings }
+  return { version: 2, data: catalog ?? null, settings }
+}
+
+export function serializeDriveSnapshot(backup: Backup): string {
+  return JSON.stringify(backup, (_key, value: unknown) => {
+    if (!isRecord(value))
+      return value
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+  })
 }

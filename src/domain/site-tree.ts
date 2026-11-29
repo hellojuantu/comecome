@@ -3,6 +3,9 @@ import type { Category, Group, Site } from '../types/site'
 type NewRecord<T extends { id: number }> = Omit<T, 'id'> & { id?: number }
 type BookmarkFieldError = 'url' | 'favicon'
 
+// These destinations exist independently of which device first uses Quick Add or HTML import.
+export const builtInDestinationIds = { quickSaves: -1, quickLinks: -2, importedBookmarks: -3, unfiled: -4 } as const
+
 export function createSiteIdAllocator(categories: readonly Category[], children: { groupList?: Group[]; siteList?: Site[] } = {}) {
   const used = new Set<number>()
   const reserveSite = (site: Site) => used.add(site.id)
@@ -18,7 +21,11 @@ export function createSiteIdAllocator(categories: readonly Category[], children:
   children.siteList?.forEach(reserveSite)
 
   const words = new Uint32Array(2)
-  return () => {
+  return (preferred?: number) => {
+    if (preferred !== undefined && !used.has(preferred)) {
+      used.add(preferred)
+      return preferred
+    }
     let id: number
     do {
       crypto.getRandomValues(words)

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
+import { localDriveSnapshot, prepareSyncCatalog, readDriveSnapshot, serializeDriveSnapshot } from '../src/domain/backup.ts'
+import { normalizeSettings } from '../src/domain/settings.ts'
 import { addCategory, addGroup, addSite, deleteSite, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
 function sample() {
@@ -101,3 +103,23 @@ relativeIcon[0].groupList[0].siteList[0].favicon = 'icons/bookmark.png'
 assert.deepEqual(readSiteTree(relativeIcon), relativeIcon)
 relativeIcon[0].groupList[0].siteList[0].favicon = 'javascript:alert(1)'
 assert.equal(readSiteTree(relativeIcon), undefined)
+
+const inputCatalog = sample()
+const duplicate = { ...inputCatalog[0].groupList[0].siteList[0], url: 'https://distinct.example' }
+inputCatalog[0].groupList[0].siteList.push(duplicate)
+const sync = localDriveSnapshot(prepareSyncCatalog(inputCatalog), normalizeSettings())
+const syncedSites = sync.data[0].groupList[0].siteList
+assert.notEqual(syncedSites[0].id, syncedSites[1].id)
+assert.equal(syncedSites[1].url, duplicate.url)
+assert.equal(duplicate.id, syncedSites[0].id)
+assert.deepEqual(localDriveSnapshot(prepareSyncCatalog(sync.data), normalizeSettings()), sync)
+assert.throws(() => readDriveSnapshot(JSON.stringify({ ...sync, data: inputCatalog })))
+const reorderedKeys = JSON.parse(JSON.stringify(sync), (_, value) => {
+  if (value && typeof value === 'object' && !Array.isArray(value))
+    return Object.fromEntries(Object.entries(value).reverse())
+  return value
+})
+assert.equal(serializeDriveSnapshot(reorderedKeys), serializeDriveSnapshot(sync))
+assert.deepEqual(readDriveSnapshot(serializeDriveSnapshot(sync)), sync)
+assert.equal(prepareSyncCatalog(sync.data), sync.data)
+assert.notEqual(prepareSyncCatalog(inputCatalog)[0].groupList[0].siteList[1].id, syncedSites[1].id)

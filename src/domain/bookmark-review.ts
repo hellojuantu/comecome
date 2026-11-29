@@ -1,6 +1,6 @@
 import type { Category, Group, ModelSuggestion, Site } from '../types/site'
 import { toModelBookmark } from './model-bookmark'
-import { copySiteTree, createSiteIdAllocator } from './site-tree'
+import { builtInDestinationIds, copySiteTree, createSiteIdAllocator } from './site-tree'
 
 export interface ReviewRow {
   kind: 'add' | 'folder' | 'duplicate' | 'move' | 'rename' | 'tag'
@@ -56,7 +56,7 @@ export function previewImport(base: Category[], folders: BookmarkFolder[], label
   const allocate = createSiteIdAllocator(catalog)
   const changes: ReviewRow[] = []
   const category = catalog.find(item => item.name === importedCategory.name && item.enName === importedCategory.enName)
-    ?? { ...importedCategory, id: allocate(), groupList: [] }
+    ?? { ...importedCategory, id: allocate(builtInDestinationIds.importedBookmarks), groupList: [] }
   if (!catalog.includes(category))
     catalog.push(category)
 
@@ -81,7 +81,7 @@ export function previewImport(base: Category[], folders: BookmarkFolder[], label
       continue
     let group = takeImportGroup(available.get(key))
     if (!group) {
-      group = { id: allocate(), ...folderName, siteList: [] }
+      group = { id: allocate(folder.path.length ? undefined : builtInDestinationIds.unfiled), ...folderName, siteList: [] }
       category.groupList.push(group)
       changes.push({ kind: 'folder', title: label(group), detail: label(category) })
     }
