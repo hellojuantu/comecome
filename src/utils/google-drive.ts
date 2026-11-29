@@ -218,5 +218,5 @@ export async function saveDriveBackup(token: string, json: string, previous: Dri
   const file = metadata(await response.json())
   if (file.id !== previous.id)
     throw new DriveError('conflict')
-  return { ...file, json, updatedAt: file.updatedAt ?? Date.now() }
+  return { ...file, json }
 }

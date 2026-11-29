@@ -30,8 +30,14 @@ function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
 }
-const canRetry = computed(() => drive.phase === 'retry' || drive.phase === 'reconnect' || (drive.phase === 'disconnected' && settingStore.driveUsed))
-function retry() {
+const recoveryAction = computed(() => {
+  if (drive.phase === 'retry')
+    return t('重试', 'Retry')
+  if (drive.phase === 'reconnect' || (drive.phase === 'disconnected' && settingStore.driveUsed))
+    return t('恢复同步', 'Resume syncing')
+  return undefined
+})
+function reconnect() {
   closeDetails()
   return drive.connect()
 }
@@ -42,7 +48,7 @@ function retry() {
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!canRetry && drive.phase !== 'connected'" trigger="click" placement="bottom-end" arrow-point-to-center>
+    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!recoveryAction && drive.phase !== 'connected'" trigger="click" placement="bottom-end" arrow-point-to-center>
       <template #trigger>
         <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
           <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -54,19 +60,17 @@ function retry() {
         </button>
       </template>
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
-        <button v-if="canRetry" type="button" @click="retry">
-          {{ t('重试', 'Retry') }}
+        <strong>Google Drive</strong>
+        <div v-if="drive.lastSaved" class="backup-updated">
+          <span>{{ t('云端上次更新', 'Last cloud update') }}</span>
+          <time :datetime="drive.lastSaved.toISOString()">
+            {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'short', timeStyle: 'short' }) }}
+          </time>
+        </div>
+        <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
+        <button v-if="recoveryAction" type="button" @click="reconnect">
+          {{ recoveryAction }}
         </button>
-        <template v-else-if="drive.phase === 'connected'">
-          <strong>Google Drive</strong>
-          <div v-if="drive.lastSaved">
-            {{ t('云端上次更新', 'Last cloud update') }}
-            <time :datetime="drive.lastSaved.toISOString()">
-              {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'medium', timeStyle: 'short' }) }}
-            </time>
-          </div>
-          <span v-else>{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
-        </template>
       </div>
     </NPopover>
     <RouterLink
@@ -96,7 +100,8 @@ function retry() {
 }
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
-.backup-detail { display: grid; gap: 4px; max-width: min(24rem, 70vw); }
+.backup-detail { display: grid; gap: 4px; max-width: calc(100vw - 3rem); }
+.backup-updated { display: flex; align-items: baseline; gap: .4em; white-space: nowrap; }
 .backup-detail > button {
   justify-self: start;
   padding: 4px 0;

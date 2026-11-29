@@ -13,6 +13,7 @@ import { startTestCompanion } from '../support/http-server.mjs'
 const { values } = parseArgs({ options: { narrow: { type: 'boolean' }, capture: { type: 'string' } } })
 const desktop = { width: 1280, height: 850 }
 const narrow = { width: 360, height: 800 }
+const modifiedDate = '2026-01-01T09:00:00.000Z'
 const backup = {
   version: 2,
   syncWrites: {},
@@ -32,11 +33,12 @@ const backup = {
 }
 
 async function openScenario(browser, origin, viewport, paused) {
-  const context = await browser.newContext({ locale: 'zh-CN', viewport, serviceWorkers: 'block' })
+  const touch = viewport === narrow
+  const context = await browser.newContext({ locale: 'zh-CN', viewport, isMobile: touch, hasTouch: touch, serviceWorkers: 'block' })
   // Only this local build and the Drive mock below can receive browser requests.
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const drive = await stubDrive(context, backup)
-  drive.modifiedDate = '2026-01-01T09:00:00Z'
+  drive.modifiedDate = modifiedDate
   await context.route(`${origin}/api/drive/token`, route => route.fulfill({ json: { access_token: 'test-drive-token', expires_in: 3600 } }))
   await context.route(`${origin}/api/drive/disconnect`, route => route.fulfill({ status: 204 }))
   const page = await context.newPage()
@@ -52,11 +54,11 @@ async function openScenario(browser, origin, viewport, paused) {
   const status = page.getByRole('button', { name: paused ? '同步已暂停' : '已同步', exact: true })
   await expect(status).toBeVisible()
   await expect(status).toHaveText('')
-  return { page, status }
+  return { page, status, touch }
 }
 
 async function captureScenario(browser, origin, viewport, paused, output, figures) {
-  const { page, status } = await openScenario(browser, origin, viewport, paused)
+  const { page, status, touch } = await openScenario(browser, origin, viewport, paused)
   const state = paused ? '暂停' : '已同步'
   const prefix = `${viewport.width}-${paused ? 'paused' : 'synced'}`
   async function capture(filename, caption) {
@@ -64,18 +66,23 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
     await page.screenshot({ path: join(output, file), animations: 'disabled' })
     figures.push({ file, caption: `${viewport.width}px · ${state} · ${caption}` })
   }
-  await status.hover()
-  const title = await status.getAttribute('title')
-  expect(title).toContain(state)
-  await capture('home', `首页。悬停提示为「${title}」。`)
-  await status.click()
+  if (touch) {
+    await capture('home', '首页。轻点云图标可查看详情。')
+    await status.tap()
+  }
+  else {
+    await status.hover()
+    const title = await status.getAttribute('title')
+    expect(title).toContain(state)
+    await capture('home', `首页。悬停提示为「${title}」。`)
+    await status.click()
+  }
   const panel = page.getByRole('group', { name: 'Google Drive', exact: true })
   await expect(page.locator('.n-popover').filter({ has: panel })).toHaveCSS('opacity', '1')
-  if (paused)
-    await expect(panel.getByRole('button')).toHaveText(['重试'])
-  else
-    await expect(panel.locator('time')).toBeVisible()
-  await capture('details', paused ? '首页弹层只有「重试」。' : '首页弹层显示上次云端更新时间。')
+  await expect(panel.getByText('Google Drive', { exact: true })).toBeVisible()
+  await expect(panel.locator('time')).toHaveAttribute('datetime', modifiedDate)
+  await expect(panel.getByRole('button')).toHaveText(paused ? ['恢复同步'] : [])
+  await capture('details', paused ? '上次云端更新时间，下方可点「恢复同步」。' : '上次云端更新时间。')
   await status.click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
   const settings = page.getByRole('group', { name: 'Google Drive 同步', exact: true })
@@ -94,7 +101,7 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
   if (paused) {
     await page.getByRole('link', { name: '返回首页', exact: true }).click()
     await status.click()
-    await panel.getByRole('button', { name: '重试', exact: true }).click()
+    await panel.getByRole('button', { name: '恢复同步', exact: true }).click()
     await expect(page.getByRole('button', { name: '已同步', exact: true })).toBeVisible()
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe('replacement-fixture')
     await page.getByRole('link', { name: '设置', exact: true }).click()
