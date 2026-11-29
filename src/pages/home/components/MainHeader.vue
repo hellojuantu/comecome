@@ -9,7 +9,7 @@ const { t } = settingStore
 <template>
   <header class="home-header">
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
-      <img src="/svg/logo.svg" width="24" height="24" alt="">
+      <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
     <RouterLink
       class="settings-link"
@@ -31,7 +31,8 @@ const { t } = settingStore
   margin: 0 auto 20px;
 }
 
-.brand-link {
+.brand-link,
+.settings-link {
   display: grid;
   width: 38px;
   height: 38px;
@@ -40,12 +41,7 @@ const { t } = settingStore
 }
 
 .settings-link {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
   border: 1px solid color-mix(in srgb, var(--text-c) 14%, transparent);
-  border-radius: 9px;
   color: var(--text-c);
   font-size: 18px;
 }
