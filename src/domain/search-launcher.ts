@@ -24,13 +24,14 @@ export function parseLauncherQuery(value: string): Query {
 export const destinations = {
   chatgpt: { label: 'ChatGPT', home: 'https://chatgpt.com/', query: '' },
   claude: { label: 'Claude', home: 'https://claude.ai/', query: 'new' },
+  gemini: { label: 'Gemini', home: 'https://gemini.google.com/app', query: null },
   perplexity: { label: 'Perplexity', home: 'https://www.perplexity.ai/', query: 'search?s=o' },
   google: { label: 'Google', home: 'https://www.google.com/', query: 'search' },
-} satisfies Record<Provider, { label: string; home: string; query: string }>
+} satisfies Record<Provider, { label: string; home: string; query: string | null }>
 
 export const providerOptions = providers.map(value => ({ value, label: destinations[value].label }))
 
-export function destinationUrl(provider: Provider, term: string) {
+export function destinationUrl(provider: Exclude<Provider, 'gemini'>, term: string) {
   const destination = destinations[provider]
   const url = new URL(destination.query, destination.home)
   url.searchParams.set('q', term)

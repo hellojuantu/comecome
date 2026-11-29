@@ -24,6 +24,8 @@ const searchPanel = ref<HTMLElement>()
 const input = ref<HTMLInputElement>()
 const suggestionList = ref<HTMLUListElement>()
 const query = ref('')
+const manualCopy = ref('')
+const manualField = ref<HTMLTextAreaElement>()
 const mentions = ref<BookmarkMention[]>([])
 const caret = ref<number>()
 let editSelection: { start: number; end: number } | undefined
@@ -39,7 +41,9 @@ const platformIcon = computed(() => {
 })
 const placeholder = computed(() => provider.value === 'google'
   ? t('用 Google 搜索', 'Search Google')
-  : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
+  : provider.value === 'gemini'
+    ? t('复制问题并打开 Gemini', 'Copy question and open Gemini')
+    : t(`问 ${platform.value.label}`, `Ask ${platform.value.label}`))
 const parsed = computed(() => parseLauncherQuery(query.value))
 const activeMention = computed(() => {
   if (active.value && !composing.value && caret.value !== undefined && parsed.value.kind === 'text')
@@ -133,6 +137,7 @@ const hint = computed(() => {
 })
 
 watch([query, provider, activeMention, autocompleteTerm], () => {
+  manualCopy.value = ''
   selectedIndex.value = activeMention.value ? 0 : -1
   if (activeMention.value)
     nextTick(() => suggestionList.value?.scrollTo(0, 0))
@@ -188,9 +193,27 @@ function open(url: string) {
   window.location.assign(url)
 }
 
+async function openQuestion(term: string) {
+  if (provider.value !== 'gemini') {
+    open(destinationUrl(provider.value, term))
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(term)
+  }
+  catch {
+    dismiss()
+    manualCopy.value = term
+    await nextTick()
+    manualField.value?.select()
+    return
+  }
+  open(destinations.gemini.home)
+}
+
 function choose(option: Option) {
   if (option.kind === 'query') {
-    open(destinationUrl(provider.value, option.label))
+    openQuestion(option.label)
   }
   else if (option.kind === 'mention') {
     const range = activeMention.value
@@ -229,7 +252,7 @@ function submit() {
     return
   }
   if (mentions.value.length) {
-    open(destinationUrl(provider.value, expandBookmarkMentions(query.value, mentions.value).trim()))
+    openQuestion(expandBookmarkMentions(query.value, mentions.value).trim())
     return
   }
   const search = parsed.value
@@ -241,7 +264,10 @@ function submit() {
       choose(options.value[0])
     return
   }
-  open(search.term ? destinationUrl(provider.value, search.term) : platform.value.home)
+  if (search.term)
+    openQuestion(search.term)
+  else
+    open(platform.value.home)
 }
 
 function navigate(event: KeyboardEvent, step: number) {
@@ -302,6 +328,12 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <button type="button" class="search-action" :aria-label="submitLabel" @click="submit">
         <span i-carbon:search aria-hidden="true" />
       </button>
+      <div v-if="manualCopy" class="suggestions launcher-status">
+        <label>{{ t('请手动复制问题', 'Copy your question manually') }}
+          <textarea ref="manualField" :value="manualCopy" readonly />
+        </label>
+        <a :href="destinations.gemini.home">{{ t('打开 Gemini', 'Open Gemini') }}</a>
+      </div>
       <ul v-show="options.length" id="web-suggestions" ref="suggestionList" class="suggestions" role="listbox" :aria-label="t('搜索建议', 'Search suggestions')">
         <li
           v-for="(item, i) in options" :id="`web-option-${i}`" :key="i" role="option" :aria-selected="i === selectedIndex"

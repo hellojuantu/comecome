@@ -2,7 +2,7 @@ import { devices, expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 import { writeBrowserState } from './support/browser-state.mjs'
 
-const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
+const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|gemini\.google\.com|project\.example)\//
 const googleSuggestions = 'https://www.google.com/complete/search?'
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
@@ -53,7 +53,7 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   const { input, picker, outbound, clipboard } = await launch({ page, context })
   await expect(picker).toHaveAccessibleName('Destination')
   await expect(picker).toHaveValue('chatgpt')
-  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
+  await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Gemini', 'Perplexity', 'Google'])
   const icon = page.getByRole('search').locator('.provider-icon')
   await expect(icon).toHaveAttribute('src', '/site/chatgpt.com.svg')
   await expect.poll(() => icon.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
@@ -95,6 +95,16 @@ test('Preferences saves the default destination and a homepage switch lasts for 
   await page.getByRole('button', { name: 'Restore defaults' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(destination).toHaveValue('chatgpt')
+})
+
+test('Gemini copies the question and opens its composer for pasting', async ({ page, context }) => {
+  const { input, picker, clipboard } = await launch({ page, context }, { defaultProvider: 'gemini' })
+  await expect(picker).toHaveValue('gemini')
+  await expect(page.locator('.provider-icon')).toHaveAttribute('src', '/site/gemini.google.com.svg')
+  await input.fill('C++ & coffee #1 下午')
+  await input.press('Enter')
+  await expect(page).toHaveURL('https://gemini.google.com/app')
+  expect(clipboard).toEqual(['C++ & coffee #1 下午'])
 })
 
 test('the platform icon keeps its resting surface without a hover tooltip', async ({ page }) => {

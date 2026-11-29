@@ -22,7 +22,7 @@ Group headings appear as plain text on the homepage. A gray or theme-colored bac
 
 ## Search launcher
 
-The launcher starts with the destination saved in Preferences, initially ChatGPT. Its selector can switch between ChatGPT, Claude, Perplexity, and Google for the current visit. With ordinary text, Enter submits the query to the selected destination. Only an explicit `@` opens bookmark matches. The launcher builds destination URLs at submission. Gemini stays in the AI bookmark group because its web composer opened empty in fresh Chromium sessions with either query parameter tested.
+The launcher starts with the destination saved in Preferences, initially ChatGPT. Its selector can switch between ChatGPT, Claude, Gemini, Perplexity, and Google for the current visit. With ordinary text, Enter submits the query to the selected destination. Only an explicit `@` opens bookmark matches. The launcher builds destination URLs at submission. For Gemini, the launcher copies the question and opens the composer for pasting because query parameters did not populate the web composer.
 
 The launcher requests Google suggestions for ordinary input regardless of the selected destination. Google receives partial queries as the user types. The launcher submits a chosen suggestion to the selected destination. The Google script runs in a sandboxed frame with an opaque origin so it cannot access C2Tab's saved data.
 
