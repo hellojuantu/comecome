@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
 import { useSettingStore } from '@/stores/setting'
 
 const { t } = useSettingStore()
@@ -14,9 +13,6 @@ const { t } = useSettingStore()
     <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
     <div class="about-links">
       <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <RouterLink to="/setting/connections">
-        {{ t('本机连接（测试版）', 'Local connections (beta)') }}
-      </RouterLink>
     </div>
   </section>
 </template>

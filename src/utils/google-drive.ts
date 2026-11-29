@@ -1,0 +1,156 @@
+const clientId = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID?.trim()
+export const driveConfigured = Boolean(clientId)
+const scope = 'https://www.googleapis.com/auth/drive.appdata'
+const files = 'https://www.googleapis.com/drive/v2/files'
+const uploads = 'https://www.googleapis.com/upload/drive/v2/files'
+const filename = 'c2tab-backup.json'
+
+export class DriveError extends Error {
+  constructor(readonly code: 'auth' | 'network' | 'conflict' | 'invalid' | 'config') {
+    super(code)
+  }
+}
+
+interface GoogleIdentity {
+  accounts: { oauth2: { initTokenClient: (options: {
+    client_id: string
+    scope: string
+    include_granted_scopes: boolean
+    callback: (result: { access_token?: string; error?: string }) => void
+    error_callback: () => void
+  }) => { requestAccessToken: () => void } } }
+}
+
+function identity() {
+  return (window as Window & { google?: GoogleIdentity }).google?.accounts.oauth2
+}
+
+let loading: Promise<void> | undefined
+export async function preloadDriveAuthorization() {
+  if (!clientId)
+    throw new DriveError('config')
+  if (identity())
+    return
+  if (!loading) {
+    loading = new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      function failed() {
+        script.remove()
+        reject(new DriveError('network'))
+      }
+      script.onload = () => identity() ? resolve() : failed()
+      script.onerror = failed
+      document.head.appendChild(script)
+    }).catch((error) => {
+      loading = undefined
+      throw error
+    })
+  }
+  await loading
+}
+
+export async function authorizeDrive(): Promise<string> {
+  await preloadDriveAuthorization()
+  const oauth = identity()
+  if (!oauth || !clientId)
+    throw new DriveError('config')
+  return new Promise((resolve, reject) => {
+    const client = oauth.initTokenClient({
+      client_id: clientId,
+      scope,
+      include_granted_scopes: false,
+      callback: result => (result.access_token && !result.error) ? resolve(result.access_token) : reject(new DriveError('auth')),
+      error_callback: () => reject(new DriveError('auth')),
+    })
+    client.requestAccessToken()
+  })
+}
+
+export interface DriveBackup {
+  id: string
+  etag: string
+  json: string
+}
+
+async function request(token: string, url: URL | string, options: RequestInit = {}) {
+  const headers = new Headers(options.headers)
+  headers.set('Authorization', `Bearer ${token}`)
+  let response: Response
+  try {
+    response = await fetch(url, { ...options, headers, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(30000) })
+  }
+  catch {
+    throw new DriveError('network')
+  }
+  if (response.status === 401 || response.status === 403)
+    throw new DriveError('auth')
+  if (response.status === 412 || response.status === 404)
+    throw new DriveError('conflict')
+  if (!response.ok)
+    throw new DriveError('network')
+  return response
+}
+
+function metadata(item: { id?: unknown; etag?: unknown }) {
+  if (typeof item?.id !== 'string' || !item.id || typeof item.etag !== 'string' || !item.etag)
+    throw new DriveError('invalid')
+  return { id: item.id, etag: item.etag }
+}
+
+// Drive v2 exposes the file ETag used by conditional updates.
+export async function readDriveBackup(token: string): Promise<DriveBackup | null> {
+  const url = new URL(files)
+  url.search = new URLSearchParams({
+    spaces: 'appDataFolder',
+    q: `trashed = false and title = '${filename}'`,
+    fields: 'items(id,etag),nextPageToken',
+    orderBy: 'modifiedDate desc',
+    maxResults: '1',
+  }).toString()
+  let page = ''
+  do {
+    if (page)
+      url.searchParams.set('pageToken', page)
+    const list = await (await request(token, url)).json()
+    if (!Array.isArray(list.items))
+      throw new DriveError('invalid')
+    if (list.items.length) {
+      const item = metadata(list.items[0])
+      const response = await request(token, `${files}/${encodeURIComponent(item.id)}?alt=media`, { headers: { 'If-Match': item.etag } })
+      return { ...item, json: await response.text() }
+    }
+    page = list.nextPageToken
+  } while (page)
+  return null
+}
+
+export async function saveDriveBackup(token: string, json: string, previous: DriveBackup | null): Promise<DriveBackup> {
+  const fields = 'fields=id,etag'
+  let response: Response
+  if (previous) {
+    response = await request(token, `${uploads}/${encodeURIComponent(previous.id)}?uploadType=media&${fields}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'If-Match': previous.etag },
+      body: json,
+    })
+  }
+  else {
+    const existing = await readDriveBackup(token)
+    if (existing) {
+      if (existing.json === json)
+        return existing
+      throw new DriveError('conflict')
+    }
+    const boundary = `c2tab-${crypto.randomUUID()}`
+    const info = JSON.stringify({ title: filename, mimeType: 'application/json', parents: [{ id: 'appDataFolder' }] })
+    const body = [info, json].map(part => `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${part}\r\n`).join('')
+    response = await request(token, `${uploads}?uploadType=multipart&${fields}`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body: `${body}--${boundary}--\r\n`,
+    })
+  }
+  return { ...metadata(await response.json()), json }
+}

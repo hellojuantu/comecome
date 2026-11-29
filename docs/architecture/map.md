@@ -13,11 +13,11 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks` | Bookmark editor with import and duplicate review in its action bar |
 | `/setting/about` | Project description and source link |
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
-| `/setting/connections` | Optional desktop catalog sharing |
+| `/setting/connections` | Copy a personalization prompt for a bookmark organizer |
 
 Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
-Bookmark import and Local connections use the same layout for their return links. Local connections returns to About even when opened directly.
+AI connections is a top-level settings tab. Bookmark import links back to the bookmark editor.
 
 ```mermaid
 flowchart TD
@@ -54,7 +54,8 @@ flowchart TD
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
 | `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse exported folders and prepare import or organization previews. Import matches exact contents for same-name folders before pairing remaining folders in order. |
 | `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the item, UTF-8 byte, title, and URL limits for model requests. The domain module prepares model input and calculates the ordered batch ranges. |
-| `pages/home/local-companion.ts` | Parses shared catalog snapshots and model suggestions before they reach the settings panels. |
+| `pages/home/local-companion.ts` | Reads companion status and validates model suggestions for the settings panels. |
+| `composables/useBookmarkTools.ts` and `domain/bookmark-tools.ts` | Register browser WebMCP tools, validate their inputs, and apply bookmark operations through saved state. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
@@ -72,7 +73,7 @@ Application components, stores, and composables declare their imports. `scripts/
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Shared catalog | SQLite file selected by the user | Sharing reads the latest committed browser catalog. Browser and MCP writes check the SQLite revision. Users preview agent changes before applying them. |
+| Shared catalog | SQLite file selected by the user | The companion catalog API and desktop MCP writer check the SQLite revision. |
 
 ## External services and errors
 

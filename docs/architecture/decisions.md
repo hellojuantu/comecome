@@ -34,7 +34,7 @@ The slash menu uses the same input and suggestions list. `/add` opens the same b
 
 The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares consecutive batches of up to 50 bookmarks and 512 KiB of UTF-8 JSON after redaction. The companion enforces both limits. The range picker sends one batch after the user confirms it, and returns to the first range if the current range disappears after an edit.
 
-The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the current saved browser catalog after confirmation and checks the SQLite revision when writing the shared copy.
+The browser companion client validates model suggestions before returning them to settings. The companion validates the provider's response before sending its suggestions.
 
 ## MCP tool permissions
 
@@ -42,7 +42,7 @@ Each MCP tool records its public schema and its read or write handler in `compan
 
 ## First-use navigation
 
-The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. About leads to the optional desktop MCP setup.
+The homepage has a launcher, bookmarks, and a settings button. Browser import and duplicate review are reached from the bookmark editor. Import reviews run on a separate route so applying an import cannot leave an older editor draft open. The AI connections tab supplies the personalization prompt.
 
 The prototype's workspace form required users to re-enter links that already fit in bookmark groups. Browsers can reopen saved groups, and dedicated tools can capture existing tabs. The prototype's prompt library required users to copy text and paste it into a new session, while major AI platforms can already reuse instructions. The first release uses short actions in the launcher. Revisit broader task resumption or saved instructions after observing repeated cross-platform use. [Chrome tab groups](https://support.google.com/chrome/answer/2391819) · [Toby session capture](https://www.gettoby.com/save-session) · [ChatGPT Projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) · [Gemini Skills](https://support.google.com/gemini/answer/18560919)
 
@@ -64,7 +64,7 @@ The first cleanup made `toggleSiteStyle` the only function that wrote to `isDark
 
 ## User feedback
 
-The reset dialog asks for confirmation. Settings actions use Naive UI's `useMessage()` for toast messages. `AppProvider` supplies the message provider. The backup and companion panels show results in their own status regions.
+The reset dialog asks for confirmation. Settings actions use Naive UI's `useMessage()` for toast messages. `AppProvider` supplies the message provider. The backup panel shows results in its own status region.
 
 ## Settings navigation
 

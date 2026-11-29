@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -7,10 +7,28 @@ import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/clou
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
+import { useDriveBackupStore } from '@/stores/drive-backup'
+import { driveConfigured, preloadDriveAuthorization } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
+const drive = useDriveBackupStore()
+const driveError = computed(() => {
+  switch (drive.problem) {
+    case 'auth': return t('请重新授权 Google Drive。', 'Authorize Google Drive again to resume backups.')
+    case 'config': return t('此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.')
+    case 'network': return t('无法连接 Google Drive。', 'Could not reach Google Drive.')
+    case 'conflict': return t('云端备份已更改，请重新连接后检查。', 'The Drive backup changed. Reconnect to review it.')
+    case 'invalid': return t('云端文件不是有效的 C2Tab 备份。', 'The Drive file is not a valid C2Tab backup.')
+    case 'storage': return t('无法读取或保存本机数据。', 'Could not read or save your local data.')
+    default: return ''
+  }
+})
+onMounted(() => {
+  if (driveConfigured)
+    preloadDriveAuthorization().catch(() => {}) // The connect button can retry.
+})
 const fileInput = ref<HTMLInputElement | null>(null)
 const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
 const pending = ref(false)
@@ -30,7 +48,7 @@ async function snapshot() {
   }
 }
 
-async function restore(backup: Backup) {
+function confirmRestore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
@@ -38,7 +56,11 @@ async function restore(backup: Backup) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  if (!active || !confirmUserAction(prompt))
+  return active && confirmUserAction(prompt)
+}
+
+async function restore(backup: Backup) {
+  if (!confirmRestore(backup))
     return
   try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
@@ -126,6 +148,49 @@ async function transfer(action: 'save' | 'load') {
     <h3 id="backup-title">
       {{ t('数据备份', 'Backups') }}
     </h3>
+    <div class="drive-backup">
+      <template v-if="driveConfigured">
+        <div class="backup-actions">
+          <button
+            v-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
+            type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect(confirmRestore)"
+          >
+            {{ drive.phase === 'reconnect' ? t('重新连接 Google Drive', 'Reconnect Google Drive') : t('连接 Google Drive', 'Connect Google Drive') }}
+          </button>
+          <template v-else>
+            <button v-if="drive.phase === 'retry'" type="button" @click="drive.retry">
+              {{ t('重试备份', 'Retry backup') }}
+            </button>
+            <button type="button" :disabled="drive.phase === 'saving'" @click="drive.disconnect">
+              {{ t('断开 Google Drive', 'Disconnect Google Drive') }}
+            </button>
+          </template>
+        </div>
+        <p v-if="drive.phase === 'disconnected'" class="drive-note">
+          {{ t('连接后，此标签页会自动备份已保存的书签和设置。', 'Connect to back up saved bookmarks and preferences while this tab is open.') }}
+        </p>
+        <p v-else class="drive-note" role="status">
+          <template v-if="drive.phase === 'connecting'">
+            {{ t('正在连接…', 'Connecting…') }}
+          </template>
+          <template v-else-if="drive.phase === 'saving'">
+            {{ t('正在备份…', 'Backing up…') }}
+          </template>
+          <template v-else-if="driveError">
+            {{ driveError }}
+          </template>
+          <template v-else-if="drive.lastSaved">
+            {{ t('已备份', 'Backed up') }} · {{ drive.lastSaved.toLocaleTimeString(settingStore.locale, { hour: '2-digit', minute: '2-digit' }) }}
+          </template>
+          <template v-else>
+            {{ t('已连接，备份为最新。', 'Connected. Your backup is up to date.') }}
+          </template>
+        </p>
+      </template>
+      <p v-else class="drive-note">
+        {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
+      </p>
+    </div>
     <div class="backup-actions">
       <button type="button" @click="exportFile">
         {{ t('导出 JSON', 'Export JSON') }}
@@ -174,6 +239,8 @@ async function transfer(action: 'save' | 'load') {
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
 h3 { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
+.drive-backup { margin-bottom: 12px; }
+.drive-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
 .backup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 button, input { font: inherit; font-size: 14px; color: inherit; }
 button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }

@@ -26,7 +26,7 @@ const AboutPage = settingsPanel(() => import('./components/AboutPage.vue'))
 const BookmarkEditor = settingsPanel(() => import('./components/BookmarkEditor.vue'))
 const MainSetting = settingsPanel(() => import('./components/MainSetting.vue'))
 const BookmarkToolkit = settingsPanel(() => import('./components/BookmarkToolkit.vue'))
-const CompanionToolkit = settingsPanel(() => import('./components/CompanionToolkit.vue'))
+const AiConnections = settingsPanel(() => import('./components/AiConnections.vue'))
 const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
@@ -39,13 +39,6 @@ const settingsSubpage = computed(() => {
       component: BookmarkToolkit,
       parent: 'edit-bookmarks',
       backLabel: t('返回书签', 'Back to bookmarks'),
-    }
-  }
-  if (settingStore.isConnections) {
-    return {
-      component: CompanionToolkit,
-      parent: 'settings-about',
-      backLabel: t('返回关于', 'Back to About'),
     }
   }
   return undefined
@@ -81,7 +74,10 @@ onBeforeRouteUpdate(async (to, from) => {
       <RouterLink to="/setting/bookmarks" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isBookmarkImport }">
         {{ t('编辑书签', 'Edit bookmarks') }}
       </RouterLink>
-      <RouterLink to="/setting/about" exact-active-class="settings-current" :class="{ 'settings-current': settingStore.isConnections }">
+      <RouterLink to="/setting/connections" exact-active-class="settings-current">
+        {{ t('AI 连接', 'AI connections') }}
+      </RouterLink>
+      <RouterLink to="/setting/about" exact-active-class="settings-current">
         {{ t('关于', 'About') }}
       </RouterLink>
     </nav>
@@ -100,6 +96,7 @@ onBeforeRouteUpdate(async (to, from) => {
       </SettingsContextAction>
       <component :is="settingsSubpage.component" />
     </div>
+    <AiConnections v-else-if="settingStore.isConnections" />
     <AboutPage v-else-if="settingStore.isAbout" />
     <BookmarkEditor v-else-if="settingStore.isEditingBookmarks" />
     <MainSetting v-else-if="settingStore.isSetting" />
@@ -107,6 +104,10 @@ onBeforeRouteUpdate(async (to, from) => {
       <SiteContainer />
     </div>
     <DailyBookmark v-if="!settingStore.isSetting" />
+    <footer v-if="!settingStore.isSetting" class="legal-links">
+      <a :href="t('/privacy.html#zh', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
+      <a :href="t('/terms.html#zh', '/terms.html')">{{ t('服务条款', 'Terms of service') }}</a>
+    </footer>
   </main>
 </template>
 
@@ -117,6 +118,9 @@ onBeforeRouteUpdate(async (to, from) => {
   border-radius: 18px;
   background: var(--main-bg-c);
 }
+
+.legal-links { display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--text-c-1); }
+.legal-links a { text-decoration: underline; text-underline-offset: .2em; }
 
 .start-tools {
   margin: 20px auto 28px;

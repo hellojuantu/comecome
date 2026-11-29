@@ -17,7 +17,8 @@
     "allowJs": true,
     "forceConsistentCasingInFileNames": true,
     "types": [
-      "vite/client"
+      "vite/client",
+      "webmcp-types"
     ],
     "paths": {
       "@/*": ["src/*"]
