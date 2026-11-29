@@ -308,6 +308,7 @@ test('a valid JSON backup can be retried after the browser fails to save it', as
   await importBackup(page, backup)
   await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+  await expect(dialog).toBeHidden()
   expect(await exportBackup(page)).toEqual(original)
 
   await importBackup(page, backup)
