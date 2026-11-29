@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mergeBackups } from '../src/domain/sync-merge.ts'
+import { mergeBackups, mergeUncertainUpload } from '../src/domain/sync-merge.ts'
 import { normalizeSettings } from '../src/domain/settings.ts'
 
 function site(id) {
@@ -80,6 +80,7 @@ test('deleting a folder versus editing its child is a single choice and a moved-
   sites(cloud)[1].url = 'https://moved.example/'
   const { conflicts } = mergeBackups(base, local, cloud)
   assert.deepEqual(conflicts.map(c => [c.key, c.local]), [['group.1.existence', null]])
+  assert.match(conflicts[0].cloud, /Edited inside folder · https:\/\/site1.example\//)
   for (const side of ['local', 'cloud']) {
     const result = mergeBackups(base, local, cloud, { [conflicts[0].key]: side })
     assert.deepEqual(result.conflicts, [])
@@ -224,4 +225,98 @@ test('merging moves across a 20,000-bookmark folder preserves untouched runs and
   const expected = c.map(s => s.id)
   expected.push(expected.shift())
   assert.deepEqual(ids(result.backup), expected)
+})
+
+test('clearing an icon, background and tags on both devices agrees with omission on Drive', () => {
+  const base = backup(category(1, group(1, 1, 2)))
+  Object.assign(sites(base)[0], { tags: ['research'], bgColor: '#abc', favicon: 'https://site1.example/icon' })
+  const local = structuredClone(base)
+  const cloud = structuredClone(base)
+  Object.assign(sites(local)[0], { tags: [], bgColor: '', favicon: '' })
+  sites(local)[1].name = 'Unrelated rename'
+  groups(cloud)[0].siteList[0] = site(1)
+  sites(cloud).push(site(3))
+  const result = mergeBackups(base, local, cloud)
+  assert.deepEqual(result.conflicts, [])
+  assert.deepEqual(sites(result.backup), [site(1), { ...site(2), name: 'Unrelated rename' }, site(3)])
+})
+
+test('an unverifiable upload asks only about a local revert with two possible histories', () => {
+  const base = backup(category(1, group(1, 1)))
+  const submitted = structuredClone(base)
+  submitted.settings.theme = 'EarlySpring'
+  const reverted = structuredClone(base)
+  sites(reverted)[0].name = 'Local rename'
+  const cloud = structuredClone(submitted)
+  cloud.settings.siteStyle = 'dark'
+  const pending = mergeUncertainUpload(base, submitted, reverted, cloud)
+  assert.deepEqual(pending.conflicts.map(c => [c.key, c.local, c.cloud]), [['settings.theme', 'MoonWhite', 'EarlySpring']])
+  for (const side of ['local', 'cloud']) {
+    const result = mergeUncertainUpload(base, submitted, reverted, cloud, { 'settings.theme': side })
+    assert.deepEqual(result.conflicts, [])
+    assert.equal(result.backup.settings.theme, side === 'local' ? 'MoonWhite' : 'EarlySpring')
+    assert.equal(result.backup.settings.siteStyle, 'dark')
+    assert.equal(sites(result.backup)[0].name, 'Local rename')
+  }
+})
+
+test('independent changes with an unknown upload history sync when both histories agree', () => {
+  const base = backup(category(1, group(1, 1)))
+  const submitted = structuredClone(base)
+  submitted.settings.theme = 'EarlySpring'
+  const local = structuredClone(submitted)
+  sites(local).push(site(2))
+  const cloud = structuredClone(submitted)
+  cloud.settings.siteStyle = 'dark'
+  const { backup: result, conflicts } = mergeUncertainUpload(base, submitted, local, cloud)
+  assert.deepEqual(conflicts, [])
+  assert.deepEqual(sites(result), [site(1), site(2)])
+  assert.equal(result.settings.theme, 'EarlySpring')
+  assert.equal(result.settings.siteStyle, 'dark')
+})
+
+test('an uncertain create followed by a local deletion is a single bookmark choice', () => {
+  const base = backup(category(1, group(1, 1)))
+  const submitted = structuredClone(base)
+  sites(submitted).push(site(2))
+  const local = structuredClone(base)
+  const cloud = structuredClone(submitted)
+  sites(cloud)[0].name = 'Unrelated cloud rename'
+  const result = mergeUncertainUpload(base, submitted, local, cloud)
+  assert.deepEqual(result.conflicts.map(c => c.key), ['bookmark.2.existence'])
+  for (const side of ['local', 'cloud']) {
+    const decided = mergeUncertainUpload(base, submitted, local, cloud, { 'bookmark.2.existence': side })
+    assert.deepEqual(decided.conflicts, [])
+    assert.deepEqual(ids(decided.backup), side === 'local' ? [1] : [1, 2])
+    assert.equal(sites(decided.backup)[0].name, 'Unrelated cloud rename')
+  }
+})
+
+test('uncertain reverted reordering keeps the other device’s unrelated inserted bookmark', () => {
+  const base = backup(category(1, group(1, 1, 2, 3)))
+  const submitted = structuredClone(base)
+  permute(submitted, 2, 1, 3)
+  const local = structuredClone(base)
+  const cloud = structuredClone(submitted)
+  sites(cloud).push(site(4))
+  const { conflicts } = mergeUncertainUpload(base, submitted, local, cloud)
+  assert.deepEqual(conflicts.map(c => c.field), ['order'])
+  for (const side of ['local', 'cloud']) {
+    const result = mergeUncertainUpload(base, submitted, local, cloud, { [conflicts[0].key]: side })
+    assert.deepEqual(result.conflicts, [])
+    assert.deepEqual(ids(result.backup), side === 'local' ? [1, 2, 3, 4] : [2, 1, 3, 4])
+  }
+})
+
+test('choosing deletion of the last category does not ask a second empty-catalog question', () => {
+  const base = { ...backup(), data: null }
+  const submitted = backup(category(1, group(1, 1)))
+  const local = structuredClone(base)
+  const cloud = structuredClone(submitted)
+  sites(cloud)[0].name = 'Remote edit'
+  const unresolved = mergeUncertainUpload(base, submitted, local, cloud)
+  assert.deepEqual(unresolved.conflicts.map(c => c.key), ['category.1.existence'])
+  const resolved = mergeUncertainUpload(base, submitted, local, cloud, { 'category.1.existence': 'local' })
+  assert.deepEqual(resolved.conflicts, [])
+  assert.equal(resolved.backup.data, null)
 })

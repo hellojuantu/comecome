@@ -31,18 +31,16 @@ function positions(order: string[]) {
   return new Map(order.map((id, i) => [id, i]))
 }
 
-// A run that stays adjacent in all three orders has the same relation to every
-// outside item. Compare the run once, even when a bookmark moves across 20,000 others.
-function sharedRuns(base: string[], left: Map<string, number>, right: Map<string, number>) {
+// A run that stays adjacent in every snapshot has the same relation to all
+// outside items. Compare it once even when a bookmark moves across 20,000 others.
+function sharedRuns(base: string[], indexes: Map<string, number>[]) {
   const runs = new Map<string, string[]>()
   const followers = new Set<string>()
-  let previousLeft = -2
-  let previousRight = -2
+  let previous = indexes.map(() => -2)
   let run: string[] = []
   for (const id of base) {
-    const l = left.get(id)
-    const r = right.get(id)
-    if (l !== undefined && r !== undefined && l === previousLeft + 1 && r === previousRight + 1) {
+    const ranks = indexes.map(index => index.get(id) ?? -2)
+    if (ranks.every((rank, i) => rank >= 0 && rank === previous[i] + 1)) {
       run.push(id)
       followers.add(id)
     }
@@ -50,18 +48,17 @@ function sharedRuns(base: string[], left: Map<string, number>, right: Map<string
       run = [id]
       runs.set(id, run)
     }
-    previousLeft = l ?? -2
-    previousRight = r ?? -2
+    previous = ranks
   }
   return { runs, followers }
 }
 
-interface Ranks { base: number; local: number; cloud: number }
+interface Ranks { bases: number[]; local: number; cloud: number }
 
 // A preceding relation is authoritative when both devices agree, or when it
 // changed from the base. A device missing either item contributes no relation.
 function precedes(a: Ranks, b: Ranks) {
-  const changed = a.base < 0 || b.base < 0 || a.base > b.base
+  const changed = a.bases.some((rank, i) => rank < 0 || b.bases[i] < 0 || rank > b.bases[i])
   const local = a.local >= 0 && b.local >= 0
   const cloud = a.cloud >= 0 && b.cloud >= 0
   return (local && a.local < b.local && (changed || !cloud || a.cloud < b.cloud))
@@ -123,22 +120,22 @@ function prefer(primary: string[], secondary: string[]) {
   return [...primary.flatMap(id => [...(before.get(id) ?? []), id]), ...extras]
 }
 
-export function mergeOrder(base: string[], local: string[], cloud: string[], resolve: (local: string[], cloud: string[]) => string[]) {
+export function mergeOrder(bases: string[][], local: string[], cloud: string[], resolve: (local: string[], cloud: string[]) => string[]) {
   const members = new Set([...local, ...cloud])
-  if (sameList(base, local) && cloud.length === members.size)
+  if (bases.every(base => sameList(base, local)) && cloud.length === members.size)
     return cloud
-  if (sameList(base, cloud) && local.length === members.size)
+  if (bases.every(base => sameList(base, cloud)) && local.length === members.size)
     return local
   const compatible = weave(local, cloud)
   if (compatible)
     return compatible
 
-  const previous = positions(base)
+  const previous = bases.map(positions)
   const left = positions(local)
   const right = positions(cloud)
-  const { runs, followers } = sharedRuns(base, left, right)
+  const { runs, followers } = sharedRuns(bases[0], [...previous.slice(1), left, right])
   const ids = [...members].filter(id => !followers.has(id)).sort()
-  const ranks = ids.map(id => ({ base: previous.get(id) ?? -1, local: left.get(id) ?? -1, cloud: right.get(id) ?? -1 }))
+  const ranks = ids.map(id => ({ bases: previous.map(index => index.get(id) ?? -1), local: left.get(id) ?? -1, cloud: right.get(id) ?? -1 }))
   return orderComponents(ranks).flatMap((component) => {
     const group = component.flatMap(i => runs.get(ids[i]) ?? [ids[i]])
     if (component.length === 1)
