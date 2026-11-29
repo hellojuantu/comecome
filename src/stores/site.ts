@@ -14,7 +14,7 @@ import {
   updateGroup,
   updateSite,
 } from '@/domain/site-tree'
-import { readSavedState, useSavedStateStore } from '@/stores/saved-state'
+import { readSavedBackup, useSavedStateStore } from '@/stores/saved-state'
 import { useSettingStore } from '@/stores/setting'
 
 export const useSiteStore = defineStore('site', () => {
@@ -144,7 +144,7 @@ export const useSiteStore = defineStore('site', () => {
     committedRevision: computed(() => saved.revision),
     customCatalog: computed(() => saved.customCatalog),
     savePreferences: saved.savePreferences,
-    readSavedState,
+    readSavedBackup,
     refreshSavedState: saved.refresh,
     restoreSavedState,
     saveCustomCatalog: saved.saveCustomCatalog,

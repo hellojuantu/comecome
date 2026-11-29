@@ -9,10 +9,6 @@ export interface Backup {
   settings: Settings
 }
 
-export function writeBackup(custom: Category[] | undefined, settings: Settings): string {
-  return JSON.stringify(createBackupSnapshot(custom, settings))
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -24,19 +20,16 @@ function readImportedSettings(raw: Record<string, unknown>): Settings {
   return settings
 }
 
-function decodeBackup(raw: unknown, readSettings: (raw: Record<string, unknown>) => Settings): Backup {
-  if (!isRecord(raw) || !isRecord(raw.settings) || raw.version !== 2)
-    throw new Error('Invalid C2Tab backup')
+export type BackupFormat = 'manual' | 'sync'
 
-  const data = raw.data === null ? null : readSiteTree(raw.data)
-  if (data === undefined)
+function decodeBackup(raw: unknown, format: BackupFormat): Backup {
+  if (!isRecord(raw) || raw.version !== 2)
     throw new Error('Invalid C2Tab backup')
-
-  return { version: 2, data, settings: readSettings(raw.settings) }
+  return decodeBackupContents(raw.data, raw.settings, format)
 }
 
 export function readBackup(json: string): Backup {
-  return decodeBackup(JSON.parse(json), readImportedSettings)
+  return decodeBackup(JSON.parse(json), 'manual')
 }
 
 function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
@@ -58,15 +51,17 @@ function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
   return duplicates
 }
 
-export function decodeSyncSnapshot(raw: unknown): Backup {
-  const backup = decodeBackup(raw, readSyncSettings)
-  if (backup.data && duplicateSyncRecords(backup.data).length)
+export function decodeBackupContents(data: unknown, settings: unknown, format: BackupFormat): Backup {
+  const catalog = data === null ? null : readSiteTree(data)
+  if (catalog === undefined || !isRecord(settings))
+    throw new Error('Invalid C2Tab backup')
+  if (format === 'sync' && catalog && duplicateSyncRecords(catalog).length)
     throw new Error('Drive sync requires unique IDs for each kind of bookmark record')
-  return backup
+  return { version: 2, data: catalog, settings: format === 'sync' ? readSyncSettings(settings) : readImportedSettings(settings) }
 }
 
 export function readDriveSnapshot(json: string): Backup {
-  return decodeSyncSnapshot(JSON.parse(json))
+  return decodeBackup(JSON.parse(json), 'sync')
 }
 
 export function readDriveFile(json: string) {
@@ -79,7 +74,7 @@ export function readDriveFile(json: string) {
       throw new Error('Invalid Drive write history')
     writes[writer] = stamp
   }
-  return { backup: decodeSyncSnapshot(raw), writes }
+  return { backup: decodeBackup(raw, 'sync'), writes }
 }
 
 export function writeDriveFile(backup: Backup, syncWrites: Record<string, string>): string {

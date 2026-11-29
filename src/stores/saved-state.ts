@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
-import type { Backup } from '@/domain/backup'
-import { decodeSyncSnapshot, prepareSyncCatalog } from '@/domain/backup'
+import type { Backup, BackupFormat } from '@/domain/backup'
+import { decodeBackupContents, prepareSyncCatalog } from '@/domain/backup'
 import type { DriveBackup } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -19,18 +19,16 @@ function decodeSettings(raw: string | null) {
   return normalizeSettings(parseStoredJson<unknown>(raw))
 }
 
-export async function readSavedState() {
-  const record = await readBrowserState()
-  return { record, catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
-}
-
-// A damaged stored value cannot be interpreted as a local deletion or a reset to defaults.
-export function localSyncSnapshot(record: BrowserState): Backup {
+export function localBackupSnapshot(record: BrowserState, format: BackupFormat): Backup {
   const data = record.catalog === null ? null : parseStoredJson<unknown>(record.catalog)
   if (data === null && record.catalog !== null)
     throw new Error('Invalid stored catalog')
   const settings = record.settings === null ? normalizeSettings() : parseStoredJson<unknown>(record.settings)
-  return decodeSyncSnapshot({ version: 2, data, settings })
+  return decodeBackupContents(data, settings, format)
+}
+
+export async function readSavedBackup(): Promise<Backup> {
+  return localBackupSnapshot(await readBrowserState(), 'manual')
 }
 
 export function matchesSnapshot(current: BrowserState, expected: BrowserState) {

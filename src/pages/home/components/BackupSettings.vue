@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import DriveSyncSettings from './DriveSyncSettings.vue'
-import { readBackup, writeBackup } from '@/domain/backup'
+import { readBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
@@ -23,8 +23,7 @@ onBeforeUnmount(() => {
 
 async function snapshot() {
   try {
-    const { catalog, settings } = await siteStore.readSavedState()
-    return writeBackup(catalog, settings)
+    return JSON.stringify(await siteStore.readSavedBackup())
   }
   catch {
     status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')

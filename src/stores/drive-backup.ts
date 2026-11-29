@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { readBrowserState, sameDriveRevision } from './browser-state'
-import { localSyncSnapshot, matchesSnapshot, useSavedStateStore } from './saved-state'
+import { localBackupSnapshot, matchesSnapshot, useSavedStateStore } from './saved-state'
 import { createBackupSnapshot, readDriveFile, readDriveSnapshot, serializeDriveSnapshot, writeDriveFile } from '@/domain/backup'
 import { normalizeSettings } from '@/domain/settings'
 import { mergeBackups } from '@/domain/sync-merge'
@@ -102,7 +102,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     }
 
     const { driveRevision: previous, drivePending: pending, driveClient } = before
-    const local = localSyncSnapshot(before)
+    const local = localBackupSnapshot(before, 'sync')
     const localJson = serializeDriveSnapshot(local)
     const receipt = previous && readDriveFile(previous.json)
     const journal = pending && { local: readDriveSnapshot(pending.local), base: readDriveSnapshot(pending.base) }

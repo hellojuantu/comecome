@@ -405,6 +405,37 @@ const webDavTest = test.extend({
   },
 })
 
+test('JSON export rejects a damaged stored catalog and preserves valid public bookmark IDs', async ({ page }) => {
+  await page.goto('/setting')
+  const exportFile = page.getByRole('button', { name: 'Export JSON', exact: true })
+  const downloads = []
+  page.on('download', download => downloads.push(download))
+  await writeBrowserState(page, { catalog: 'null' })
+  await exportFile.click()
+  await expect(page.getByRole('status')).toHaveText('Your saved bookmarks and preferences could not be read.')
+  expect(downloads).toHaveLength(0)
+
+  const catalog = [{ id: 1, name: 'First', groupList: [] }, { id: 1, name: 'Second', groupList: [] }]
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog), settings: JSON.stringify({ theme: 'VastOcean' }) })
+  const backup = await exportBackup(page)
+  expect(backup.data).toEqual(catalog)
+  expect(backup.settings.theme).toBe('VastOcean')
+})
+
+webDavTest('WebDAV preserves the encrypted backup if stored preferences become unreadable', async ({ page, dav }) => {
+  const save = page.getByRole('button', { name: 'Save to cloud' })
+  await save.click()
+  await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
+  const encrypted = dav.file
+  dav.etag = '"existing"'
+  page.on('dialog', dialog => dialog.accept())
+  await writeBrowserState(page, { settings: 'broken' })
+  await save.click()
+  await expect(page.getByRole('status')).toHaveText('Your saved bookmarks and preferences could not be read.')
+  expect(dav.file).toEqual(encrypted)
+  expect(dav.writes).toHaveLength(1)
+})
+
 webDavTest('WebDAV saves and restores an encrypted C2Tab backup', async ({ page, dav }) => {
   const original = await exportBackup(page)
   await page.getByRole('button', { name: 'Save to cloud' }).click()
