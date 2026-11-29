@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { useMessage } from 'naive-ui'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { NButton, NModal, useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import BackupSettings from './BackupSettings.vue'
 import SettingsActions from './SettingsActions.vue'
-import { initialSettings } from '@/domain/preset'
+import SettingsContextAction from './SettingsContextAction.vue'
+import { appearanceChoices, catalogSourceChoices, iconChoices, languageChoices, normalizeSettings, themeChoices } from '@/domain/settings'
+import type { SettingChoice } from '@/domain/settings'
 import type { Settings } from '@/types'
-import { iconStyleList, siteStyleList, themeList } from '@/utils'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
 
@@ -15,11 +18,12 @@ const { t } = settingStore
 const router = useRouter()
 const message = useMessage()
 const saving = ref(false)
+const confirmingRestore = ref(false)
 let active = true
 onBeforeUnmount(() => {
   active = false
 })
-let baseline = settingStore.readSavedSettings()
+let baseline = { ...settingStore.settings }
 const draft = reactive({ ...baseline })
 watch(() => settingStore.settings, (saved) => {
   baseline = { ...saved }
@@ -47,11 +51,11 @@ async function save() {
 }
 
 async function restoreDefaults() {
-  if (saving.value || !window.confirm(t('删除此设备上的自定义目录，并将目录来源和偏好设置恢复为默认值？', 'Delete the custom catalog on this device and reset the catalog source and preferences to their defaults?')))
+  if (saving.value)
     return
   saving.value = true
   try {
-    await siteStore.restoreSavedState(undefined, initialSettings())
+    await siteStore.restoreSavedState(undefined, normalizeSettings())
     if (active) {
       message.success(t('已恢复默认设置。', 'Defaults restored.'))
       await router.push('/')
@@ -66,36 +70,8 @@ async function restoreDefaults() {
   }
 }
 
-const languageOptions = computed(() => [
-  { label: t('跟随系统', 'System language'), value: 'auto' },
-  { label: '简体中文', value: 'zh-CN' },
-  { label: 'English', value: 'en' },
-])
-const catalogSources = computed(() => [
-  { label: t('默认', 'Default'), value: 'global' },
-  { label: t('自定义', 'Custom'), value: 'custom' },
-])
-
-function setCatalogSource(source: string) {
-  if (source === 'global' || source === 'custom')
-    draft.catalogSource = source
-}
-
-const colorModeOptions = computed(() => siteStyleList.map(item => ({
-  label: t(item.name, item.enName === 'auto' ? 'System appearance' : item.enName === 'dark' ? 'Dark' : 'Light'),
-  value: item.enName,
-})))
-
-function choices(items: { name: string; enName: string }[]) {
-  return items.map(item => ({
-    label: t(item.name, items === themeList ? item.enName.replace(/([a-z])([A-Z])/g, '$1 $2') : item.enName),
-    value: item.enName,
-  }))
-}
-
-function setLocale(value: string) {
-  if (value === 'auto' || value === 'zh-CN' || value === 'en')
-    draft.locale = value
+function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
+  return items.map(item => ({ label: t(item.zh, item.en), value: item.value }))
 }
 </script>
 
@@ -106,20 +82,20 @@ function setLocale(value: string) {
         <h2 id="appearance-heading">
           {{ t('语言与外观', 'Language & appearance') }}
         </h2>
-        <SettingSelection :model-value="draft.locale" :title="t('界面语言', 'Interface language')" :options="languageOptions" @update:model-value="setLocale" />
-        <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeList)" />
-        <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="colorModeOptions" />
+        <SettingSelection v-model="draft.locale" :title="t('界面语言', 'Interface language')" :options="choices(languageChoices)" />
+        <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeChoices)" />
+        <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="choices(appearanceChoices)" />
       </section>
 
       <section aria-labelledby="links-heading">
         <h2 id="links-heading">
           {{ t('书签与链接', 'Bookmarks & links') }}
         </h2>
-        <SettingSelection :model-value="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="catalogSources" @update:model-value="setCatalogSource" />
+        <SettingSelection v-model="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" />
         <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
-        <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconStyleList)" />
+        <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
         <label class="switch-row">
           <span>{{ t('显示首页横幅', 'Show the home banner') }}</span>
           <input v-model="draft.showBanner" type="checkbox" role="switch">
@@ -134,12 +110,39 @@ function setLocale(value: string) {
     <BackupSettings class="preference-backup" />
     <SettingsActions :saving="saving" @save="save">
       <template #context>
-        <button class="settings-context-action" type="button" @click="restoreDefaults">
-          <span i-carbon:reset aria-hidden="true" />{{ t('恢复默认', 'Restore defaults') }}
-        </button>
+        <SettingsContextAction @click="confirmingRestore = true">
+          <template #icon>
+            <span i-carbon:undo />
+          </template>
+          {{ t('恢复默认', 'Restore defaults') }}
+        </SettingsContextAction>
       </template>
     </SettingsActions>
   </section>
+
+  <NModal
+    v-model:show="confirmingRestore"
+    preset="dialog"
+    :title="t('恢复默认', 'Restore defaults')"
+    :aria-label="t('恢复默认', 'Restore defaults')"
+    aria-describedby="restore-defaults-details"
+    :show-icon="false"
+    :closable="false"
+    :mask-closable="!saving"
+    :close-on-esc="!saving"
+  >
+    <p id="restore-defaults-details">
+      {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
+    </p>
+    <template #action>
+      <NButton :disabled="saving" @click="confirmingRestore = false">
+        {{ t('取消', 'Cancel') }}
+      </NButton>
+      <NButton type="error" :loading="saving" @click="restoreDefaults">
+        {{ t('恢复', 'Restore') }}
+      </NButton>
+    </template>
+  </NModal>
 </template>
 
 <style scoped>
@@ -199,7 +202,7 @@ function setLocale(value: string) {
 }
 .switch-row input:checked { background: var(--text-c); }
 .switch-row input:checked::before { left: 17px; }
-.switch-row input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.switch-row:has(input:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
 
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }

@@ -25,3 +25,9 @@ export interface ModelBookmark {
   title: string
   url: string
 }
+
+export interface ModelSuggestion {
+  group: string
+  title?: string
+  tags?: string[]
+}

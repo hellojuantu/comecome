@@ -15,8 +15,7 @@
     "allowJs": true,
     "forceConsistentCasingInFileNames": true,
     "types": [
-      "vite/client",
-      "vite-plugin-pages/client"
+      "vite/client"
     ],
     "paths": {
       "@/*": ["src/*"]

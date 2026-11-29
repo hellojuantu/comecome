@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
-import { holdWrite } from './support/hold-write.mjs'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 const archive = [{
   id: 1,
@@ -36,16 +36,21 @@ const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 </DL><p>`
 
 async function openImport(page, seed = archive) {
-  await page.addInitScript((catalog) => {
-    if (!localStorage.getItem('cache'))
-      localStorage.setItem('cache', JSON.stringify(catalog))
-  }, seed)
+  if (seed !== null) {
+    await page.goto('/')
+    await writeBrowserState(page, { catalog: JSON.stringify(seed), settings: JSON.stringify({ catalogSource: 'custom' }) })
+  }
   await page.goto('/setting/bookmarks/import')
   await expect(page.getByRole('heading', { name: 'Import bookmarks', exact: true })).toBeVisible()
 }
 
-function saved(page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
+async function saved(page) {
+  return JSON.parse((await readBrowserState(page)).catalog)
+}
+
+async function setSavedLocale(page, locale) {
+  const settings = JSON.parse((await readBrowserState(page)).settings)
+  await writeBrowserState(page, { settings: JSON.stringify({ ...settings, locale }) })
 }
 function upload(page, filename = 'bookmarks_2026_11_27.html', content = html) {
   return page.getByRole('region', { name: 'Import bookmarks' }).locator('input[type=file]').setInputFiles({ name: filename, mimeType: 'text/html', buffer: Buffer.from(content) })
@@ -77,10 +82,7 @@ test('imports a browser export only after review, retaining nested folders, tags
   expect(groups[1].siteList[0].tags).toEqual(['coding', 'projects'])
   expect(groups[2].siteList.map(s => s.name)).toEqual([...Array.from({ length: 8 }, (_, i) => `Page ${i}`), 'Separate fragment'])
   expect(groups[3].siteList).toEqual([])
-  await page.evaluate(() => {
-    const settings = JSON.parse(localStorage.getItem('settings'))
-    localStorage.setItem('settings', JSON.stringify({ ...settings, locale: 'zh-CN' }))
-  })
+  await setSavedLocale(page, 'zh-CN')
   await page.reload()
   await page.locator('input[type=file]').setInputFiles({
     name: 'bookmarks_2026_11_28.html',
@@ -90,10 +92,7 @@ test('imports a browser export only after review, retaining nested folders, tags
   await expect(page.getByText('没有要导入的新书签或文件夹。')).toBeVisible()
   await page.getByRole('button', { name: '完成', exact: true }).click()
   expect(await saved(page)).toEqual(catalog)
-  await page.evaluate(() => {
-    const settings = JSON.parse(localStorage.getItem('settings'))
-    localStorage.setItem('settings', JSON.stringify({ ...settings, locale: 'en' }))
-  })
+  await setSavedLocale(page, 'en')
   await page.reload()
 
   await page.getByRole('button', { name: 'Find duplicates' }).click()
@@ -108,6 +107,45 @@ test('imports a browser export only after review, retaining nested folders, tags
   expect(all.filter(s => s.url.includes('#'))).toHaveLength(9)
   expect(organized[0]).toEqual(archive[0])
   expect(requests).toEqual([])
+})
+
+test('reordered folders with the same displayed name keep their original bookmarks', async ({ page }) => {
+  const flat = '<DT><H3>A › B</H3><DL><DT><A HREF="https://example.org/flat">Flat</A></DL>'
+  const nested = '<DT><H3>A</H3><DL><DT><H3>B</H3><DL><DT><A HREF="https://example.org/nested">Nested</A></DL></DL>'
+  const firstSibling = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/first">First</A></DL>'
+  const secondSibling = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/second">Second</A><DT><A HREF="https://example.org/other">Other</A></DL>'
+  const exportHtml = (...folders) => `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL>${folders.join('')}</DL>`
+
+  await openImport(page)
+  await upload(page, 'original.html', exportHtml(flat, nested, firstSibling, secondSibling))
+  await apply(page)
+  const original = await saved(page)
+  const groups = original[1].groupList
+  expect(groups.map(group => [group.name, group.siteList.map(site => site.name)])).toEqual([
+    ['A › B', ['Flat']],
+    ['A', []],
+    ['A › B', ['Nested']],
+    ['Reading', ['First']],
+    ['Reading', ['Second', 'Other']],
+  ])
+
+  const reorderedSecond = '<DT><H3>Reading</H3><DL><DT><A HREF="https://example.org/other">Other</A><DT><A HREF="https://example.org/second">Second</A></DL>'
+  await upload(page, 'reordered.html', exportHtml(nested, flat, reorderedSecond, firstSibling))
+  await expect(page.getByText('No new bookmarks or folders to import.')).toBeVisible({ timeout: 3000 })
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  expect(await saved(page)).toEqual(original)
+
+  const expandedNested = nested.replace('</DL>', '<DT><A HREF="https://example.org/new">New in B</A></DL>')
+  await upload(page, 'expanded.html', exportHtml(expandedNested, flat, reorderedSecond, firstSibling))
+  await page.getByRole('button', { name: 'Add bookmarks 1', exact: true }).click()
+  await expect(page.getByText('New in B', { exact: true })).toBeVisible()
+  expect(await saved(page)).toEqual(original)
+  await apply(page)
+  const updated = await saved(page)
+  expect(updated[0]).toEqual(original[0])
+  expect(updated[1].groupList.map(group => group.id)).toEqual(groups.map(group => group.id))
+  expect(updated[1].groupList.filter(group => group.id !== groups[2].id)).toEqual(groups.filter(group => group.id !== groups[2].id))
+  expect(updated[1].groupList[2].siteList).toEqual([...groups[2].siteList, expect.objectContaining({ name: 'New in B', url: 'https://example.org/new' })])
 })
 
 test('model proposals use explicit send, exact displayed fields and a separate apply', async ({ page }) => {
@@ -139,6 +177,32 @@ test('model proposals use explicit send, exact displayed fields and a separate a
   expect(catalog[0].groupList[1]).toMatchObject({ name: 'Research', siteList: [{ id: 3, name: 'Example', url: privateCatalog[0].groupList[0].siteList[0].url, tags: ['reading'] }] })
 })
 
+for (const { name, titleLength, urlLength, allowed } of [
+  { name: 'at both limits', titleLength: 512, urlLength: 8192, allowed: true },
+  { name: 'one character over the title limit', titleLength: 513, urlLength: 8192, allowed: false },
+  { name: 'one character over the URL limit', titleLength: 512, urlLength: 8193, allowed: false },
+]) {
+  test(`model submission ${name}`, async ({ page }) => {
+    const catalog = structuredClone(archive)
+    const site = catalog[0].groupList[0].siteList[0]
+    site.name = 't'.repeat(titleLength)
+    site.url = 'https://example.org/'.padEnd(urlLength, 'a')
+    await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+    await openImport(page, catalog)
+    await page.getByText('Organize with a model', { exact: true }).click()
+    const send = page.getByRole('button', { name: 'Send and preview suggestions' })
+    if (allowed) {
+      await page.route('**/api/c2tab/model/organize', route => route.fulfill({ json: { groups: [{ name: 'Personal', bookmarkIds: [0] }] } }))
+      await send.click()
+      await expect(page.getByText('The model suggested no changes.')).toBeVisible()
+    }
+    else {
+      await expect(send).toBeDisabled()
+      await expect(page.getByText('Model titles must be 1–512 characters and URLs up to 8,192 characters.')).toBeVisible()
+    }
+  })
+}
+
 test('the model batch picker sends only the chosen range after confirmation', async ({ page }) => {
   const sites = Array.from({ length: 53 }, (_, i) => ({ id: i + 3, name: `Item ${i + 1}`, url: `https://library.example/${i + 1}` }))
   const seed = [{ id: 1, name: 'Library', groupList: [{ id: 2, name: 'Reading', siteList: sites }] }]
@@ -163,78 +227,185 @@ test('the model batch picker sends only the chosen range after confirmation', as
   expect(await saved(page)).toEqual(seed)
 })
 
+test('model batches respect the UTF-8 request limit and send only confirmed entries', async ({ page }) => {
+  const limit = 512 * 1024
+  const bookmarks = Array.from({ length: 50 }, (_, id) => ({
+    id,
+    title: `${id} "研究"`.padEnd(512, '界\u001E\u001F'),
+    url: `https://example.org/${id}/`.padEnd(8192, 'a'),
+  }))
+  const unsplit = JSON.stringify({ bookmarks })
+  expect(unsplit.length).toBeLessThan(limit)
+  expect(Buffer.byteLength(unsplit)).toBeGreaterThan(limit)
+  const sites = bookmarks.map(({ id, title, url }) => ({ id: id + 3, name: title, url }))
+  const seed = [{ id: 1, name: 'Library', groupList: [{ id: 2, name: 'Reading', siteList: sites }] }]
+  const bodies = []
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    const body = route.request().postDataBuffer()
+    bodies.push(body)
+    const ids = JSON.parse(body.toString('utf8')).bookmarks.map(bookmark => bookmark.id)
+    return route.fulfill({ json: { groups: [{ name: 'Reading', bookmarkIds: ids }] } })
+  })
+  await openImport(page, seed)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  await expect(picker.getByRole('option')).toHaveText(['1–48', '49–50'])
+
+  const selections = [
+    { label: '49–50', expected: bookmarks.slice(48) },
+    { label: '1–48', expected: bookmarks.slice(0, 48) },
+  ]
+  for (const [index, { label, expected }] of selections.entries()) {
+    await picker.selectOption({ label })
+    const entries = page.getByRole('region', { name: 'Import bookmarks' }).getByRole('listitem')
+    await expect(entries).toHaveCount(expected.length)
+    expect(await entries.locator('strong').allTextContents()).toEqual(expected.map(site => site.title))
+    expect(await entries.locator('span').allTextContents()).toEqual(expected.map(site => site.url))
+    expect(bodies).toHaveLength(index)
+    await page.getByRole('button', { name: 'Send and preview suggestions' }).click()
+    await expect(page.getByText('The model suggested no changes.')).toBeVisible()
+    expect(bodies).toHaveLength(index + 1)
+    expect(bodies[index].length).toBeLessThanOrEqual(limit)
+    expect(JSON.parse(bodies[index].toString('utf8'))).toEqual({ bookmarks: expected })
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+  }
+  expect(await saved(page)).toEqual(seed)
+})
+
+test('removing duplicates selects the remaining model batch without sending it', async ({ page }) => {
+  const catalog = structuredClone(archive)
+  const group = catalog[0].groupList[0]
+  const bookmark = group.siteList[0]
+  group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
+  let sends = 0
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider: 'ollama' } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    sends++
+    return route.abort()
+  })
+  await openImport(page, catalog)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  const picker = page.getByRole('combobox', { name: 'Bookmarks', exact: true })
+  await picker.selectOption({ label: '51–51' })
+  await page.getByRole('button', { name: 'Find duplicates' }).click()
+  await apply(page)
+  await expect(picker).toHaveCount(0)
+  const entries = page.getByRole('region', { name: 'Import bookmarks' }).getByRole('listitem')
+  await expect(entries).toHaveCount(1)
+  await expect(entries.getByText(bookmark.url, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send and preview suggestions' })).toBeEnabled()
+  expect(sends).toBe(0)
+})
+
+test('the model-change notice remains visible when the companion disables its model', async ({ page }) => {
+  const catalog = structuredClone(archive)
+  const group = catalog[0].groupList[0]
+  const bookmark = group.siteList[0]
+  group.siteList = Array.from({ length: 51 }, (_, index) => ({ ...bookmark, id: index + 3 }))
+  let provider = 'ollama'
+  let sends = 0
+  await page.route('**/api/c2tab/status', route => route.fulfill({ json: { provider } }))
+  await page.route('**/api/c2tab/model/organize', (route) => {
+    sends++
+    expect(route.request().postDataJSON().bookmarks.map(bookmark => bookmark.id)).toEqual([50])
+    provider = null
+    return route.fulfill({ status: 409, json: { error: 'The model changed.' } })
+  })
+  await openImport(page, catalog)
+  await page.getByText('Organize with a model', { exact: true }).click()
+  await page.getByRole('combobox', { name: 'Bookmarks', exact: true }).selectOption({ label: '51–51' })
+  const send = page.getByRole('button', { name: 'Send and preview suggestions' })
+  await send.click()
+  await expect(send).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('The model changed. Review the recipient before sending again.', { timeout: 3000 })
+  expect(sends).toBe(1)
+  expect(await saved(page)).toEqual(catalog)
+})
+
 test('a catalog saved in another tab invalidates a pending import preview', async ({ page, context }) => {
   await openImport(page)
   await upload(page)
   const another = await context.newPage()
   await another.goto('/')
-  await another.evaluate(() => localStorage.setItem('cache', '[]'))
+  await writeBrowserState(another, { catalog: '[]' })
   await apply(page)
   await expect(page.getByText('Bookmarks changed in another tab. Reload and preview again.')).toBeVisible()
   expect(await saved(page)).toEqual([])
 })
 
-test('two queued import previews cannot overwrite one another', async ({ page, context }) => {
-  const other = await context.newPage()
-  await openImport(page)
-  await openImport(other)
-  await upload(page, 'First.html', '<DL><DT><A HREF="https://example.org/first">First</A></DL>')
-  await upload(other, 'Second.html', '<DL><DT><A HREF="https://example.org/second">Second</A></DL>')
-  const release = await holdWrite(page, 'c2tab.catalog')
+for (const [initialState, seed] of [['an existing catalog', archive], ['no saved catalog', null]]) {
+  test(`two queued import previews cannot overwrite one another with ${initialState}`, async ({ page, context }) => {
+    const other = await context.newPage()
+    const tabs = [page, other]
+    const names = ['First', 'Second']
+    const urls = names.map(name => `https://example.org/${name.toLowerCase()}`)
+    const button = tab => tab.getByRole('button', { name: 'Apply changes' })
+    await openImport(page, seed)
+    await openImport(other, null)
+    for (const [i, tab] of tabs.entries())
+      await upload(tab, `${names[i]}.html`, `<DL><DT><A HREF="${urls[i]}">${names[i]}</A></DL>`)
+    expect(await saved(page)).toEqual(seed)
 
-  const button = tab => tab.getByRole('button', { name: 'Apply changes' })
-  await Promise.all([page, other].map(tab => button(tab).click()))
-  await expect.poll(() => page.evaluate(async () => {
-    const { pending } = await navigator.locks.query()
-    return pending.filter(lock => lock.name === 'c2tab.catalog').length
-  })).toBe(2)
-  expect(await saved(page)).toEqual(archive)
-  await release()
-  await Promise.all([page, other].map(tab => expect(button(tab)).toHaveCount(0)))
+    const release = await holdWrite(page)
+    try {
+      const counts = await Promise.all(tabs.map(watchWrites))
+      await Promise.all(tabs.map(tab => button(tab).click()))
+      await Promise.all(counts.map(count => expect.poll(count).toBe(1)))
+    }
+    finally {
+      await release()
+    }
+    await Promise.all(tabs.map(tab => expect(button(tab)).toHaveCount(0)))
+    const statuses = await Promise.all(tabs.map(tab => tab.getByRole('status').innerText()))
+    const success = 'Saved to your personal directory.'
+    expect([...statuses].sort()).toEqual(['Bookmarks changed in another tab. Reload and preview again.', success])
+    const winner = statuses.indexOf(success)
 
-  const statuses = await Promise.all([page, other].map(tab => tab.getByRole('status').innerText()))
-  expect(statuses.sort()).toEqual(['Bookmarks changed in another tab. Reload and preview again.', 'Saved to your personal directory.'])
-  const catalog = await saved(page)
-  expect(catalog[0]).toEqual(archive[0])
-  expect(catalog[1].groupList[0].siteList).toHaveLength(1)
-})
+    const observer = await context.newPage()
+    await observer.goto('/')
+    const link = observer.getByRole('link', { name: names[winner], exact: true })
+    // Existing catalogs open at their first category. The import is in its own category.
+    if (seed !== null)
+      await observer.getByRole('button', { name: 'Imported bookmarks', exact: true }).click()
+    await expect(link).toHaveAttribute('href', urls[winner])
+    const catalog = await saved(observer)
+    expect(catalog.slice(0, -1)).toEqual(seed ?? [])
+    expect(catalog.at(-1).groupList).toEqual([
+      expect.objectContaining({ siteList: [expect.objectContaining({ name: names[winner], url: urls[winner] })] }),
+    ])
+  })
+}
 
-test('a failed preference write rolls back the catalog and leaves the import ready to retry', async ({ page }) => {
+test('an aborted save leaves catalog and preferences intact and the import ready to retry', async ({ page }) => {
   await openImport(page)
   await upload(page)
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'settings') {
-        Storage.prototype.setItem = original
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      original.call(this, key, value)
-    }
-  })
+  const original = await readBrowserState(page)
+  await failNextStorageWrite(page)
   await page.getByRole('button', { name: 'Apply changes' }).click()
   await expect(page.getByText('Your browser could not save the changes. Check the available storage.', { exact: true })).toBeVisible()
-  expect(await saved(page)).toEqual(archive)
+  expect(await readBrowserState(page)).toEqual(original)
   await apply(page)
   expect(await saved(page)).toHaveLength(2)
 })
 
-test('closing an import while settings are locked leaves saved data intact', async ({ page, context }) => {
+test('closing an import while its save is queued leaves saved data intact', async ({ page, context }) => {
   const holder = await context.newPage()
   await openImport(page)
   await holder.goto('/')
   await upload(page)
-  const release = await holdWrite(holder, 'c2tab.settings')
-  await page.getByRole('button', { name: 'Apply changes' }).click()
-  await expect.poll(() => holder.evaluate(async () => {
-    const { pending } = await navigator.locks.query()
-    return pending.some(lock => lock.name === 'c2tab.settings')
-  })).toBe(true)
-  expect(await saved(holder)).toEqual(archive)
-  await page.close()
-  await release()
-  expect(await saved(holder)).toEqual(archive)
-  expect(await holder.evaluate(() => localStorage.getItem('settings'))).toBeNull()
+  const original = await readBrowserState(holder)
+  const release = await holdWrite(holder)
+  try {
+    const count = await watchWrites(page)
+    await page.getByRole('button', { name: 'Apply changes' }).click()
+    await expect.poll(count).toBe(1)
+    await page.close()
+  }
+  finally {
+    await release()
+  }
+  expect(await readBrowserState(holder)).toEqual(original)
 })
 
 test('a bookmark editor opened before an import cannot overwrite the imported catalog', async ({ page, context }) => {
@@ -321,7 +492,12 @@ for (const layout of [
       await additions.click()
       const list = page.getByRole('region', { name: 'Import bookmarks' }).getByRole('list')
       await expect(list.getByRole('listitem')).toHaveCount(6)
-      await page.getByRole('button', { name: 'Next page' }).click()
+      const nextPage = page.getByRole('button', { name: 'Next page' })
+      await page.keyboard.press('Tab')
+      await nextPage.focus()
+      await expect(nextPage).toBeFocused()
+      await expect(nextPage).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await page.keyboard.press('Enter')
       await list.locator('summary').first().click()
       await expect(list.getByText('https://library.example/articles/6')).toBeVisible()
       await page.getByRole('button', { name: 'Cancel', exact: true }).click()

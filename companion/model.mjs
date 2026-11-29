@@ -1,4 +1,5 @@
-import { toModelBookmark } from '../src/domain/model-bookmark.ts'
+import { MODEL_BOOKMARK_BATCH_SIZE, MODEL_BOOKMARK_TITLE_LIMIT, MODEL_BOOKMARK_URL_LIMIT, toModelBookmark } from '../src/domain/model-bookmark.ts'
+import { isLocalModelProvider, localModelProviders } from '../src/types/companion.ts'
 import { InputError, array, fields, id, integer, label, list, object, readJson, string, webUrl } from './contract.mjs'
 
 const organize = {
@@ -9,9 +10,13 @@ const organize = {
   }),
   input(value) {
     fields(value, ['bookmarks'])
-    const bookmarks = list(value.bookmarks, 1, 50).map((item) => {
+    const bookmarks = list(value.bookmarks, 1, MODEL_BOOKMARK_BATCH_SIZE).map((item) => {
       fields(item, ['id', 'title', 'url'])
-      return toModelBookmark({ id: id(item.id), title: label(item.title), url: webUrl(item.url) })
+      return toModelBookmark({
+        id: id(item.id),
+        title: label(item.title, MODEL_BOOKMARK_TITLE_LIMIT),
+        url: webUrl(item.url, MODEL_BOOKMARK_URL_LIMIT),
+      })
     })
     if (new Set(bookmarks.map(item => item.id)).size !== bookmarks.length)
       throw new InputError('Bookmark IDs must be unique.')
@@ -48,6 +53,9 @@ const organize = {
 
 const ollamaBase = 'http://127.0.0.1:11434/api'
 export function createModel(provider, env = process.env, transport = fetch) {
+  if (provider !== null && !isLocalModelProvider(provider))
+    throw new Error(`Use ${localModelProviders.map(name => `--provider ${name}`).join(' or ')}.`)
+
   let model
   let key
   if (provider === 'openai') {
@@ -60,9 +68,6 @@ export function createModel(provider, env = process.env, transport = fetch) {
     if (!env.C2TAB_OLLAMA_MODEL?.trim())
       throw new Error('Set C2TAB_OLLAMA_MODEL to an installed local model.')
     model = label(env.C2TAB_OLLAMA_MODEL, 200)
-  }
-  else if (provider !== null) {
-    throw new Error('Use --provider ollama or --provider openai.')
   }
 
   async function post(url, body, headers = {}) {

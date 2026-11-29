@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import type { Site } from '@/types'
 import { faviconCandidates, faviconColor } from '@/utils/favicon'
 import { useSettingStore } from '@/stores/setting'
@@ -29,6 +30,7 @@ function tryNext() {
     <img
       v-if="src"
       :key="src"
+      referrerpolicy="no-referrer"
       :src="src"
       alt=""
       width="20"
@@ -36,7 +38,6 @@ function tryNext() {
       loading="lazy"
       decoding="async"
       :class="{ 'site-image-ready': loaded }"
-      referrerpolicy="no-referrer"
       @load="loaded = true"
       @error="tryNext"
     >

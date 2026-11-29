@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import { useSettingStore } from '@/stores/setting'
 
 defineProps<{ saving?: boolean }>()
@@ -16,7 +17,7 @@ const { t } = useSettingStore()
       <RouterLink to="/">
         {{ t('取消', 'Cancel') }}
       </RouterLink>
-      <button type="button" :disabled="saving" @click="$emit('save')">
+      <button class="save" type="button" :disabled="saving" @click="$emit('save')">
         {{ saving ? t('正在保存…', 'Saving…') : t('保存', 'Save') }}
       </button>
     </div>
@@ -46,7 +47,7 @@ const { t } = useSettingStore()
   line-height: 1.45;
 }
 
-button {
+.save {
   min-height: 36px;
   padding: 0 16px;
   border-radius: 7px;
@@ -57,5 +58,5 @@ button {
   cursor: pointer;
 }
 .context { margin-inline-end: auto; min-width: 0; }
-button:disabled { opacity: .6; cursor: default; }
+.save:disabled { opacity: .6; cursor: default; }
 </style>

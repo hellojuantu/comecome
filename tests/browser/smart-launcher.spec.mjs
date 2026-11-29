@@ -1,12 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { devices, expect, test } from '@playwright/test'
 import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
-  await page.addInitScript(({ settings, additionalSites }) => {
-    localStorage.setItem('settings', JSON.stringify(settings))
-    localStorage.setItem('cache', JSON.stringify([{
+  await page.goto('/')
+  await writeBrowserState(page, {
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }),
+    catalog: JSON.stringify([{
       id: 1,
       name: 'Work',
       groupList: [{
@@ -18,8 +20,8 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
           ...additionalSites,
         ],
       }],
-    }]))
-  }, { settings: { locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }, additionalSites })
+    }]),
+  })
   const clipboard = []
   await context.exposeBinding('recordClipboard', (source, value) => clipboard.push(value))
   await page.addInitScript(() => {
@@ -112,6 +114,54 @@ test('keyboard users can switch the destination and send the existing question',
   await expect(page).toHaveURL(url => url.hostname === 'www.perplexity.ai' && url.searchParams.get('q') === 'nearest library')
 })
 
+for (const colorScheme of ['light', 'dark']) {
+  test(`launcher Tab and Escape keep a quiet focus treatment in ${colorScheme} mode`, async ({ page, context }) => {
+    await page.emulateMedia({ colorScheme })
+    const { input, picker } = await launch({ page, context })
+    const search = page.getByRole('search')
+    const icon = search.locator('.provider-icon')
+    const face = search.locator('.selection-face')
+    const baseBorder = await search.evaluate(element => getComputedStyle(element).borderColor)
+    const baseSearchFill = await search.evaluate(element => getComputedStyle(element).backgroundColor)
+    const baseFill = await face.evaluate(element => getComputedStyle(element).backgroundColor)
+    await expect(icon).toHaveCSS('width', '28px')
+    await expect(icon).toHaveCSS('height', '28px')
+
+    await page.keyboard.press('Control+k')
+    await input.fill('@ver')
+    await expect(page.getByRole('listbox')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(input).toBeFocused()
+    await expect(search).not.toHaveCSS('background-color', baseSearchFill)
+    await page.keyboard.press('Shift+Tab')
+    await expect(picker).toBeFocused()
+    await expect(face).toHaveCSS('outline-style', 'none')
+    await expect(face).not.toHaveCSS('background-color', baseFill)
+    await expect(search).toHaveCSS('border-color', baseBorder)
+
+    await page.keyboard.press('Tab')
+    await expect(input).toBeFocused()
+    const clear = search.getByRole('button', { name: 'Clear search' })
+    await clear.focus()
+    await expect(clear).toBeFocused()
+    await expect(clear).toHaveCSS('outline-style', 'none')
+    await expect(clear).toHaveCSS('box-shadow', 'none')
+    await expect(search).toHaveCSS('border-color', baseBorder)
+  })
+}
+
+test('the selector keeps the system keyboard cue in forced colors', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chromium emulates forced colors')
+  await page.emulateMedia({ forcedColors: 'active' })
+  const { input, picker } = await launch({ page, context })
+  await input.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(picker).toBeFocused()
+  await expect(picker).toHaveCSS('opacity', '1')
+  await expect(picker).toHaveCSS('outline-style', 'solid')
+})
+
 for (const locale of ['en', 'zh-CN']) {
   test(`Enter sends the complete question directly to ChatGPT (${locale})`, async ({ page, context }) => {
     const { input, picker, outbound, clipboard } = await launch({ page, context }, { locale, catalogSource: 'custom' })
@@ -188,7 +238,7 @@ test('mention results follow the active directory and send the requested task', 
   await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[X](https://x.com/) explain how Lists work')
 })
 
-test('bare @ lists active catalog bookmarks and Escape dismisses the results', async ({ page, context }) => {
+test('bare @ lists the active catalog and can be dismissed by keyboard or outside click', async ({ page, context }) => {
   const { input, outbound } = await launch({ page, context })
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@')
@@ -196,6 +246,10 @@ test('bare @ lists active catalog bookmarks and Escape dismisses the results', a
   await expect(choices.nth(0)).toContainText('Private Atlas')
   await expect(choices.nth(1)).toContainText('Vercel')
   await input.press('Escape')
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await input.click()
+  await expect(choices).toHaveCount(2)
+  await page.locator('time').click()
   await expect(page.getByRole('listbox')).toBeHidden()
   await expect(input).toHaveValue('@')
   expect(outbound).toEqual([])
@@ -300,15 +354,20 @@ test('add hands the bookmark form an empty string or the full URL', () => {
 })
 
 test.describe('mobile actions', () => {
-  test.use({ hasTouch: true })
+  const { userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone SE']
+  test.use({ userAgent, deviceScaleFactor, hasTouch, isMobile, viewport: { width: 320, height: 680 } })
 
   test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
-    await page.setViewportSize({ width: 320, height: 680 })
     const { input, outbound, clipboard } = await launch({ page, context })
     await input.tap()
-    await expect(page.getByRole('status')).toBeVisible()
+    await expect(page.getByRole('status')).toBeHidden()
     await input.fill('@')
     const choices = page.getByRole('search').getByRole('listbox').getByRole('option')
+    await expect(choices).toHaveCount(2)
+    await page.locator('time').tap()
+    await expect(choices).toHaveCount(0)
+    await expect(input).toHaveValue('@')
+    await input.tap()
     await expect(choices).toHaveCount(2)
     await choices.filter({ hasText: 'Vercel' }).tap()
     await expect(input).toHaveValue('@Vercel ')

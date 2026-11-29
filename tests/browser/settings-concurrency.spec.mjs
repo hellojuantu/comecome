@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites } from './support/browser-state.mjs'
 
 test('saving an older preferences form keeps newer changes to other fields', async ({ page, context }) => {
   const other = await context.newPage()
@@ -35,30 +36,46 @@ test('a bookmark editor opened before a preference change preserves it when savi
 
 test('two queued saves of different fields both survive reload', async ({ page, context }) => {
   const other = await context.newPage()
-  const lockHolder = await context.newPage()
-  await Promise.all([page.goto('/setting'), other.goto('/setting'), lockHolder.goto('/')])
+  const holder = await context.newPage()
+  await Promise.all([page.goto('/setting'), other.goto('/setting'), holder.goto('/')])
   await page.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
   await other.getByRole('switch', { name: 'Show the home banner' }).uncheck()
-  await lockHolder.evaluate(async () => {
-    const acquired = Promise.withResolvers()
-    const held = Promise.withResolvers()
-    window.releaseSettingsWrites = held.resolve
-    navigator.locks.request('c2tab.settings', () => {
-      acquired.resolve()
-      return held.promise
-    })
-    await acquired.promise
-  })
+  const release = await holdWrite(holder)
+  const [firstWrites, secondWrites] = await Promise.all([watchWrites(page), watchWrites(other)])
   await Promise.all([page, other].map(tab => tab.getByRole('button', { name: 'Save', exact: true }).click()))
-  await expect.poll(() => lockHolder.evaluate(async () => {
-    const { pending } = await navigator.locks.query()
-    return pending.filter(lock => lock.name === 'c2tab.settings').length
-  })).toBe(2)
-  await lockHolder.evaluate(() => window.releaseSettingsWrites())
+  await Promise.all([expect.poll(firstWrites).toBe(1), expect.poll(secondWrites).toBe(1)])
+  await release()
   await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
   await page.goto('/setting')
   await expect(page.getByLabel('Theme palette')).toHaveValue('VastOcean')
   await expect(page.getByRole('switch', { name: 'Show the home banner' })).not.toBeChecked()
+})
+
+test('saving a theme after a queued reset leaves the custom catalog deleted', async ({ page, context }) => {
+  await page.goto('/setting')
+  await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  expect((await readBrowserState(page)).catalog).not.toBeNull()
+
+  const other = await context.newPage()
+  const holder = await context.newPage()
+  await Promise.all([page.goto('/setting'), other.goto('/setting'), holder.goto('/')])
+  await other.getByLabel('Theme palette').selectOption({ label: 'Vast Ocean' })
+  const release = await holdWrite(holder)
+  const [firstWrites, secondWrites] = await Promise.all([watchWrites(page), watchWrites(other)])
+  await page.getByRole('button', { name: 'Restore defaults' }).click()
+  await page.getByRole('dialog', { name: 'Restore defaults' }).getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect.poll(firstWrites).toBe(1)
+  await other.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(secondWrites).toBe(1)
+  await release()
+
+  await Promise.all([page, other].map(tab => expect(tab).toHaveURL('/')))
+  await other.goto('/setting')
+  await expect(other.getByLabel('Catalog source')).toHaveValue('global')
+  await expect(other.getByLabel('Theme palette')).toHaveValue('VastOcean')
+  expect((await readBrowserState(other)).catalog).toBeNull()
 })
 
 test('unavailable storage leaves the preference draft available to retry', async ({ page }) => {
@@ -66,22 +83,12 @@ test('unavailable storage leaves the preference draft available to retry', async
   const theme = page.getByLabel('Theme palette')
   await theme.selectOption({ label: 'Vast Ocean' })
   await page.getByLabel('Catalog source').selectOption({ label: 'Custom' })
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem
-    Storage.prototype.setItem = function (...args) {
-      if (args[0] === 'settings') {
-        Storage.prototype.setItem = write
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      return write.apply(this, args)
-    }
-  })
+  await failNextStorageWrite(page)
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await save.click()
   await expect(page.getByText('Your browser could not save these preferences.')).toBeVisible()
   await expect(theme).toHaveValue('VastOcean')
-  expect(await page.evaluate(() => localStorage.getItem('settings'))).toBeNull()
-  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
+  expect(await readBrowserState(page)).toEqual({ catalog: null, settings: null })
   await save.click()
   await expect(page).toHaveURL('/')
   await page.goto('/setting')

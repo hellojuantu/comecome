@@ -5,5 +5,25 @@
     "no-console": "off",
     "dot-notation": "off",
     "eslint-comments/no-unlimited-disable": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.{js,mjs,ts,vue}"],
+      "excludedFiles": ["src/stores/browser-state.ts"],
+      "rules": {
+        "no-restricted-globals": ["error", { "name": "indexedDB", "message": "Use the saved-state store through the site or settings store." }, {
+          "name": "localStorage",
+          "message": "Use the saved-state store through the site or settings store."
+        }],
+        "no-restricted-properties": ["error",
+          { "object": "window", "property": "indexedDB", "message": "Use the saved-state store through the site or settings store." },
+          { "object": "globalThis", "property": "indexedDB", "message": "Use the saved-state store through the site or settings store." },
+          { "object": "self", "property": "indexedDB", "message": "Use the saved-state store through the site or settings store." },
+          { "object": "window", "property": "localStorage", "message": "Use the saved-state store through the site or settings store." },
+          { "object": "globalThis", "property": "localStorage", "message": "Use the saved-state store through the site or settings store." },
+          { "object": "self", "property": "localStorage", "message": "Use the saved-state store through the site or settings store." }
+        ]
+      }
+    }
+  ]
 }

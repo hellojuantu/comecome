@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { holdWrite } from './support/hold-write.mjs'
+import { failNextStorageWrite, holdWrite, readBrowserState, watchWrites, writeBrowserState } from './support/browser-state.mjs'
 
 const editorPath = '/setting/bookmarks'
 
@@ -11,21 +11,16 @@ async function rename(page, from, to) {
   await expect(dialog).toBeHidden()
 }
 
-async function waitForQueuedSave(page) {
-  await expect.poll(() => page.evaluate(async () =>
-    (await navigator.locks.query()).pending.some(lock => lock.name === 'c2tab.catalog'),
-  )).toBe(true)
-}
-
 test('a queued editor save stops further editing until the saved draft opens on home', async ({ page }) => {
   await page.goto(editorPath)
   await rename(page, 'X', 'Saved X')
   const bookmark = page.getByRole('button', { name: 'Saved X', exact: true })
   await bookmark.scrollIntoViewIfNeeded()
   const bounds = await bookmark.boundingBox()
-  const release = await holdWrite(page, 'c2tab.catalog')
+  const release = await holdWrite(page)
+  const writes = await watchWrites(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await waitForQueuedSave(page)
+  await expect.poll(writes).toBe(1)
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
   await expect(page.getByRole('dialog', { name: 'Edit bookmark' })).toHaveCount(0)
   await release()
@@ -37,13 +32,12 @@ test('a queued editor save stops further editing until the saved draft opens on 
 for (const existing of [false, true]) {
   test(`an editor opened during a queued quick save preserves the ${existing ? 'personal' : 'default'} draft and the new bookmark`, async ({ page }) => {
     if (existing) {
-      await page.addInitScript(() => {
-        if (!localStorage.getItem('cache')) {
-          localStorage.setItem('cache', JSON.stringify([
-            { id: 1, name: 'Inbox', groupList: [] },
-            { id: 2, name: 'Projects', groupList: [{ id: 3, name: 'Social', siteList: [{ id: 4, name: 'X', url: 'https://x.com/' }] }] },
-          ]))
-        }
+      await page.goto('/')
+      await writeBrowserState(page, {
+        catalog: JSON.stringify([
+          { id: 1, name: 'Inbox', groupList: [] },
+          { id: 2, name: 'Projects', groupList: [{ id: 3, name: 'Social', siteList: [{ id: 4, name: 'X', url: 'https://x.com/' }] }] },
+        ]),
       })
     }
     await page.goto(editorPath)
@@ -53,15 +47,16 @@ for (const existing of [false, true]) {
     await launcher.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Add bookmark' })
     await dialog.getByPlaceholder('Name', { exact: true }).fill('Queued link')
-    const release = await holdWrite(page, 'c2tab.catalog')
+    const release = await holdWrite(page)
+    const writes = await watchWrites(page)
     await dialog.getByRole('button', { name: 'Save' }).click()
-    await waitForQueuedSave(page)
+    await expect.poll(writes).toBe(1)
     await page.goBack()
     if (existing)
       await page.getByRole('button', { name: 'Projects', exact: true }).click()
     await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
     await release()
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('Queued link')
+    await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Queued link')
     await rename(page, 'X', 'Draft X')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(/Reload before editing again/)).toBeVisible()
@@ -82,16 +77,17 @@ test('finishing a save after history navigation leaves the reopened editor in pl
   await page.goto('/setting')
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
   await rename(page, 'X', 'First session')
-  const release = await holdWrite(page, 'c2tab.catalog')
+  const release = await holdWrite(page)
+  const writes = await watchWrites(page)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await waitForQueuedSave(page)
+  await expect.poll(writes).toBe(1)
   await page.goBack()
   await expect(page).toHaveURL('/setting')
   await page.goForward()
   await expect(page).toHaveURL(editorPath)
   await rename(page, 'X', 'Second session')
   await release()
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('cache'))).toContain('First session')
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('First session')
   await expect(page.getByRole('button', { name: 'Second session', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/Reload before editing again/)).toBeVisible()
@@ -102,16 +98,7 @@ test('finishing a save after history navigation leaves the reopened editor in pl
 test('a failed editor save keeps the draft editable for retry', async ({ page }) => {
   await page.goto(editorPath)
   await rename(page, 'X', 'First edit')
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'cache') {
-        Storage.prototype.setItem = write
-        throw new DOMException('Storage full', 'QuotaExceededError')
-      }
-      return write.call(this, key, value)
-    }
-  })
+  await failNextStorageWrite(page)
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await save.click()
   await expect(page.getByText('This browser could not save your bookmarks.')).toBeVisible()
@@ -120,4 +107,31 @@ test('a failed editor save keeps the draft editable for retry', async ({ page })
   await expect(page).toHaveURL('/')
   await page.reload()
   await expect(page.getByRole('link', { name: 'Retry edit' })).toBeVisible()
+})
+
+test('deleting a category selects its previous neighbor or the first remaining category', async ({ page }) => {
+  const catalog = ['Everyday', 'Development', 'Design', 'Projects'].map((name, id) => ({ id, name, groupList: [] }))
+  await page.goto('/')
+  await writeBrowserState(page, { catalog: JSON.stringify(catalog) })
+  await page.goto(editorPath)
+  const categories = page.getByRole('navigation', { name: 'Bookmark categories' })
+  const selected = categories.getByRole('button', { pressed: true })
+
+  async function deleteSelected() {
+    await selected.click()
+    await page.getByRole('dialog', { name: 'Edit category' }).getByRole('button', { name: 'Delete' }).click()
+  }
+
+  await categories.getByRole('button', { name: 'Projects' }).click()
+  await deleteSelected()
+  await expect(selected).toHaveText('Design')
+
+  await categories.getByRole('button', { name: 'Development' }).click()
+  await deleteSelected()
+  await expect(selected).toHaveText('Everyday')
+  await deleteSelected()
+  await expect(selected).toHaveText('Design')
+  await deleteSelected()
+  await expect(categories.getByRole('button')).toHaveCount(1)
+  await expect(categories.getByRole('button', { name: 'Add category' })).toBeVisible()
 })

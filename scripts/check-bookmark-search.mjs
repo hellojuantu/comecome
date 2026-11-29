@@ -43,8 +43,14 @@ assert.equal(hit.category, category)
 assert.equal(hit.group, group)
 assert.equal(hit.site, group.siteList[2])
 assert.deepEqual(catalog, original)
-assert.deepEqual(searchBookmarks(catalog, '', 'en', true).map(({ site }) => site.id), [1, 2, 3, 4, 5])
-assert.deepEqual(searchBookmarks(catalog, '?!', 'en', true), [])
+function mentionIds(query) {
+  return searchBookmarks(catalog, query, 'en', url => url.hostname !== 'netlify.com').map(({ site }) => site.id)
+}
+assert.deepEqual(mentionIds(''), [1, 2, 3, 5, 6, 7])
+assert.deepEqual(mentionIds('Team'), [1, 2, 3, 5, 6, 7])
+assert.deepEqual(mentionIds('Vercel'), [3, 1])
+assert.deepEqual(mentionIds('netlify'), [])
+assert.deepEqual(mentionIds('?!'), [])
 
 for (const text of ['mail@example.org', 'https://user@example.org', 'text @target done'])
   assert.equal(bookmarkMentionAt(text, text.length, []), undefined)

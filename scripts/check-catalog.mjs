@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { SITES_PER_GROUP } from '../src/domain/catalog.ts'
 
-const { data, previewGroups, dailyBookmarkIds } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
+const { data, previewGroups, dailyBookmarkIds, aiGroupId } = JSON.parse(readFileSync(new URL('../src/preset.json', import.meta.url)))
 function sites(tree) {
   return tree.flatMap(category => category.groupList.flatMap(group => group.siteList))
 }
@@ -20,5 +20,6 @@ assert.equal(data.length, 3)
 assert.ok(data.every(category => category.groupList.length > previewGroups))
 assert.ok(data.every(category => category.groupList.every(group => group.siteList.length === SITES_PER_GROUP)))
 assert.equal(data[0].groupList[0].enName, 'AI')
+assert.equal(data[0].groupList[0].id, aiGroupId)
 
 console.log('catalog check passed')

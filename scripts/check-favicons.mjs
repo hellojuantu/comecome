@@ -42,4 +42,17 @@ for (const category of preset.data) {
   }
 }
 
+for (const [path, svg] of sheets) {
+  const tiles = []
+  for (const view of svg.matchAll(/<view id="([^"]+)" viewBox="(\d+) (\d+) (\d+) (\d+)"\/>/g)) {
+    const [x, y, width, height] = view.slice(2).map(Number)
+    for (const tile of tiles) {
+      const hasGap = x > tile.right || x + width < tile.x || y > tile.bottom || y + height < tile.y
+      assert.ok(hasGap, `Adjacent favicon artwork can bleed between ${view[1]} and ${tile.host} in ${path}`)
+    }
+    tiles.push({ host: view[1], x, y, right: x + width, bottom: y + height })
+  }
+  assert.equal(tiles.length, (svg.match(/<view\b/g) ?? []).length, `Unreadable favicon view in ${path}`)
+}
+
 console.log(`Bundled icons verified for ${hosts.size} preset hosts.`)

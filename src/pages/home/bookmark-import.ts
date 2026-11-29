@@ -1,5 +1,5 @@
-import type { BookmarkFolder } from './bookmark-review'
-import { isWebUrl } from './site-tree'
+import type { BookmarkFolder } from '@/domain/bookmark-review'
+import { isWebUrl } from '@/domain/site-tree'
 
 export const MAX_BOOKMARK_FILE_BYTES = 8 * 1024 * 1024
 

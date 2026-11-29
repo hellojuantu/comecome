@@ -10,6 +10,7 @@ export default defineConfig({
     baseURL,
     browserName: 'chromium',
     locale: 'en-US',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   webServer: {
     command: `npm run preview -- --host 127.0.0.1 --port ${port} --strictPort`,

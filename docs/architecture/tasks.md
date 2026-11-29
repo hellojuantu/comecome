@@ -29,6 +29,17 @@
 - Added browser checks to CI for six bookmark columns on desktop, three on mobile, bookmark contents and order after switching back to the custom catalog, and X as the first bookmark in the global Social group.
 - Removed the extra Vue macro plugin and updated Vue. The build and production dependency audit passed.
 - Replaced string inspection for imports and dropdowns with compiler parsing. The dependency check reads explicit first-party imports and rejects browser dependencies outside `src`.
+- Extended the dependency graph to Vite project-root imports. Replaced source text checks with parser-based ownership checks and browser checks for the layout, drag delay, and favicon requests.
+- Replaced the three import and route generation plugins with explicit imports and routes. Moved to Vite 6 with compatible plugins and verified the full npm audit and a clean install.
+- Added strict Vue and TypeScript checking to CI. It covers the types at the Web Locks and Web Crypto boundaries.
+- Verified the local companion's MCP protocol with the official Inspector CLI. The temporary catalog checks covered read-only tools, authorized writes, stale revisions, and persistent ordering.
+- Added the companion to the dependency graph. Shared first-party imports go through domain and type modules. The bookmark HTML parser lives next to its browser caller.
+- Consolidated preference choices, labels, defaults, and storage and backup validation in the domain settings module.
+- Shared the contextual settings control, including wrapping and icon size at enlarged text sizes.
+- Consolidated browser storage and lock ownership. The concurrent reset and theme save regression covers the custom catalog staying deleted.
+- Reserve exact folder content matches when a browser export reorders folders with the same displayed name. Keep the existing catalog and backup formats.
+- Assign render keys in `CatalogList.vue` so bookmarks with repeated numeric IDs remain distinct on the start page and in the editor. Preserve the existing storage and shared API formats.
+- Use the shared model request limit to create ordered batches by UTF-8 JSON byte size. Keep the selected range usable after a catalog edit and require a separate send for each range.
 
 ## Reviewed and closed
 
@@ -44,8 +55,7 @@
 
 ## Open work
 
-- Replace checks that match source text with checks of observable behavior where practical. Retain the checks for dependency direction and data boundaries.
+- Review how to match ambiguous same-name folders after all their contents change if users encounter the case. Browser export files can omit a stable folder ID, even for identical paths.
 - Observe how often users resume work across AI chats and other websites. If reopening several links and a next step is a repeated task, test a small prototype against saved browser tab groups.
 - Check the system picker and long-press bookmark drag on physical iOS hardware before changing native interaction assumptions. WebKit browser tests cover layout, the displayed icon, and taps in emulated viewports.
-- Verify a host that supports the documented MCP protocol before promoting local connections from beta.
-- Verify updates to development tooling separately from the shipped app. The production dependency audit passed after the Vue update. A full audit still reports entries in development packages.
+- Verify graphical client setup before promoting Local connections from beta. Claude Code connected and ran a search over MCP with a local fixture. Cursor registered the server in a temporary profile, and its isolated desktop launch stopped during GPU initialization.

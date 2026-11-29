@@ -1,26 +1,21 @@
 <script setup lang="ts">
-import { readSiteTree } from '@/domain/site-tree'
-import type { Category } from '@/types'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import {
   LocalCompanionError,
   getLocalCompanionStatus,
   isLocalCompanionOrigin,
   readSharedCatalog,
   writeSharedCatalog,
-} from '@/utils/local-companion'
+} from '../local-companion'
+import type { SharedCatalogSnapshot } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
-
-interface SharedCatalog {
-  catalog: Category[] | null
-  revision: string
-}
 
 const settings = useSettingStore()
 const { t } = settings
 const site = useSiteStore()
 const connection = ref<'checking' | 'setup' | 'ready'>(isLocalCompanionOrigin() ? 'checking' : 'setup')
-const shared = shallowRef<SharedCatalog>()
+const shared = shallowRef<SharedCatalogSnapshot>()
 const pending = ref(false)
 const showAll = ref(false)
 const status = ref('')
@@ -37,16 +32,6 @@ onMounted(async () => {
   if (connection.value === 'checking')
     connection.value = await getLocalCompanionStatus() ? 'ready' : 'setup'
 })
-
-function decodeShared(value: unknown): SharedCatalog {
-  if (typeof value !== 'object' || value === null || !('catalog' in value) || !('revision' in value)
-    || typeof value.revision !== 'string' || !value.revision)
-    throw new LocalCompanionError('request-failed')
-  const catalog = value.catalog === null ? null : readSiteTree(value.catalog)
-  if (catalog === undefined)
-    throw new LocalCompanionError('request-failed')
-  return { catalog, revision: value.revision }
-}
 
 async function run(action: () => Promise<void>) {
   pending.value = true
@@ -74,7 +59,7 @@ async function run(action: () => Promise<void>) {
 
 function read() {
   return run(async () => {
-    shared.value = decodeShared(await readSharedCatalog())
+    shared.value = await readSharedCatalog()
     showAll.value = false
     if (shared.value.catalog === null)
       status.value = t('目前没有共享目录。', 'No catalog is shared yet.')
@@ -82,15 +67,16 @@ function read() {
 }
 
 function share() {
-  const catalog = site.customCatalog
-  if (!catalog)
-    return
-
   return run(async () => {
-    const snapshot = shared.value ?? decodeShared(await readSharedCatalog())
+    const snapshot = shared.value ?? await readSharedCatalog()
     if (snapshot.catalog !== null && !window.confirm(t('用此浏览器的自定义目录替换已经共享的目录？', 'Replace the shared catalog with this browser’s custom catalog?')))
       return
-    shared.value = decodeShared(await writeSharedCatalog(catalog, snapshot.revision))
+    const { catalog } = await site.readSavedState()
+    if (!catalog) {
+      status.value = t('没有可共享的自定义目录。', 'No custom catalog to share.')
+      return
+    }
+    shared.value = await writeSharedCatalog(catalog, snapshot.revision)
     status.value = t('自定义目录已共享到本机桥接服务。', 'The custom catalog is shared with the local companion.')
   })
 }
@@ -122,7 +108,7 @@ function stopSharing() {
     return
 
   return run(async () => {
-    shared.value = decodeShared(await writeSharedCatalog(null, snapshot.revision))
+    shared.value = await writeSharedCatalog(null, snapshot.revision)
     status.value = t('已删除共享副本。', 'Shared copy deleted.')
   })
 }
@@ -148,7 +134,7 @@ function stopSharing() {
           {{ t('已连接的桌面 AI 助手可以通过 MCP 读取和修改这份书签副本。', 'Your connected desktop AI app can read and edit the shared copy of your bookmarks through MCP.') }}
         </p>
         <div class="tool-actions">
-          <button class="tool-button" type="button" :disabled="pending || !site.customCatalog" @click="share">
+          <button class="tool-button" type="button" :disabled="pending" @click="share">
             {{ t('共享自定义目录', 'Share custom catalog') }}
           </button>
           <button class="tool-button" type="button" :disabled="pending" @click="read">

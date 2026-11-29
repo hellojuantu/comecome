@@ -1,3 +1,5 @@
+import { useMediaQuery } from '@vueuse/core'
+import { computed } from 'vue'
 import { useSettingStore } from '@/stores/setting'
 
 const isSmScreen = useMediaQuery('(min-width: 640px)')

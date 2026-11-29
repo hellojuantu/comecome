@@ -32,7 +32,6 @@ function handleDragEnd(event: { newIndex?: number }) {
     <CatalogList
       class="category-list"
       :list="siteStore.data"
-      item-key="id"
       :component-data="{
         tag: 'div',
         type: 'transition-group',
@@ -121,7 +120,7 @@ nav {
 }
 
 :is(.cate-chip, .add-chip):focus-visible {
-  outline: 2px solid var(--text-c);
+  background: var(--control-focus-c);
 }
 
 .add-chip {

@@ -7,9 +7,9 @@ A minimal start page for the AI era.
 
 [Open C2Tab](https://c2tab.com/)
 
-![C2Tab home page](public/img/index.png)
+![C2Tab home page in light mode](public/img/index.png)
 
-![C2Tab settings](public/img/settings.png)
+![C2Tab preferences in light mode](public/img/settings.png)
 
 ## Features
 
@@ -37,18 +37,21 @@ npm run dev
 
 Open [http://127.0.0.1:1890/](http://127.0.0.1:1890/) to use the local site. Development and production preview use the same address.
 
-Run the architecture checks and build before committing.
+Run lint, the architecture and type checks, and the build before committing.
 
 ```sh
+npm run lint
 npm run check:architecture
+npm run check:types
 npm run build
 ```
 
-The browser tests use the production build. Install the Chromium headless shell once, then run the tests after building.
+The browser tests use the production build. Install the browsers once, then run the tests after building.
 
 ```sh
-npx playwright install --only-shell chromium
+npx playwright install --only-shell chromium webkit
 npm run check:browser
+npm run check:browser -- --browser=webkit
 ```
 
 See the [architecture map](docs/architecture/map.md) for module boundaries and data flow.

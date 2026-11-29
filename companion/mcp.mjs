@@ -1,7 +1,5 @@
 import { Buffer } from 'node:buffer'
 import { once } from 'node:events'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { bookmarkTools } from './bookmark-tools.mjs'
 import { openCatalog } from './catalog.mjs'
@@ -45,9 +43,10 @@ function session(actions) {
     else if (method === 'tools/call') {
       try {
         fields(params, ['name'], ['arguments', '_meta'])
-        if (!actions.tools.some(tool => tool.name === params.name))
+        const tool = actions.lookup(params.name)
+        if (!tool)
           return fault(id, -32602, 'Unknown tool.')
-        const answer = actions.call(params.name, params.arguments ?? {})
+        const answer = tool(params.arguments ?? {})
         result = { content: [{ type: 'text', text: JSON.stringify(answer) }] }
       }
       catch (error) {
@@ -96,7 +95,7 @@ async function serve(file, write) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+if (import.meta.main) {
   try {
     const { values } = parseArgs({ options: { file: { type: 'string' }, write: { type: 'boolean' } } })
     await serve(values.file, values.write === true)

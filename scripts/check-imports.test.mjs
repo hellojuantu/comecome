@@ -64,3 +64,74 @@ test('only AppSelect can render a native or Naive UI dropdown', (t) => {
   assert.match(result.stderr, /Private\.vue renders its own dropdown\. Use AppSelect\.vue\./)
   assert.doesNotMatch(result.stderr, /AppSelect\.vue renders its own dropdown/)
 })
+
+test('Vite root imports and resource queries respect source boundaries and preset ownership', (t) => {
+  const result = check(t, {
+    'src/preset.json': '{}',
+    'src/domain/preset.ts': 'import preset from "/src/preset.json"',
+    'src/domain/shortcut.ts': 'import raw from "/src/preset.json?raw"',
+    'src/domain/a.ts': 'import "/src/domain/b.ts"',
+    'src/domain/b.ts': 'import "./a"',
+    'src/domain/outside.ts': 'import "/companion/plain.mjs"',
+    'src/domain/asset.ts': 'import image from "./icon.svg?url"',
+    'src/domain/icon.svg': '<svg/>',
+    'companion/plain.mjs': 'export const value = 1',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /outside\.ts imports \/companion\/plain\.mjs outside src/)
+  assert.match(result.stderr, /shortcut\.ts imports preset\.json directly/)
+  assert.match(result.stderr, /import cycle: .*domain\/a\.ts.*domain\/b\.ts/)
+  assert.doesNotMatch(result.stderr, /asset\.ts|domain\/preset\.ts imports/)
+})
+
+test('stores delegate JSON decoding and settings views read current routing from the settings store', (t) => {
+  const result = check(t, {
+    'src/stores/draft.ts': 'export const load = (raw) => JSON["parse"](raw)',
+    'src/domain/stored-json.ts': 'export const load = raw => JSON.parse(raw)',
+    'src/stores/setting.ts': 'const current = useRoute(); export const active = current.name === "setting"',
+    'src/components/Tabs.vue': '<script setup>const location = useRoute(); const active = "/setting" === location.path</script>',
+    'src/components/Template.vue': '<template><nav v-if="$route.path === \'/setting\'">Settings</nav></template>',
+    'src/components/Allowed.vue': '<script setup>const route = useRoute(); watch(() => route.path, close); router.push("/setting"); const match = record.name === "setting"</script>',
+    'src/stores/example.ts': '// JSON.parse(raw)\nexport const sample = "JSON.parse(raw)"',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /stores\/draft\.ts.*domain\/stored-json/)
+  assert.match(result.stderr, /components\/Tabs\.vue.*useSettingStore/)
+  assert.match(result.stderr, /components\/Template\.vue.*useSettingStore/)
+  assert.doesNotMatch(result.stderr, /Allowed\.vue|example\.ts|setting\.ts|stored-json\.ts parses/)
+})
+
+test('the companion can use shared modules, packages and Node built-ins', (t) => {
+  const result = check(t, {
+    'companion/server.mjs': 'import "./model.mjs"; import "node:sqlite"; import "fs/promises"; import "example-sdk"',
+    'companion/model.mjs': 'import "../src/domain/site-tree.ts"; import "../src/types/site.ts"',
+    'src/domain/site-tree.ts': 'import type { Site } from "../types/site"',
+    'src/types/site.ts': 'export interface Site {}',
+    'companion/companion.test.mjs': 'import "../scripts/test-helper.mjs"',
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('the companion rejects browser stores, Vite paths and test helpers', (t) => {
+  const result = check(t, {
+    'companion/model.mjs': 'import "../src/stores/site.ts"; import "@/stores/site"; import "./companion.test.mjs"; import "./helper"',
+    'companion/companion.test.mjs': '',
+    'companion/helper.mjs': '',
+    'src/stores/site.ts': 'export const site = {}',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /model\.mjs \(companion\) depends on stores\/site\.ts \(store\)/)
+  assert.match(result.stderr, /model\.mjs imports @\/stores\/site through a Vite path/)
+  assert.match(result.stderr, /model\.mjs imports .*companion\.test\.mjs/)
+  assert.match(result.stderr, /model\.mjs imports missing \.\/helper/)
+})
+
+test('browser modules cannot import prefixed or bare Node built-ins', (t) => {
+  const result = check(t, {
+    'src/domain/model.ts': 'export { Buffer } from "node:buffer"',
+    'src/components/Panel.vue': '<script setup>const read = () => import("fs/promises")</script>',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /model\.ts imports Node built-in node:buffer/)
+  assert.match(result.stderr, /Panel\.vue imports Node built-in fs\/promises/)
+})

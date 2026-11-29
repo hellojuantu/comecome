@@ -66,8 +66,9 @@ export function addSite(categories: Category[], cateIndex: number, groupIndex: n
 }
 
 export function updateSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number, site: Partial<Site>): BookmarkFieldError | undefined {
+  const existing = categories[cateIndex].groupList[groupIndex].siteList[siteIndex]
   const patch: Partial<Site> = { ...site }
-  if (patch.url === undefined) {
+  if (patch.url === undefined || patch.url === existing.url) {
     delete patch.url
   }
   else {
@@ -79,7 +80,7 @@ export function updateSite(categories: Category[], cateIndex: number, groupIndex
   if (!isBookmarkIcon(patch.favicon))
     return 'favicon'
 
-  updateLabel(categories[cateIndex].groupList[groupIndex].siteList[siteIndex], patch)
+  updateLabel(existing, patch)
 }
 
 export function deleteSite(categories: Category[], cateIndex: number, groupIndex: number, siteIndex: number) {

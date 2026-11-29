@@ -1,13 +1,13 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends string">
 import AppSelect from '@/components/AppSelect.vue'
 
 defineProps<{
   title: string
-  options: { label: string; value: string }[]
-  modelValue: string
+  options: readonly { label: string; value: T }[]
+  modelValue: T
 }>()
 
-const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>()
+const emit = defineEmits<{ (event: 'update:modelValue', value: T): void }>()
 </script>
 
 <template>

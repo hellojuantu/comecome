@@ -92,3 +92,121 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
 - Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.
 - Let narrow settings sections stack their dropdown labels above full-width controls. The browser test measures native option text at six viewport widths.
+
+## Shared companion contract
+
+- Moved local HTTP paths, model provider names, and the model confirmation header to a shared contract. The browser's batch selector and model endpoint use the same item limit. The HTTP test rejects 51 distinct bookmarks before calling the model.
+
+## Architecture checks by behavior
+
+- Checked Vite project-root imports through the same boundaries as relative imports. The fixtures cover preset access, cycles, and source imports with resource queries.
+- Moved stored JSON and settings route ownership checks to the parser. Removed the list of retired symbol names and checks for exact CSS classes.
+- Measured rendered width and drove bookmark dragging on both sides of the 640px breakpoint. The checks rejected changed width and breakpoint in a separate build.
+- Fixed the order of attributes on bookmark icons after WebKit sent a referrer. Added a real HTTP receiver test to Chromium and a scoped WebKit CI check.
+
+## Explicit build dependencies and routes
+
+- Removed the framework-function, component, and route generation plugins. The six documented routes retain their behavior. URLs previously generated for internal components now use the unknown-route redirect.
+- Updated to Vite 6 and compatible Vue and UnoCSS plugins. The browser bundle shares one Vue runtime with the drag and drop adapter. Development and preview keep the same local port.
+- Declared Naive UI as a runtime dependency. Verified the npm registry files against their existing integrity hashes and installed from an empty cache. The full npm audit found no advisories after the change.
+- Added Vue and TypeScript checking to CI. It verifies the asynchronous catalog actions and the buffer type passed to Web Crypto. In a separate test copy, the check caught an unknown template variable.
+
+## MCP interoperability
+
+- Verified the standard input and output server with [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md) 2.17.0 using a temporary SQLite catalog. The read-only client could list and search. The client started with `--write` could add and move a bookmark and rejected a stale revision. A new read-only process and a direct database read returned the same revision and order.
+
+## Browser and companion boundaries
+
+- Added production companion files to the dependency graph. It checks imports of browser stores and test files from the companion, and prohibits imports of Node built-ins from the browser.
+- Moved HTML bookmark parsing to the browser page that calls it. The domain module still prepares changes from the same bookmark folder data.
+
+## Lint toolchain
+
+- Aligned UnoCSS and its ESLint integration. The former integration called the newer generator with an incompatible interface. The lockfile now resolves one ESLint version and one UnoCSS core version.
+- Corrected the remaining formatting errors and added the full lint command to CI. The existing warnings for native confirmation dialogs remain visible.
+
+## Preference ownership
+
+- Removed the separate option lists, preset settings, and store-specific validation. The preferences editor, storage, reset action, and backup import now use the domain settings module. The settings check verifies that every listed choice is accepted and every default is listed.
+
+## Companion response ownership
+
+- Moved validation of shared catalog snapshots and model suggestions into the browser HTTP client. Settings panels receive typed data. The companion still validates the original provider response.
+- Reproduced the stale catalog upload in two browser tabs. Sharing now reads the latest saved catalog after confirmation, including a catalog created after Local connections opened. The action reports when no saved catalog is available.
+- Used one source for the model bookmark title and URL limits. The browser's eligibility check and the service's request decoder accept values at the limit. A value one character over the limit is refused before reaching the provider.
+
+## Settings footer actions
+
+- Compared the rendered Restore defaults button and Import & organize link at 320px and 1440px. The browser test checks typography, spacing, icon size and color, and hover color.
+- Reproduced uneven label alignment and compressed icons at 320px with enlarged text. Restore, Import & organize, and settings back links now share one component that preserves the icon dimensions and aligns wrapped labels to the start.
+- Removed native button appearance from the shared action and gave Restore defaults a left-facing arrow. Restore now uses the same dialog component as bookmark editing. Browser checks verify that both confirmation buttons fit at 320px and 1440px, Cancel receives focus first, and Escape returns focus to the trigger.
+
+## Saved browser state
+
+- Moved storage reads, write locks, revision checks, and rollback to the saved state store. The site store owns editor drafts and active categories. The settings store exposes preferences, appearance, locale, and route state.
+- Reproduced a queued preference save recreating the custom catalog after Restore defaults. The save now uses the catalog source read under the write locks. The two-tab regression checks that the theme changes and the restored catalog stays deleted.
+
+## Import folder matching
+
+- Reproduced duplicate additions after reordering same-name browser folders, including a literal `A › B` folder and a nested `A/B` folder. The import review reserves exact content matches before matching by occurrence. The browser regression reimports the reordered folders, then checks that a new bookmark goes into the intended existing group and preserves the other groups and their order.
+
+## Bookmark editor selection
+
+- Moved the selection after category deletion into the site store. The dialog requests the deletion and the site store selects the previous category or the first remaining category. The editor test covers deleting the last, middle, first, and only category.
+
+## Backup errors and browser coverage
+
+- Use the same restoration action for a decoded JSON file or WebDAV backup. The action reports local write failures separately from file and transfer errors. Before upload or download, the backup panel reports failures to read the saved browser state.
+- Exercise WebDAV through a local HTTP server in the browser suite. The test verifies ciphertext, failed restore rollback, a successful retry, and decryption failure after corrupting the payload.
+
+## Quick Add dialog lifetime
+
+- Moved the visibility, error, and saving state to the dialog session that owns each submission. A write can finish after navigating away. A new dialog remains editable even if the earlier write is still queued, and stays open when that write completes.
+
+## Browser verification
+
+- Share one browser test fixture that fails the next write to a selected storage key. The editor, import, preferences, and backup tests all use it to verify rollback and retry.
+- Run the browser suite in Chromium and WebKit in CI. The test that injects touch events through CDP runs in Chromium. Both engines test WebDAV against the same local HTTP fixture.
+- Keep browser traces and failure context in the `browser-failure-details` artifact after a failed CI run. A local probe verified that a failed test retained its click and page snapshots, and a successful test discarded its trace.
+
+## Catalog list identity
+
+- Reproduced an extra rendered link after switching between groups with repeated IDs. The companion API round-trips such catalogs, so each list now assigns keys to its record objects for both display and drag editing. The change preserves the stored IDs and catalog order.
+
+## Model request batching
+
+- Shared the 512 KiB request limit between the browser and the companion. The range picker uses the bytes that redacted bookmarks take after JSON escaping and UTF-8 encoding. It keeps the catalog order and sends only the range the user confirms.
+- Covered the exact limit and a one-byte overflow in the domain check and the companion's loopback HTTP test. Browser tests verify both selected request bodies, the range after duplicate removal, and the warning when the companion disables its model.
+
+## Launcher event handling
+
+- Use the existing VueUse core composable to dismiss launcher suggestions when the user clicks or taps outside the search area. Removed the VueUse components dependency. The mobile browser test uses an iPhone profile to exercise WebKit's synthesized click and covers dismissing and reopening suggestions with the same input.
+
+## MCP tool registry
+
+- Put each tool's public schema and read or write handler in one registry. Listing tools and dispatching calls use the same permissions per session. The SQLite test checks both tool lists, rejects otherwise valid writes from a read-only session, and verifies that its catalog and revision stay intact.
+
+## WebDAV revision validation
+
+- Validate the server's ETag before asking to replace a backup. A single quoted strong tag is sent unchanged in `If-Match`. The browser test checks rejected headers and simulates a second device saving during confirmation so the outdated write receives HTTP 412 and preserves the newer file.
+- The Ubuntu WebKit release check reproduced a change to a non-ASCII ETag between reading the response and sending `If-Match`. Overwrites now require an ASCII-only strong tag. The same backup remains readable with a non-ASCII tag.
+
+## Companion command entry points
+
+- Reproduced a silent exit when either command ran through a symbolic link. Node compares the executable module with its resolved path through `import.meta.main`. Both commands now use that check.
+- The companion suite passed on Node.js 22.18.0 and 22.23.3. MCP Inspector also started the companion through a symbolic link and listed its read-only tools.
+
+## Restored bookmark destinations
+
+- Reproduced a version 2 backup address that opened on the C2Tab origin from the grid and reached the intended host in an `@` reference. The grid and local search now open the same absolute address as the reference. The browser test restores the backup, exercises all three paths, renames the bookmark, and checks that the exported address still matches the original.
+
+## Worktree verification
+
+- Installed from the lockfile and checked lint, types, architecture, and the production build. All seven companion tests and all 107 Chromium tests passed. On Mini, 106 WebKit tests passed, and the Chromium-only CDP drag test skipped.
+- Verified the read-only MCP connection in Claude Code 2.1.311 from a temporary configuration. A local model fixture requested `search_bookmarks` and received the matching bookmark, position, and catalog revision over the real client connection. The fixture used synthetic bookmarks and made no external model requests.
+
+## Browser storage transactions
+
+- The release check recorded two queued imports both reporting success in Ubuntu WebKit. A separate two-tab probe showed that callbacks holding the Web Lock can still see stale `localStorage` values.
+- Moved the catalog and preferences into one IndexedDB record. Import and editor saves compare the expected revision inside the same transaction that writes the record. An aborted write preserves both fields.
+- The browser tests queue two imports with and without a saved catalog, then check the sole winner from a third tab. A startup test aborts the initial read and retries from the error screen.

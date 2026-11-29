@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import type { ReviewRow } from '@/domain/bookmark-review'
 import { useSettingStore } from '@/stores/setting'
 
@@ -149,9 +150,9 @@ button, summary { font: inherit; color: inherit; cursor: pointer; }
 .pages button { display: grid; place-items: center; width: 2.5rem; min-height: 2.5rem; border-radius: .4rem; background: transparent; }
 .pages small { margin-inline-end: .3rem; font-variant-numeric: tabular-nums; }
 .pages button:hover, summary.row:hover { background: var(--tool-surface); }
+.pages button:focus-visible { background: var(--control-focus-c); }
 button:disabled { opacity: .35; cursor: default; }
 .tool-footer { margin-top: 1.45rem; }
-.group-toggle:focus-visible { outline-offset: -3px; }
 @media (max-width: 38rem) {
   .group-toggle { gap: .65rem; padding: .95rem .8rem; }
   .rows { padding: 0 .85rem 0 1.15rem; }

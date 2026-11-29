@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { readBackup, writeBackup } from '@/domain/backup'
-import { normalizeSettings, useSettingStore } from '@/stores/setting'
+import type { Backup } from '@/domain/backup'
+import { useSettingStore } from '@/stores/setting'
 import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
 import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
@@ -18,12 +20,16 @@ onBeforeUnmount(() => {
 })
 
 async function snapshot() {
-  const { catalog, settings } = await siteStore.readSavedState()
-  return writeBackup(catalog, settings)
+  try {
+    const { catalog, settings } = await siteStore.readSavedState()
+    return writeBackup(catalog, settings)
+  }
+  catch {
+    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
+  }
 }
 
-async function restore(json: string) {
-  const backup = readBackup(json, normalizeSettings)
+async function restore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
     n + category.groupList.reduce((m, group) => m + group.siteList.length, 0), 0)
   const prompt = count === undefined
@@ -31,21 +37,21 @@ async function restore(json: string) {
       'This backup has no custom catalog. Delete the custom catalog on this device and restore the catalog source and preferences from the backup?')
     : t(`恢复备份会替换此设备上的自定义目录。要恢复其中的 ${count} 个书签、目录来源和偏好设置吗？`,
         `Restoring this backup replaces the custom catalog on this device. Restore its bookmarks (${count} total), catalog source, and preferences?`)
-  if (active && window.confirm(prompt)) {
+  if (!active || !window.confirm(prompt))
+    return
+  try {
     await siteStore.restoreSavedState(backup.data ?? undefined, backup.settings)
     status.value = t('已恢复备份。', 'Backup restored.')
+  }
+  catch {
+    status.value = t('浏览器未能保存恢复的书签和偏好设置。', 'Your browser could not save the restored bookmarks and preferences.')
   }
 }
 
 async function exportFile() {
-  let json: string
-  try {
-    json = await snapshot()
-  }
-  catch {
-    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
+  const json = await snapshot()
+  if (json === undefined)
     return
-  }
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
   const link = document.createElement('a')
   link.download = `C2Tab_${new Date().toISOString().slice(0, 10)}.json`
@@ -63,7 +69,7 @@ async function importFile() {
   fileInput.value.value = ''
   status.value = ''
   try {
-    await restore(await file.text())
+    await restore(readBackup(await file.text()))
   }
   catch {
     status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
@@ -77,7 +83,7 @@ const errors: Record<CloudErrorCode, [string, string]> = {
   auth: ['WebDAV 拒绝访问，请检查账号和应用密码。', 'WebDAV denied access. Check the account and app password.'],
   missing: ['未找到云端文件或其父目录。', 'The backup file or its parent folder was not found.'],
   conflict: ['云端文件已更改，请重新读取后再保存。', 'The remote file changed. Load it before saving again.'],
-  etag: ['覆盖已有备份需要 WebDAV 返回并公开强 ETag。', 'The WebDAV service must expose a strong ETag to replace an existing backup.'],
+  etag: ['覆盖已有备份需要 WebDAV 返回并公开仅含 ASCII 字符的强 ETag。', 'The WebDAV service must expose an ASCII-only strong ETag to replace an existing backup.'],
   decrypt: ['无法解密，请检查文件地址和加密口令。', 'Unable to decrypt. Check the file URL and the encryption passphrase.'],
 }
 
@@ -90,14 +96,17 @@ async function transfer(action: 'save' | 'load') {
   try {
     const credentials = { ...connection, url: connection.url.trim() }
     if (action === 'save') {
-      const saved = await saveCloudBackup(credentials, await snapshot(), () =>
+      const json = await snapshot()
+      if (json === undefined)
+        return
+      const saved = await saveCloudBackup(credentials, json, () =>
         active && window.confirm(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
       status.value = saved ? t('已保存加密备份。', 'Encrypted backup saved.') : ''
     }
     else {
       const json = await loadCloudBackup(credentials)
       status.value = ''
-      await restore(json)
+      await restore(readBackup(json))
     }
   }
   catch (error) {
@@ -176,6 +185,6 @@ details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; li
 .cloud-fields label { display: grid; gap: 5px; }
 .cloud-fields .wide { grid-column: 1 / -1; }
 input { min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border-c); border-radius: 7px; background: var(--main-bg-c); font-size: 1rem; }
-:where(input,button,summary):focus-visible { outline: 2px solid var(--text-c); outline-offset: 2px; }
+input:focus { border-color: var(--text-c); }
 @media (max-width: 520px) { .cloud-fields { grid-template-columns: 1fr; } }
 </style>

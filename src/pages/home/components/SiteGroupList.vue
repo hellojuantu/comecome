@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import CatalogList from './CatalogList.vue'
 import Favicon from './Favicon.vue'
 import type { Group, Site } from '@/types'
@@ -14,6 +15,10 @@ const siteStore = useSiteStore()
 const settingStore = useSettingStore()
 
 const { t, bookmarkLabel } = settingStore
+
+function bookmarkHref(url: string) {
+  return new URL(url).href
+}
 
 function handleSiteClick(groupIndex: number, siteIndex: number) {
   if (settingStore.isEditingBookmarks)
@@ -38,7 +43,6 @@ watch(() => siteStore.cateIndex, () => {
   <section class="site-board">
     <CatalogList
       :list="groups"
-      item-key="id"
       handle=".group__handle"
       drag-class="dragging"
       :component-data="{
@@ -71,7 +75,6 @@ watch(() => siteStore.cateIndex, () => {
             <CatalogList
               :list="group.siteList"
               class="site-grid"
-              item-key="id"
               group="site"
               handle=".site__handle"
               drag-class="dragging"
@@ -90,7 +93,7 @@ watch(() => siteStore.cateIndex, () => {
                     class="site__handle site-link"
                     :class="{ 'site--setting': settingStore.isEditingBookmarks }"
                     :type="settingStore.isEditingBookmarks ? 'button' : undefined"
-                    :href="settingStore.isEditingBookmarks ? undefined : site.url"
+                    :href="settingStore.isEditingBookmarks ? undefined : bookmarkHref(site.url)"
                     :target="settingStore.isEditingBookmarks ? undefined : settingStore.settings.openInNewTab ? '_blank' : '_self'"
                     :rel="settingStore.isEditingBookmarks ? undefined : 'noopener noreferrer'"
                     :title="bookmarkLabel(site)"
@@ -210,8 +213,8 @@ watch(() => siteStore.cateIndex, () => {
   border: 1px dashed var(--control-border-c);
 }
 
-:is(.group__handle, .site--setting, .add-chip):focus-visible {
-  outline: 2px solid var(--text-c);
+:is(.group__handle, .add-chip):focus-visible {
+  background: var(--control-focus-c);
 }
 
 .site-name {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 test('finding duplicates preserves groups, order, titles, tags and intentional copies', async ({ page }) => {
   const spotify = { name: 'Spotify', url: 'https://open.spotify.com/', tags: ['favorite'] }
@@ -22,8 +23,8 @@ test('finding duplicates preserves groups, order, titles, tags and intentional c
     ],
   }]
   await page.goto('/')
-  await page.evaluate(data => localStorage.setItem('cache', JSON.stringify(data)), archive)
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('cache')))
+  await writeBrowserState(page, { catalog: JSON.stringify(archive) })
+  const saved = async () => JSON.parse((await readBrowserState(page)).catalog)
   await page.goto('/setting/bookmarks/import')
   const preview = page.getByRole('button', { name: 'Find duplicates' })
   const apply = page.getByRole('button', { name: 'Apply changes' })

@@ -12,8 +12,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run check:architecture
+      - run: npm run check:types
       - run: npm run build
       - run: npm run check:companion
-      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright install --with-deps --only-shell chromium webkit
       - run: npm run check:browser
+      - run: npm run check:browser -- --browser=webkit
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-failure-details
+          path: |
+            test-results/**/trace.zip
+            test-results/**/error-context.md
+          if-no-files-found: ignore

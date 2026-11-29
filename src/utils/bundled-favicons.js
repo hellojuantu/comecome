@@ -46,7 +46,7 @@ for (const host of [
   'x.com',
   'youtube.com',
 ])
-  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=30f6e7077724#${host}`)
+  bundledFaviconFiles.set(host, `/site/icons-home.svg?v=a2cd1cb2a45f#${host}`)
 
 for (const host of [
   '500px.com',
@@ -156,4 +156,4 @@ for (const host of [
   'wellfound.com',
   'weworkremotely.com',
 ])
-  bundledFaviconFiles.set(host, `/site/icons-library.svg?v=cc24bc096acc#${host}`)
+  bundledFaviconFiles.set(host, `/site/icons-library.svg?v=7d77ed558d89#${host}`)

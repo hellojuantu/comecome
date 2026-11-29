@@ -1,9 +1,12 @@
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import { failNextStorageWrite, readBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
+  { name: 'small desktop', width: 1024, height: 768, bookmarksPerRow: [6] },
   { name: 'mobile', width: 390, height: 844, bookmarksPerRow: [3, 3] },
 ]
 
@@ -24,6 +27,9 @@ for (const { name, width, height, bookmarksPerRow } of viewports) {
       return [...countsByTop.values()]
     })
     expect(rows).toEqual(bookmarksPerRow)
+    const shell = await page.getByRole('main').boundingBox()
+    expect(shell.width).toBe(Math.min(width, 1240))
+    expect(shell.x).toBe((width - shell.width) / 2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 }
@@ -125,7 +131,7 @@ test('import has its own review and does not silently discard a bookmark draft',
   await expect(page.getByRole('group', { name: 'Settings actions' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to bookmarks' }).click()
   await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('cache'))).toBeNull()
+  expect((await readBrowserState(page)).catalog).toBeNull()
 })
 
 test('a backup exported in an older tab includes the latest saved catalog and preferences', async ({ page, context }) => {
@@ -147,10 +153,37 @@ test('a backup exported in an older tab includes the latest saved catalog and pr
     .toContainEqual(expect.objectContaining({ name: 'Saved in another tab' }))
 })
 
+for (const width of [639, 640]) {
+  test(`a quick drag ${width === 640 ? 'reorders bookmarks' : 'leaves bookmarks in place'} at ${width}px`, async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/setting/bookmarks')
+    const names = page.locator('.site-grid').first().getByRole('button').locator('.site-name')
+    await expect(names).toHaveCount(6)
+    const original = await names.allTextContents()
+    const first = await names.nth(0).boundingBox()
+    const second = await names.nth(1).boundingBox()
+    const x = first.x + first.width / 2
+    const y = first.y + first.height / 2
+    await page.clock.pauseAt(new Date('2026-01-01T00:05:00Z'))
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 10, y)
+    await page.clock.runFor(16)
+    await page.mouse.move(second.x + second.width * 0.8, y, { steps: 5 })
+    await page.clock.runFor(250)
+    await page.mouse.up()
+    await page.clock.resume()
+    const expected = width === 640 ? [original[1], original[0], ...original.slice(2)] : original
+    await expect(names).toHaveText(expected)
+  })
+}
+
 test.describe('mobile bookmark editing', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context }) => {
+  test('touching a drag handle leaves text unselected and can reorder bookmarks', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Touch event injection uses the Chrome DevTools Protocol.')
     await page.goto('/setting/bookmarks')
     const bookmarks = page.locator('.site-grid').first().getByRole('button')
     await expect(bookmarks).toHaveCount(6)
@@ -194,8 +227,8 @@ test.describe('mobile bookmark editing', () => {
 test('changing the interface language keeps the international catalog', async ({ page }) => {
   await page.goto('/')
   const bookmarks = page.locator('.site-grid a')
+  await expect(bookmarks.first()).toBeVisible()
   const internationalUrls = await bookmarks.evaluateAll(links => links.map(link => link.href))
-  expect(internationalUrls.length).toBeGreaterThan(0)
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   const source = page.getByLabel('Catalog source', { exact: true })
   await expect(source).toHaveValue('global')
@@ -231,6 +264,26 @@ async function importBackup(page, backup) {
   })
 }
 
+test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
+  await page.goto('/setting')
+  const original = await exportBackup(page)
+  const backup = { ...original, data: [{ id: 1, name: 'Restored', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+  page.once('dialog', dialog => dialog.dismiss())
+  await importBackup(page, backup)
+  expect(await exportBackup(page)).toEqual(original)
+
+  await failNextStorageWrite(page)
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, backup)
+  await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+  expect(await exportBackup(page)).toEqual(original)
+
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, backup)
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+  expect(await exportBackup(page)).toEqual(backup)
+})
+
 test('a current backup with invalid preferences is rejected', async ({ page }) => {
   await page.goto('/setting')
   const backup = await exportBackup(page)
@@ -248,34 +301,150 @@ test('import requires a version 2 JSON backup', async ({ page }) => {
   await expect(page.getByRole('status')).toHaveText('Choose a valid C2Tab JSON backup.')
 })
 
-test('WebDAV saves and restores an encrypted C2Tab backup', async ({ page }) => {
+test('cloud backup reports a failure to read the saved browser data', async ({ page }) => {
   await page.goto('/setting')
-  const fileUrl = new URL('/backup.bin', page.url()).href
-  let file
-  await page.route(fileUrl, (route) => {
-    if (route.request().method() === 'PUT') {
-      file = route.request().postDataBuffer()
-      return route.fulfill({ status: 201 })
-    }
-    return file ? route.fulfill({ body: file }) : route.fulfill({ status: 404 })
-  })
-
   await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
-  await page.getByLabel('WebDAV file URL').fill(fileUrl)
+  await page.getByLabel('WebDAV file URL').fill(new URL('/backup.bin', page.url()).href)
   await page.getByLabel('Encryption passphrase').fill('test passphrase')
+  await page.evaluate(() => {
+    const read = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      const request = read.call(this, key)
+      if (this.name === 'state' && this.transaction.db.name === 'c2tab' && key === 'current') {
+        IDBObjectStore.prototype.get = read
+        this.transaction.abort()
+      }
+      return request
+    }
+  })
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Your saved bookmarks and preferences could not be read.')
+})
+
+const webDavTest = test.extend({
+  dav: async ({ page }, use) => {
+    await page.goto('/setting')
+    const origin = new URL(page.url()).origin
+    const resource = { file: undefined, etag: undefined, writes: [] }
+    const server = createServer(async (req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match, If-Match')
+      res.setHeader('Access-Control-Expose-Headers', 'ETag')
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204).end()
+      }
+      else if (req.method === 'PUT') {
+        const chunks = []
+        for await (const chunk of req)
+          chunks.push(chunk)
+        const match = req.headers['if-match']
+        const noneMatch = req.headers['if-none-match']
+        resource.writes.push({ match, noneMatch })
+        const exists = resource.file !== undefined
+        if ((noneMatch === '*' && exists) || (match !== undefined && (!exists || (match !== '*' && match !== resource.etag)))) {
+          res.writeHead(412).end()
+          return
+        }
+        resource.file = Buffer.concat(chunks)
+        res.writeHead(201).end()
+      }
+      else {
+        if (resource.etag !== undefined)
+          res.setHeader('ETag', resource.etag)
+        res.writeHead(resource.file ? 200 : 404).end(resource.file)
+      }
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      await page.getByText('Encrypted cloud backup · WebDAV', { exact: true }).click()
+      await page.getByLabel('WebDAV file URL').fill(`http://127.0.0.1:${server.address().port}/backup.bin`)
+      await page.getByLabel('Encryption passphrase').fill('test passphrase')
+      await use(resource)
+    }
+    finally {
+      await new Promise(resolve => server.close(resolve))
+    }
+  },
+})
+
+webDavTest('WebDAV saves and restores an encrypted C2Tab backup', async ({ page, dav }) => {
+  const original = await exportBackup(page)
   await page.getByRole('button', { name: 'Save to cloud' }).click()
   await expect(page.getByRole('status')).toHaveText('Encrypted backup saved.')
   const prefix = Buffer.from('C2Tab-v1\n')
-  expect(file.subarray(0, prefix.length)).toEqual(prefix)
-  expect(file.includes('"settings"')).toBe(false)
+  expect(dav.file.subarray(0, prefix.length)).toEqual(prefix)
+  expect(dav.file.includes('"settings"')).toBe(false)
+
+  const newState = { ...original, data: [{ id: 1, name: 'Local edits', groupList: [] }], settings: { ...original.settings, theme: 'VastOcean' } }
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, newState)
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  await failNextStorageWrite(page)
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(page.getByRole('status')).toHaveText('Your browser could not save the restored bookmarks and preferences.')
+  expect(await exportBackup(page)).toEqual(newState)
 
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Load from cloud' }).click()
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
+  expect(await exportBackup(page)).toEqual(original)
 
-  file[0] = 0
+  dav.file[0] = 0
   await page.getByRole('button', { name: 'Load from cloud' }).click()
   await expect(page.getByRole('status')).toHaveText('Unable to decrypt. Check the file URL and the encryption passphrase.')
+})
+
+webDavTest('WebDAV requires one strong revision tag before confirming a replacement', async ({ page, dav }) => {
+  const save = page.getByRole('button', { name: 'Save to cloud' })
+  const status = page.getByRole('status')
+  await save.click()
+  await expect(status).toHaveText('Encrypted backup saved.')
+  expect(dav.writes).toEqual([{ noneMatch: '*', match: undefined }])
+  const initial = dav.file
+
+  const confirmations = []
+  let changeDuringConfirmation = false
+  page.on('dialog', async (dialog) => {
+    confirmations.push(dialog.message())
+    if (changeDuringConfirmation) {
+      dav.etag = '"other-device"'
+      dav.file = initial
+    }
+    await dialog.accept()
+  })
+  for (const tag of ['*', undefined, 'W/"rev"', 'rev', '"a", "b"', '"a b"', '"\xE9"']) {
+    dav.etag = tag
+    await save.click()
+    await expect(save).toBeEnabled()
+    await expect(status).toHaveText('The WebDAV service must expose an ASCII-only strong ETag to replace an existing backup.')
+    expect(confirmations).toEqual([])
+    expect(dav.writes).toHaveLength(1)
+    expect(dav.file).toEqual(initial)
+  }
+
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(status).toHaveText('Backup restored.')
+  expect(confirmations.splice(0)).toHaveLength(1)
+  expect(dav.writes).toHaveLength(1)
+
+  for (const tag of ['""', '"*"', '"a,b\\c"']) {
+    dav.etag = tag
+    await save.click()
+    await expect(save).toBeEnabled()
+    await expect(status).toHaveText('Encrypted backup saved.')
+    expect(confirmations.splice(0)).toEqual(['Replace the backup at this address?'])
+    expect(dav.writes.at(-1)).toEqual({ match: tag, noneMatch: undefined })
+  }
+
+  dav.etag = '"before-confirmation"'
+  changeDuringConfirmation = true
+  await save.click()
+  await expect(status).toHaveText('The remote file changed. Load it before saving again.')
+  expect(dav.writes.at(-1)).toEqual({ match: '"before-confirmation"', noneMatch: undefined })
+  expect(dav.file).toEqual(initial)
 })
 
 test('switching catalogs preserves saved custom bookmarks and their order', async ({ page }) => {
@@ -326,4 +495,50 @@ test('switching catalogs preserves saved custom bookmarks and their order', asyn
   await expectSavedOrder()
   await page.reload()
   await expectSavedOrder()
+})
+
+test('restored bookmark URLs open consistently and survive renaming', async ({ page, context }) => {
+  const storedUrl = 'http:docs.example.org/notes'
+  const destination = 'http://docs.example.org/notes'
+  const bookmark = { ...savedBookmark(3, 'Notes'), url: storedUrl }
+  const catalog = [{ id: 1, name: 'Personal', groupList: [{ id: 2, name: 'Reading', siteList: [bookmark] }] }]
+  const serveDestination = route => route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
+  await context.route(destination, serveDestination)
+  await context.route('https://chatgpt.com/**', serveDestination)
+
+  await page.goto('/setting')
+  page.once('dialog', dialog => dialog.accept())
+  await importBackup(page, { version: 2, data: catalog, settings: { catalogSource: 'custom', openInNewTab: false } })
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+
+  await page.goto('/')
+  const link = page.getByRole('link', { name: 'Notes', exact: true })
+  await expect(link).toHaveJSProperty('href', destination)
+  await link.click()
+  await expect(page).toHaveURL(destination)
+
+  const search = page.getByRole('combobox', { name: 'Ask ChatGPT' })
+  const result = page.getByRole('listbox').getByRole('option').filter({ hasText: 'Notes' })
+  await page.goto('/')
+  await search.fill('Notes')
+  await result.click()
+  await expect(page).toHaveURL(destination)
+
+  await page.goto('/')
+  await search.fill('Explain @Not')
+  await result.click()
+  await search.press('Enter')
+  await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === `Explain [Notes](${destination})`)
+
+  await page.goto('/setting/bookmarks')
+  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
+  await expect(editor.getByPlaceholder('URL', { exact: true })).toHaveValue(storedUrl)
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Release notes')
+  await editor.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Release notes', exact: true })).toHaveJSProperty('href', destination)
+  await page.goto('/setting')
+  expect((await exportBackup(page)).data[0].groupList[0].siteList[0]).toMatchObject({ name: 'Release notes', url: storedUrl })
 })

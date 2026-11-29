@@ -2,7 +2,9 @@
 
 ## Factory defaults
 
-`src/preset.json` contains the built-in sites and default settings. Only `src/domain/preset.ts` reads the file. The site store, settings store, theme code, and reset action use copies. Missing settings take their factory values. Saving user data leaves the imported JSON unchanged.
+`src/preset.json` contains the built-in sites and daily bookmark IDs. Only `src/domain/preset.ts` reads the file. It gives the site store a copy of the catalog. Saving user data leaves the imported JSON unchanged.
+
+`src/domain/settings.ts` owns preference defaults, choice IDs, labels, and appearance values. The preferences form uses its choices. The store normalizes saved values with the same function that the backup decoder uses. Missing settings take their default values. Backup import rejects a supplied setting when normalization would change it.
 
 ## Page width
 
@@ -28,7 +30,13 @@ The slash menu uses the same input and suggestions list. `/add` opens the same b
 
 `AppSelect` owns native dropdowns. The destination selector uses its icon slot and packaged provider images. Preferences and bookmark batch selection use text. The component supplies the caret, touch size, and focus indicator. The architecture check rejects private dropdown elements in Vue views.
 
-The optional local companion supports model-assisted bookmark organization. Each model request names the provider that the user confirmed. The companion checks it before calling the model.
+The optional local companion supports model-assisted bookmark organization. The browser and companion use the same HTTP paths and provider names. Each model request names the provider that the user confirmed. The companion checks it before calling the model. The browser prepares consecutive batches of up to 50 bookmarks and 512 KiB of UTF-8 JSON after redaction. The companion enforces both limits. The range picker sends one batch after the user confirms it, and returns to the first range if the current range disappears after an edit.
+
+The browser companion client validates catalog snapshots and model suggestions before returning them to settings. The companion validates the provider's separate response format before sending its suggestions. Publishing a shared catalog reads the current saved browser catalog after confirmation and checks the SQLite revision when writing the shared copy.
+
+## MCP tool permissions
+
+Each MCP tool records its public schema and its read or write handler in `companion/bookmark-tools.mjs`. The same registry determines which tools a session lists and which calls it dispatches. Write handlers require `--write`. The default session also opens SQLite in read-only mode. Every write uses the supplied catalog revision and checks it again when replacing the saved row.
 
 ## First-use navigation
 
@@ -42,7 +50,7 @@ Only the homepage used `TheDoc`, which wrapped its content in three divs. The ho
 
 ## Settings store
 
-The Pinia store ID is `setting`. The store owns the theme, icon, color mode, language, and catalog preferences. It also exposes settings navigation and drag state. Its option lookup tables are private.
+The `setting` Pinia store exposes saved preferences from `saved-state`. It derives the locale, theme, and icon presentation, and provides settings route flags and drag state. The domain settings module owns the available options.
 
 ## Drag delay
 
@@ -54,7 +62,7 @@ The first cleanup made `toggleSiteStyle` the only function that wrote to `isDark
 
 ## User feedback
 
-The reset dialog asks for confirmation. Actions report results through `window.$message`. The project removed the unused global providers and variables for the loading bar, dialogs, and notifications.
+The reset dialog asks for confirmation. Settings actions use Naive UI's `useMessage()` for toast messages. `AppProvider` supplies the message provider. The backup and companion panels show results in their own status regions.
 
 ## Settings navigation
 
@@ -62,15 +70,29 @@ The settings store derives `isSetting` from the active settings route. Groups, c
 
 ## Settings route
 
-The homepage owns the `/setting` child route, named `setting`. A separate page in `src/pages/setting` mounted a second homepage at the same URL. Removing that page gave the route one owner.
+`src/router/index.ts` registers the home page and its five settings routes. They share the parent view and its navigation guard. Home renders the active panel using the settings store. Explicit routes remove the component paths that the file scanner exposed. Unknown URLs return to the home page.
+
+## Build plugin ownership
+
+The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router helpers, and Naive UI components are imported where they are used. This keeps the compiled dependency graph visible in the source. Vite 6 preserves the previous browser target and receives security patches. The lockfile uses the official npm registry. [Vite support policy](https://vite.dev/releases)
 
 ## Browser storage
 
-The site and settings stores keep their existing storage keys. Both parse stored JSON through `src/domain/stored-json.ts`. Invalid JSON leaves the corresponding cache empty, so the app can use its factory defaults. Preferences merge edited fields into the latest stored settings while holding the settings lock. Catalog writes take the catalog lock first and obtain the settings lock before writing either key. A failed preference write restores the previous catalog. Both backup formats read the saved state through the site store.
+The saved state module stores the custom catalog and preferences together in IndexedDB. A missing record uses the defaults. The first save writes the record. The module parses saved JSON through `src/domain/stored-json.ts`.
+
+Linux WebKit could give a second tab stale `localStorage` values after a Web Lock changed owners. IndexedDB now reads, compares, and writes the saved state within one transaction. Preference saves merge changed fields into the current record. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. An aborted restore leaves both the catalog and preferences intact. Backups and Local connections read a committed snapshot.
 
 ## New record IDs
 
 The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
+
+## Catalog list keys
+
+Browser storage, version 2 backups, and the companion preserve numeric IDs supplied by existing catalogs. The shared API already round-trips distinct bookmarks with the same numeric ID. MCP operations select rows by position and check catalog revisions before writing. `CatalogList.vue` assigns its own keys to record objects and passes the same key function to the start page and the drag editor. Those keys live only as long as the list component.
+
+## Matching imported folders
+
+The import review reserves exact matches among folders with the same displayed name before pairing the remaining folders in catalog order. An exact match compares bookmark titles, URLs, tags, and repeat counts independent of bookmark order. This keeps existing group IDs and order even when a subsequent export reorders same-name folders or paths with the same flattened label. Browser exports can contain several folders with the same name and no source ID. If several change together, exact contents can match a different occurrence. The review shows the additions before saving them.
 
 ## Site icons
 
@@ -102,11 +124,11 @@ The clock displays hours and minutes. The project removed unused lunar and Grego
 
 ## Continuous integration
 
-Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and runs the Chromium browser checks. Development and CI use npm and the same `package-lock.json`.
+Pushes and pull requests run `.github/workflows/check.yml`. The workflow installs dependencies with `npm ci`, runs the architecture checks, builds the app for production, and tests that build in Chromium and WebKit. The simulated long-press drag runs in Chromium because it uses the Chrome DevTools Protocol. Development and CI use npm and the same `package-lock.json`.
 
 ## Dependency direction
 
-Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. Auto-imported stores and composables count as dependencies. The architecture check rejects cycles.
+Types can depend only on other types. Domain modules can depend on types and other domain modules. Utilities can depend on types and other utilities. Stores can use domain modules and utilities. Composables can use stores, and pages can use all these layers. The companion uses shared domain and type modules. The architecture check reads explicit imports and rejects dependency cycles.
 
 ## Edit forms
 
@@ -114,7 +136,8 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 ## Catalogs, editing, and appearance
 
-- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The browser's `cache` key holds the custom catalog, which survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
+- The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The custom catalog survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering changes a separate draft until the user saves it. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
-- The preferences page holds the unsaved form. The settings store saves the preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
+- The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Storage, backups, and shared catalogs retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
+- The preferences page holds the unsaved form. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
 - The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)

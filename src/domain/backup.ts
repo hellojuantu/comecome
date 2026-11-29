@@ -1,5 +1,6 @@
 import type { Settings } from '../types/setting'
 import type { Category } from '../types/site'
+import { normalizeSettings } from './settings'
 import { readSiteTree } from './site-tree'
 
 export interface Backup {
@@ -16,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function readBackup(json: string, readSettings: (value: unknown) => Settings): Backup {
+export function readBackup(json: string): Backup {
   const raw: unknown = JSON.parse(json)
   if (!isRecord(raw) || !isRecord(raw.settings) || raw.version !== 2)
     throw new Error('Invalid C2Tab backup')
@@ -26,7 +27,7 @@ export function readBackup(json: string, readSettings: (value: unknown) => Setti
     throw new Error('Invalid C2Tab backup')
 
   const savedSettings = raw.settings
-  const settings = readSettings(savedSettings)
+  const settings = normalizeSettings(savedSettings)
   if (Object.entries(settings).some(([key, value]) => Object.hasOwn(savedSettings, key) && savedSettings[key] !== value))
     throw new Error('Invalid C2Tab backup settings')
 

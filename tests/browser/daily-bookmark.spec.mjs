@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 test.use({ locale: 'en-US', timezoneId: 'Asia/Shanghai' })
 
@@ -13,11 +14,12 @@ test('daily bookmarks use the same international picks in both languages and adv
       siteList: [{ id: 1, name: '我的收藏', url: 'https://example.org/zh/' }],
     }],
   }]
-  await page.addInitScript((catalog) => {
-    localStorage.setItem('cache', JSON.stringify(catalog))
-    localStorage.setItem('settings', JSON.stringify({ catalogSource: 'custom', openInNewTab: false }))
-  }, custom)
   await page.goto('/')
+  await writeBrowserState(page, {
+    catalog: JSON.stringify(custom),
+    settings: JSON.stringify({ catalogSource: 'custom', openInNewTab: false }),
+  })
+  await page.reload()
   const banner = page.getByRole('link', { name: /Daily bookmark/ })
   await expect(banner).toHaveAttribute('href', 'https://ocw.mit.edu/')
   await expect(banner).toHaveAttribute('target', '_self')

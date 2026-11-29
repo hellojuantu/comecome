@@ -15,13 +15,13 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
 | `/setting/connections` | Optional desktop catalog sharing |
 
-Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. On Preferences, **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
+Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
 Bookmark import and Local connections use the same layout for their return links. Local connections returns to About even when opened directly.
 
 ```mermaid
 flowchart TD
-    App["main.ts and App.vue"] --> Router["router/index.ts and vite-plugin-pages"]
+    App["main.ts and App.vue"] --> Router["router/index.ts"]
     Router --> Home["pages/home"]
     Home --> Composables["composables"]
     Home --> Stores["stores"]
@@ -30,6 +30,8 @@ flowchart TD
     Composables --> Stores
     Stores --> Domain
     Stores --> Integrations
+    Companion[companion] --> Domain
+    Companion --> Types
     Domain --> Types["types"]
     Domain --> Preset["preset.json, read only by domain/preset.ts"]
     Integrations --> Types
@@ -38,45 +40,52 @@ flowchart TD
 | Module | Responsibility |
 | --- | --- |
 | Pages and shared components | Display search and bookmarks, let users edit and reorder bookmarks, and provide controls for preferences, catalog selection, and backups. |
-| `stores/site.ts` | Exposes the active category, the selected catalog, and the editor draft. Calls the site tree functions and saves the custom catalog in the browser. |
-| `stores/setting.ts` | Normalizes saved preferences and resolves the display language, catalog source, and active view. |
-| `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Calls the site store to change the tree. |
-| `domain/preset.ts` and `domain/settings-merge.ts` | Supply the international catalog, daily bookmarks, and default preferences. |
+| `pages/home/components/CatalogList.vue` | Supplies record keys for category, group, and bookmark lists on the start page and in the drag editor. |
+| `stores/site.ts` | Owns the active category, the projected catalog, and the editor draft. Calls site tree operations and passes saved changes to the saved state store. |
+| `stores/setting.ts` | Exposes saved preferences and resolves display language, appearance, and active view. |
+| `stores/saved-state.ts` | Owns committed settings and catalogs, catalog revision checks, and writes that merge current data. |
+| `stores/browser-state.ts` | Owns the IndexedDB record and transaction boundaries. |
+| `stores/modal.ts` | Tracks the item being edited, form values, and the edit action. Each open dialog owns its visibility, validation errors, and pending save. Calls the site store to change the tree. |
+| `domain/preset.ts` | Supplies the international catalog and daily bookmarks. |
+| `domain/settings.ts` | Defines available preferences, labels, appearance values, defaults, and validation. |
 | `domain/site-tree.ts` and `domain/catalog.ts` | Validate and edit the current bookmark tree. |
 | `domain/backup.ts` and `domain/stored-json.ts` | Decode backup files and JSON from browser storage. Backup import validates the file before applying it. |
 | `domain/search-launcher.ts` and `domain/bookmark-search.ts` | Choose search destinations and rank bookmark matches in the browser. |
 | `domain/bookmark-mention.ts` | Resolve the `@` query at the caret, track selected bookmark ranges, and render the links at submission. |
-| `domain/browser-bookmarks.ts` and `domain/bookmark-review.ts` | Read browser exports and prepare import or organization previews. |
+| `pages/home/bookmark-import.ts` and `domain/bookmark-review.ts` | Parse exported folders and prepare import or organization previews. Import matches exact contents for same-name folders before pairing remaining folders in order. |
+| `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the item, UTF-8 byte, title, and URL limits for model requests. The domain module prepares model input and calculates the ordered batch ranges. |
+| `pages/home/local-companion.ts` | Parses shared catalog snapshots and model suggestions before they reach the settings panels. |
 | `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
 | `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
 
-Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries, detect cycles, and reserve the preset and native dropdowns for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
+Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. The companion shares first-party code through the domain and type modules. Browser modules cannot import the companion or Node built-ins. The checker reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
 
 ## State ownership and data contracts
 
 | State | Owner | Behavior and compatibility |
 | --- | --- | --- |
-| Built-in bookmarks and preferences | `src/preset.json` and `domain/preset.ts` | Callers receive fresh copies of the defaults. |
-| Custom catalog | Site store and the `cache` key in `localStorage` | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. An editor session records the original tree and revision when it opens. Saving locks its controls and compares that revision inside the catalog lock. Backup restore can replace the catalog after confirmation. The cache and backup import share a tree decoder. |
-| Saved preferences | Settings store and the `settings` key in `localStorage` | Saving a preference draft merges its changed fields into the latest stored settings under an exclusive lock. The site store takes the catalog lock before sharing a write with settings. `AppProvider` follows the system appearance in automatic mode. |
+| Built-in bookmarks | `src/preset.json` and `domain/preset.ts` | The site store receives a fresh catalog copy. |
+| Preference choices and defaults | `domain/settings.ts` | The editor, saved settings, and backup import use one set of choices. |
+| Custom catalog | Saved state store and the browser's IndexedDB record | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. The site store records the original tree and revision at the start of an edit. Saved state compares the revision in the same transaction that writes the catalog. Backup restore can replace the catalog after confirmation. Browser storage and backup import share a tree decoder. |
+| Saved preferences | Saved state store and the same IndexedDB record | Saving a preference draft merges its changed fields into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Shared catalog | SQLite file selected by the user | Model credentials are separate. Browser and MCP writes check the revision. Users preview agent changes before applying them. |
+| Shared catalog | SQLite file selected by the user | Sharing reads the latest committed browser catalog. Browser and MCP writes check the SQLite revision. Users preview agent changes before applying them. |
 
 ## External services and errors
 
 - The launcher ranks tools and bookmark matches while you type. Selecting an `@` result adds a bookmark to the current draft. The selected AI receives the question and its links after submission. ChatGPT is the default AI destination. Daily bookmarks rotate at local midnight.
-- Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. If all sources fail, the bookmark shows an initial and the link still works.
-- WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and asks for confirmation. A strong ETag prevents a write if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
+- Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. When all icon requests fail, the bookmark shows an initial. The image sets its referrer policy before loading the URL. Chromium and WebKit tests inspect the request received by a real HTTP server.
+- WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and an ASCII-only strong ETag, then asks for confirmation. The conditional write fails if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
 - Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
 
 ## Build and automated checks
 
-- `npm ci` installs dependencies from the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. The Vue compiler handles the standard single-file component macros. Vite plugins generate type declarations for third-party components and automatic imports.
+- `npm ci` installs dependencies from the official npm registry using the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. Vite uses the Vue and UnoCSS plugins. The Vue compiler handles single-file component macros, and source files import framework functions and components.
 - Squash each pull request into `main`. Keep the independent commits on the work branch during review.
-- The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also builds the site and runs Playwright against the production build in Chromium. Coverage includes six bookmark columns on desktop, three on mobile, shared save controls, and custom bookmark content and order after switching catalogs.
+- The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also runs lint and checks TypeScript and Vue templates before building the site. Chromium and WebKit check the page shell, bookmark columns, shared save controls, directory switching, and backup restoration. Chromium also injects touch events to verify long-press dragging.
 - The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
 
 ## Architecture review findings
@@ -85,7 +94,7 @@ Application components, stores, and composables declare their imports. `scripts/
 | --- | --- | --- |
 | Browser cache and backup import | The cache used to accept any valid JSON. An object could reach code that expected an array. Backup import already validated the tree. | Both inputs use `readSiteTree`, which accepts older fields and valid empty arrays. |
 | Appearance | `siteStyle` and VueUse used to persist appearance separately. Switching the system to dark mode could override an explicit light preference. | `AppProvider` derives appearance from `settings.siteStyle`. Chrome checks confirmed that explicit choices take precedence and automatic mode responds to system changes. |
-| Architecture checks | A text match in `check-architecture.mjs` treated unrelated uses of `Date.now()` as ID generation. | Behavior checks cover ID generation and compatibility. Import checks enforce module boundaries. The broad `Date.now()` match was removed. |
+| Architecture checks | Text matches depended on CSS classes, component names, and the spelling of route expressions. | Browser tests measure the shell, exercise drag at the breakpoint, and observe icon requests. The parser checks dependencies and state ownership. |
 | Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
 | Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
 | Monitoring and authentication | The user's WebDAV service authenticates backup requests. | The browser talks directly to the user's service. The optional companion validates requests from the local app and limits MCP access to the shared catalog. |
