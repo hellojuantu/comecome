@@ -21,6 +21,7 @@ const status = computed(() => {
     case 'connecting': return t('正在检查同步状态', 'Checking sync')
     case 'saving': return t('正在同步', 'Syncing')
     case 'retry': return t('同步失败', 'Sync failed')
+    case 'paused':
     case 'reconnect': return t('同步已暂停', 'Sync paused')
     default: return settingStore.driveUsed ? t('同步已暂停', 'Sync paused') : ''
   }
@@ -30,17 +31,19 @@ function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
 }
-const recoveryAction = computed(() => {
-  if (drive.phase === 'retry')
-    return t('重试', 'Retry')
-  if (drive.phase === 'reconnect' || (drive.phase === 'disconnected' && settingStore.driveUsed))
-    return t('恢复同步', 'Resume syncing')
-  return undefined
-})
 function reconnect() {
   closeDetails()
   return drive.connect()
 }
+const syncAction = computed(() => {
+  if (drive.phase === 'connected')
+    return { label: t('暂停同步', 'Pause syncing'), run: drive.pause }
+  if (drive.phase === 'retry')
+    return { label: t('重试', 'Retry'), run: reconnect }
+  if (drive.phase === 'paused' || drive.phase === 'reconnect' || (drive.phase === 'disconnected' && settingStore.driveUsed))
+    return { label: t('恢复同步', 'Resume syncing'), run: reconnect }
+  return undefined
+})
 </script>
 
 <template>
@@ -48,7 +51,7 @@ function reconnect() {
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!recoveryAction && drive.phase !== 'connected'" trigger="click" placement="bottom-end" arrow-point-to-center>
+    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
       <template #trigger>
         <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
           <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -68,8 +71,8 @@ function reconnect() {
           </time>
         </div>
         <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
-        <button v-if="recoveryAction" type="button" @click="reconnect">
-          {{ recoveryAction }}
+        <button v-if="syncAction" type="button" @click="syncAction.run()">
+          {{ syncAction.label }}
         </button>
       </div>
     </NPopover>

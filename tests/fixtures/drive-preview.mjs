@@ -46,20 +46,23 @@ async function openScenario(browser, origin, viewport, paused) {
   await page.getByRole('button', { name: '连接', exact: true }).click()
   await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
   await page.getByRole('link', { name: '返回首页', exact: true }).click()
-  await expect(page.getByRole('button', { name: '已同步', exact: true })).toBeVisible()
+  const synced = page.getByRole('button', { name: '已同步', exact: true })
+  await expect(synced).toBeVisible()
   if (paused) {
-    drive.fileId = 'replacement-fixture'
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await synced.click()
+    await page.getByRole('button', { name: '暂停同步', exact: true }).click()
+    await expect(page.getByRole('button', { name: '恢复同步', exact: true })).toBeVisible()
+    await page.reload()
   }
   const status = page.getByRole('button', { name: paused ? '同步已暂停' : '已同步', exact: true })
   await expect(status).toBeVisible()
   await expect(status).toHaveText('')
-  return { page, status, touch }
+  return { page, status, touch, drive }
 }
 
 async function captureScenario(browser, origin, viewport, paused, output, figures) {
-  const { page, status, touch } = await openScenario(browser, origin, viewport, paused)
-  const state = paused ? '暂停' : '已同步'
+  const { page, status, touch, drive } = await openScenario(browser, origin, viewport, paused)
+  const state = paused ? '同步已暂停' : '已同步'
   const prefix = `${viewport.width}-${paused ? 'paused' : 'synced'}`
   async function capture(filename, caption) {
     const file = `${prefix}-${filename}.png`
@@ -82,8 +85,8 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
   await expect(page.locator('.n-popover').filter({ has: panel })).toHaveCSS('opacity', '1')
   await expect(panel.getByText('Google Drive', { exact: true })).toBeVisible()
   await expect(panel.locator('time')).toHaveAttribute('datetime', modifiedDate)
-  await expect(panel.getByRole('button')).toHaveText(paused ? ['恢复同步'] : [])
-  await capture('details', paused ? '上次云端更新时间，下方可点「恢复同步」。' : '上次云端更新时间。')
+  await expect(panel.getByRole('button')).toHaveText([paused ? '恢复同步' : '暂停同步'])
+  await capture('details', paused ? '已主动暂停，可在此恢复同步。' : '已同步，可在此暂停同步。')
   await status.click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
   const settings = page.getByRole('group', { name: 'Google Drive 同步', exact: true })
@@ -104,7 +107,14 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
     await status.click()
     await panel.getByRole('button', { name: '恢复同步', exact: true }).click()
     await expect(page.getByRole('button', { name: '已同步', exact: true })).toBeVisible()
-    await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe('replacement-fixture')
+    const receipt = await readBrowserState(page)
+    expect(receipt.driveRevision.id).toBe(drive.fileId)
+    drive.fileId = 'replacement-fixture'
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(status).toHaveAttribute('title', /云端同步文件已变更/)
+    await status.click()
+    await panel.getByRole('button', { name: '恢复同步', exact: true }).click()
+    await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     await page.getByRole('link', { name: '设置', exact: true }).click()
   }
   page.once('dialog', dialog => dialog.accept())
