@@ -21,13 +21,15 @@ async function copyPrompt() {
 
 <template>
   <section aria-labelledby="ai-heading">
-    <h2 id="ai-heading">
-      {{ t('用 AI 整理书签', 'Organize bookmarks with AI') }}
-    </h2>
     <div class="preference-row">
-      <p class="preference-note">
-        {{ t('把提示词发给 Codex 或 Claude，整理首页书签。', 'Paste the prompt into Codex or Claude to organize your bookmarks.') }}
-      </p>
+      <div>
+        <h3 id="ai-heading">
+          {{ t('用 AI 整理书签', 'Organize bookmarks with AI') }}
+        </h3>
+        <p class="preference-note">
+          {{ t('把提示词发给 Codex 或 Claude。', 'Paste the prompt into Codex or Claude.') }}
+        </p>
+      </div>
       <div class="preference-actions">
         <button type="button" @click="copyPrompt">
           {{ t('复制提示词', 'Copy prompt') }}

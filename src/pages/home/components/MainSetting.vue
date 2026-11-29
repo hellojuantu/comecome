@@ -102,10 +102,13 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
       </section>
     </div>
 
-    <div class="preference-groups preference-tools">
+    <section class="preference-tools" aria-labelledby="tools-heading">
+      <h2 id="tools-heading">
+        {{ t('书签工具', 'Bookmark tools') }}
+      </h2>
       <BackupSettings />
       <AiConnections />
-    </div>
+    </section>
     <SettingsActions :saving="saving" @save="save">
       <template #context>
         <SettingsContextAction @click="confirmingRestore = true">
@@ -158,7 +161,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   gap: 24px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
-.preference-groups :deep(h2) {
+.preferences :deep(h2) {
   margin: 0 0 10px;
   font-size: 16px;
   font-weight: 650;
@@ -181,11 +184,16 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 </style>
 
 <style>
-.preference-tools .preference-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem 1.25rem; padding: .8rem 0; }
+.preference-tools .preference-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 1.25rem; min-height: 44px; padding: 6px 0; }
+.preference-tools .preference-row > .preference-actions { justify-self: end; }
+@media (max-width: 600px) {
+  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
+  .preference-tools .preference-row > .preference-actions { justify-self: start; }
+}
 .preference-tools h3 { margin: 0; font-size: .9375rem; font-weight: 550; }
-.preference-tools .preference-note { color: var(--text-c-1); font-size: 14px; margin: 6px 0; }
+.preference-tools .preference-note { color: var(--text-c-1); font-size: 14px; margin: 2px 0 0; }
 .preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.preference-tools button, .preference-tools input { font: inherit; font-size: 14px; color: inherit; }
+.preference-tools button { font: inherit; font-size: 14px; color: inherit; }
 .preference-tools button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
 .preference-tools button:hover:enabled { background: var(--control-hover-c); }
 .preference-tools button:disabled { opacity: .5; cursor: default; }

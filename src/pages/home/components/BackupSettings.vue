@@ -140,13 +140,10 @@ async function transfer(action: 'save' | 'load') {
 </script>
 
 <template>
-  <section class="backup" aria-labelledby="backup-title">
-    <h2 id="backup-title">
-      {{ t('数据备份', 'Backups') }}
-    </h2>
+  <section class="backup" :aria-label="t('数据备份', 'Backups')">
     <div class="preference-row">
       <div>
-        <h3>Google Drive</h3>
+        <h3>{{ t('云端备份', 'Cloud backup') }}</h3>
         <p v-if="!driveConfigured" class="preference-note">
           {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
         </p>
