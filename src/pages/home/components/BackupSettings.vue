@@ -148,10 +148,7 @@ async function transfer(action: 'save' | 'load') {
         <p v-if="!driveConfigured" class="preference-note">
           {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
         </p>
-        <p v-else-if="drive.phase === 'disconnected'" class="preference-note">
-          {{ t('此页打开时，自动备份书签和设置。', 'Automatically back up bookmarks and settings while C2Tab is open.') }}
-        </p>
-        <p v-else class="preference-note" role="status">
+        <p v-else-if="drive.phase !== 'disconnected'" class="preference-note" role="status">
           <template v-if="drive.phase === 'connecting'">
             {{ t('正在连接…', 'Connecting…') }}
           </template>
