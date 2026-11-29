@@ -222,13 +222,16 @@ for (const locale of ['en', 'zh-CN']) {
 }
 
 test('Google receives a typed prefix without opening a matching built-in bookmark', async ({ page, context }) => {
-  const { input, picker, outbound } = await launch({ page, context }, { catalogSource: 'global' })
-  await picker.selectOption('google')
+  await context.route('https://www.google.com/**', route => route.fulfill({ body: 'Google' }))
+  await page.goto('/')
+  const search = page.getByRole('search')
+  await search.getByRole('combobox', { name: 'Destination' }).selectOption('google')
+  const input = search.getByRole('combobox', { name: 'Search Google' })
   await input.fill('typ')
   await expect(input).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('listbox')).toBeHidden()
   await input.press('ArrowDown')
-  expect(outbound).toEqual([])
+  await expect(page).toHaveURL('/')
   await input.press('Enter')
   await expect(page).toHaveURL('https://www.google.com/search?q=typ')
   expect(context.pages()).toEqual([page])
