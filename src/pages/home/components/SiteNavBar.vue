@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import CatalogList from './CatalogList.vue'
 import type { Category } from '@/types'
-import { useDrag } from '@/composables/draggable'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -18,10 +17,7 @@ function handleCateClick(cateIndex: number) {
     siteStore.setCateIndex(cateIndex)
 }
 
-const { draggableOptions, handleStart, handleEnd } = useDrag()
-
 function handleDragEnd(event: { newIndex?: number }) {
-  handleEnd()
   if (event.newIndex !== undefined)
     siteStore.setCateIndex(event.newIndex)
 }
@@ -32,14 +28,8 @@ function handleDragEnd(event: { newIndex?: number }) {
     <CatalogList
       class="category-list"
       :list="siteStore.data"
-      :component-data="{
-        tag: 'div',
-        type: 'transition-group',
-      }"
-      v-bind="draggableOptions"
       :delay="150"
       direction="horizontal"
-      @start="handleStart"
       @end="handleDragEnd"
     >
       <template #item="{ element: cate, index: i }: { element: Category, index: number }">

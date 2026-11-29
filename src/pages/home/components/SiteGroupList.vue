@@ -5,7 +5,6 @@ import Favicon from './Favicon.vue'
 import type { Group, Site } from '@/types'
 import { SITES_PER_GROUP } from '@/domain/catalog'
 import { PREVIEW_GROUPS } from '@/domain/preset'
-import { useDrag } from '@/composables/draggable'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -26,7 +25,6 @@ function handleSiteClick(groupIndex: number, siteIndex: number) {
 }
 
 const addGroupVisible = computed(() => settingStore.isEditingBookmarks && siteStore.data.length > 0)
-const { draggableOptions, handleStart, handleEnd } = useDrag()
 
 const showMore = ref(false)
 const groups = computed(() => {
@@ -45,13 +43,6 @@ watch(() => siteStore.cateIndex, () => {
       :list="groups"
       handle=".group__handle"
       drag-class="dragging"
-      :component-data="{
-        tag: 'div',
-        type: 'transition-group',
-      }"
-      v-bind="draggableOptions"
-      @start="handleStart"
-      @end="handleEnd"
     >
       <template #item="{ element: group, index: i }: { element: Group, index: number }">
         <div
@@ -78,13 +69,6 @@ watch(() => siteStore.cateIndex, () => {
               group="site"
               handle=".site__handle"
               drag-class="dragging"
-              :component-data="{
-                tag: 'div',
-                type: 'transition-group',
-              }"
-              v-bind="draggableOptions"
-              @start="handleStart"
-              @end="handleEnd"
             >
               <template #item="{ element: site, index }: { element: Site, index: number }">
                 <div min-w-0>

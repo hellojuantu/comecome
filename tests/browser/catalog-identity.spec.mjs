@@ -85,3 +85,24 @@ test('editing a bookmark with a shared ID updates only the chosen entry', async 
   expected[1].groupList[0].siteList[2].name = 'Updated link'
   expect(await savedCatalog(page)).toEqual(expected)
 })
+
+test('dragging a category keeps it selected at its new position and saves the new order', async ({ page }) => {
+  await page.clock.install()
+  await openExistingCatalog(page, '/setting/bookmarks')
+  const nav = page.getByRole('navigation', { name: 'Bookmark categories' })
+  const selected = nav.getByRole('button', { name: 'Personal', exact: true })
+  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  const from = await selected.boundingBox()
+  const to = await nav.getByRole('button', { name: 'Work', exact: true }).boundingBox()
+  const y = from.y + from.height / 2
+  await page.mouse.move(from.x + from.width / 2, y)
+  await page.mouse.down()
+  await page.clock.runFor(180)
+  await page.mouse.move(to.x + to.width * 0.85, y, { steps: 8 })
+  await page.clock.runFor(250)
+  await page.mouse.up()
+
+  await expect.poll(() => savedCatalog(page)).toEqual([catalog[1], catalog[0]])
+  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.site-grid .site-name')).toHaveText(catalog[0].groupList[0].siteList.map(site => site.name))
+})
