@@ -24,7 +24,7 @@ const initial = [{
 
 async function ready(page) {
   await expect.poll(() => page.evaluate(async () => (await document.modelContext?.getTools())?.map(tool => tool.name).sort())).toEqual([
-    'add_bookmark', 'list_bookmarks', 'organize_bookmarks', 'search_bookmarks',
+    'add_bookmark', 'delete_bookmarks', 'list_bookmarks', 'organize_bookmarks', 'search_bookmarks',
   ])
 }
 
@@ -133,6 +133,68 @@ test.describe('native WebMCP', () => {
     await page.reload()
     await ready(page)
     expect((await call(page, 'list_bookmarks')).catalog).toEqual(moved.catalog)
+  })
+
+  test('deleting selected bookmarks keeps other entries with the same ID', async ({ page }) => {
+    await seed(page)
+    const before = await call(page, 'list_bookmarks')
+    const added = await call(page, 'add_bookmark', addition(before.revision))
+    const first = { category: 0, group: 0, site: 0 }
+    const newBookmark = { category: 0, group: 0, site: 2 }
+    const deleted = await call(page, 'delete_bookmarks', { revision: added.revision, positions: [first, newBookmark] })
+    expect(deleted.ok).toBe(true)
+    expect(deleted.revision).not.toBe(added.revision)
+    const expected = structuredClone(initial)
+    expected[0].groupList[0].siteList.shift()
+    expect(deleted.catalog).toEqual(expected)
+    await expect(page.getByRole('link', { name: 'First', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'New bookmark', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Second', exact: true })).toBeVisible()
+
+    const stale = await call(page, 'delete_bookmarks', { revision: added.revision, positions: [first] })
+    expect(stale.error.code).toBe('conflict')
+    await page.reload()
+    await ready(page)
+    expect(await call(page, 'list_bookmarks')).toEqual(deleted)
+  })
+
+  test('the first write can delete a default bookmark and keeps all other defaults', async ({ page }) => {
+    await page.goto('/')
+    await ready(page)
+    const { matches: [bookmark], revision } = await call(page, 'search_bookmarks', { query: 'https://chatgpt.com/' })
+    const deleted = await call(page, 'delete_bookmarks', { revision, positions: [bookmark.position] })
+    expect(deleted.ok).toBe(true)
+    await expect(page.getByRole('link', { name: 'ChatGPT', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Claude', exact: true })).toBeVisible()
+    expect((await call(page, 'search_bookmarks', { query: 'https://chatgpt.com/' })).matches).toEqual([])
+    expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(deleted.catalog)
+  })
+
+  test('adding by the English name reuses the existing Everyday AI group', async ({ page }) => {
+    await page.goto('/')
+    await ready(page)
+    const starter = await call(page, 'list_bookmarks')
+    const added = await call(page, 'add_bookmark', { ...addition(starter.revision), categoryName: 'Everyday', groupName: 'AI' })
+    expect(added.ok).toBe(true)
+    expect(added.catalog.map(category => category.enName)).toEqual(starter.catalog.map(category => category.enName))
+    const [match] = (await call(page, 'search_bookmarks', { query: 'https://new.example/path' })).matches
+    expect(added.catalog[match.position.category].enName).toBe('Everyday')
+    expect(added.catalog[match.position.category].groupList[match.position.group].enName).toBe('AI')
+  })
+
+  test('invalid or unsaved bookmark deletions leave the whole catalog intact', async ({ page }) => {
+    await seed(page)
+    const snapshot = await call(page, 'list_bookmarks')
+    const first = { category: 0, group: 0, site: 0 }
+    for (const positions of [[], [first, first], [first, { ...first, site: 99 }]]) {
+      const invalid = await call(page, 'delete_bookmarks', { revision: snapshot.revision, positions })
+      expect(invalid.error.code).toBe('invalid-input')
+    }
+    await failNextStorageWrite(page)
+    const failed = await call(page, 'delete_bookmarks', { revision: snapshot.revision, positions: [first] })
+    expect(failed.error.code).toBe('storage-unavailable')
+    await expect(page.getByRole('link', { name: 'First', exact: true })).toBeVisible()
+    expect(await call(page, 'list_bookmarks')).toEqual(snapshot)
   })
 
   test('tools report unreadable saved bookmarks as a storage error', async ({ page }) => {

@@ -31,23 +31,23 @@ function inputSchema<T extends Record<string, object>>(properties: T) {
   return { type: 'object', properties, required: Object.keys(properties), additionalProperties: false }
 }
 
+const positionsSchema = {
+  type: 'array',
+  minItems: 1,
+  maxItems: 500,
+  items: inputSchema({
+    category: { type: 'integer', minimum: 0 },
+    group: { type: 'integer', minimum: 0 },
+    site: { type: 'integer', minimum: 0 },
+  }),
+}
+
 export const bookmarkToolSchemas = {
   list: inputSchema({}),
   search: inputSchema({ query: textSchema }),
   add: inputSchema({ ...destinationProperties, title: textSchema, url: urlSchema }),
-  organize: inputSchema({
-    ...destinationProperties,
-    positions: {
-      type: 'array',
-      minItems: 1,
-      maxItems: 500,
-      items: inputSchema({
-        category: { type: 'integer', minimum: 0 },
-        group: { type: 'integer', minimum: 0 },
-        site: { type: 'integer', minimum: 0 },
-      }),
-    },
-  }),
+  organize: inputSchema({ ...destinationProperties, positions: positionsSchema }),
+  delete: inputSchema({ revision: textSchema, positions: positionsSchema }),
 }
 
 export function readFields(input: unknown, required: string[]): Record<string, unknown> {
@@ -89,17 +89,25 @@ function readIndex(value: unknown): number {
   return value
 }
 
-export function readOrganizeInput(input: unknown) {
-  const { properties, required } = bookmarkToolSchemas.organize
-  const limits = properties.positions
-  const fields = readFields(input, required)
-  if (!Array.isArray(fields.positions) || fields.positions.length < limits.minItems || fields.positions.length > limits.maxItems)
-    throw new BookmarkToolError('invalid-input', `Select between ${limits.minItems} and ${limits.maxItems} bookmark positions.`)
-  const positions = fields.positions.map((value): BookmarkPosition => {
-    const position = readFields(value, limits.items.required)
+function readPositions(value: unknown) {
+  const { minItems, maxItems, items } = positionsSchema
+  if (!Array.isArray(value) || value.length < minItems || value.length > maxItems)
+    throw new BookmarkToolError('invalid-input', `Select between ${minItems} and ${maxItems} bookmark positions.`)
+  return value.map((entry): BookmarkPosition => {
+    const position = readFields(entry, items.required)
     return { category: readIndex(position.category), group: readIndex(position.group), site: readIndex(position.site) }
   })
+}
+
+export function readOrganizeInput(input: unknown) {
+  const fields = readFields(input, bookmarkToolSchemas.organize.required)
+  const positions = readPositions(fields.positions)
   return { ...readDestination(fields), positions }
+}
+
+export function readDeleteInput(input: unknown) {
+  const fields = readFields(input, bookmarkToolSchemas.delete.required)
+  return { positions: readPositions(fields.positions), revision: readText(fields.revision) }
 }
 
 export function searchBookmarks(catalog: Category[], query: string) {
@@ -144,9 +152,9 @@ export function addBookmark(catalog: Category[], input: ReturnType<typeof readAd
   return { category: target.category, group: target.group, site: target.target.siteList.length - 1 }
 }
 
-export function organizeBookmarks(catalog: Category[], input: ReturnType<typeof readOrganizeInput>) {
+function selectBookmarks(catalog: Category[], positions: BookmarkPosition[]) {
   const seen = new Set<Site>()
-  const moves = input.positions.map((position): { source: Group; site: Site } => {
+  return positions.map((position): { source: Group; site: Site } => {
     const source = catalog[position.category]?.groupList[position.group]
     const site = source?.siteList[position.site]
     if (!site || seen.has(site))
@@ -154,8 +162,20 @@ export function organizeBookmarks(catalog: Category[], input: ReturnType<typeof 
     seen.add(site)
     return { source, site }
   })
-  const target = destination(catalog, input, createSiteIdAllocator(catalog))
-  for (const { source, site } of moves)
+}
+
+function removeSelectedBookmarks(bookmarks: ReturnType<typeof selectBookmarks>) {
+  for (const { source, site } of bookmarks)
     source.siteList.splice(source.siteList.indexOf(site), 1)
-  target.target.siteList.push(...moves.map(move => move.site))
+}
+
+export function organizeBookmarks(catalog: Category[], input: ReturnType<typeof readOrganizeInput>) {
+  const bookmarks = selectBookmarks(catalog, input.positions)
+  const target = destination(catalog, input, createSiteIdAllocator(catalog))
+  removeSelectedBookmarks(bookmarks)
+  target.target.siteList.push(...bookmarks.map(bookmark => bookmark.site))
+}
+
+export function deleteBookmarks(catalog: Category[], positions: BookmarkPosition[]) {
+  removeSelectedBookmarks(selectBookmarks(catalog, positions))
 }
