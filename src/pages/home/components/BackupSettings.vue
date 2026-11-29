@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import DriveSyncSettings from './DriveSyncSettings.vue'
 import { readBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
-import { CloudBackupError, loadCloudBackup, saveCloudBackup } from '@/utils/cloud-backup'
-import type { CloudErrorCode } from '@/utils/cloud-backup'
 import { useSiteStore } from '@/stores/site'
 import { confirmUserAction } from '@/utils/confirm-user-action'
 
@@ -13,22 +11,11 @@ const settingStore = useSettingStore()
 const siteStore = useSiteStore()
 const { t } = settingStore
 const fileInput = ref<HTMLInputElement | null>(null)
-const connection = reactive({ url: '', username: '', password: '', passphrase: '' })
-const pending = ref(false)
 const status = ref('')
 let active = true
 onBeforeUnmount(() => {
   active = false
 })
-
-async function snapshot() {
-  try {
-    return JSON.stringify(await siteStore.readSavedBackup())
-  }
-  catch {
-    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
-  }
-}
 
 function confirmRestore(backup: Backup) {
   const count = backup.data?.reduce((n, category) =>
@@ -57,9 +44,14 @@ async function restore(backup: Backup) {
 }
 
 async function exportFile() {
-  const json = await snapshot()
-  if (json === undefined)
+  let json: string
+  try {
+    json = JSON.stringify(await siteStore.readSavedBackup())
+  }
+  catch {
+    status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')
     return
+  }
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
   const link = document.createElement('a')
   link.download = `C2Tab_${new Date().toISOString().slice(0, 10)}.json`
@@ -83,49 +75,6 @@ async function importFile() {
     status.value = t('无法读取备份，请选择有效的 C2Tab JSON 文件。', 'Choose a valid C2Tab JSON backup.')
   }
 }
-
-const errors: Record<CloudErrorCode, [string, string]> = {
-  address: ['请输入完整的 HTTPS WebDAV 文件地址。', 'Enter the full HTTPS URL of a WebDAV file.'],
-  crypto: ['请使用 HTTPS 或本机地址打开 C2Tab 以启用加密。', 'Open C2Tab over HTTPS or localhost to enable encryption.'],
-  network: ['连接失败，请检查文件目录、网络和 WebDAV 跨域设置。', 'Check the folder, connection and WebDAV cross-origin settings.'],
-  auth: ['WebDAV 拒绝访问，请检查账号和应用密码。', 'WebDAV denied access. Check the account and app password.'],
-  missing: ['未找到云端文件或其父目录。', 'The backup file or its parent folder was not found.'],
-  conflict: ['云端文件已更改，请重新读取后再保存。', 'The remote file changed. Load it before saving again.'],
-  etag: ['覆盖已有备份需要 WebDAV 返回并公开仅含 ASCII 字符的强 ETag。', 'The WebDAV service must expose an ASCII-only strong ETag to replace an existing backup.'],
-  decrypt: ['无法解密，请检查文件地址和加密口令。', 'Unable to decrypt. Check the file URL and the encryption passphrase.'],
-}
-
-const canTransfer = computed(() => !pending.value && !!connection.url.trim() && !!connection.passphrase)
-async function transfer(action: 'save' | 'load') {
-  if (!canTransfer.value)
-    return
-  pending.value = true
-  status.value = action === 'save' ? t('正在保存…', 'Saving…') : t('正在读取…', 'Loading…')
-  try {
-    const credentials = { ...connection, url: connection.url.trim() }
-    if (action === 'save') {
-      const json = await snapshot()
-      if (json === undefined)
-        return
-      const saved = await saveCloudBackup(credentials, json, () =>
-        active && confirmUserAction(t('替换该地址的云端备份？', 'Replace the backup at this address?')))
-      status.value = saved ? t('已保存加密备份。', 'Encrypted backup saved.') : ''
-    }
-    else {
-      const json = await loadCloudBackup(credentials)
-      status.value = ''
-      await restore(readBackup(json))
-    }
-  }
-  catch (error) {
-    status.value = error instanceof CloudBackupError
-      ? t(...errors[error.code])
-      : t('无法读取此 C2Tab 备份。', 'Unable to read this C2Tab backup.')
-  }
-  finally {
-    pending.value = false
-  }
-}
 </script>
 
 <template>
@@ -144,35 +93,6 @@ async function transfer(action: 'save' | 'load') {
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
       </div>
     </div>
-    <details v-if="settingStore.showLegacyWebDav">
-      <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
-      <fieldset :disabled="pending" class="cloud-fields">
-        <label class="wide">
-          {{ t('WebDAV 文件地址', 'WebDAV file URL') }}
-          <input v-model="connection.url" type="url" autocomplete="off" placeholder="https://dav.example.com/c2tab.bin">
-        </label>
-        <label>
-          {{ t('账号（可选）', 'Account (optional)') }}
-          <input v-model="connection.username" type="text" autocomplete="off" spellcheck="false">
-        </label>
-        <label>
-          {{ t('WebDAV 应用密码', 'WebDAV app password') }}
-          <input v-model="connection.password" type="password" autocomplete="off">
-        </label>
-        <label class="wide">
-          {{ t('加密口令', 'Encryption passphrase') }}
-          <input v-model="connection.passphrase" type="password" autocomplete="off">
-        </label>
-      </fieldset>
-      <div class="preference-actions">
-        <button type="button" :disabled="!canTransfer" @click="transfer('save')">
-          {{ t('保存到云端', 'Save to cloud') }}
-        </button>
-        <button type="button" :disabled="!canTransfer" @click="transfer('load')">
-          {{ t('从云端恢复', 'Load from cloud') }}
-        </button>
-      </div>
-    </details>
     <p v-if="status" class="status" role="status">
       {{ status }}
     </p>
@@ -181,13 +101,5 @@ async function transfer(action: 'save' | 'load') {
 
 <style scoped>
 .backup { color: var(--text-c); min-width: 0; }
-details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
-summary { cursor: pointer; width: fit-content; }
 .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }
-.cloud-fields { margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-.cloud-fields label { display: grid; gap: 5px; }
-.cloud-fields .wide { grid-column: 1 / -1; }
-input { min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border-c); border-radius: 7px; background: var(--main-bg-c); font-size: 1rem; }
-input:focus { border-color: var(--text-c); }
-@media (max-width: 520px) { .cloud-fields { grid-template-columns: 1fr; } }
 </style>
