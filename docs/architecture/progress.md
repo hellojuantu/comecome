@@ -61,24 +61,24 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 ## Earlier settings changes
 
-- Preferences and bookmarks keep separate drafts under one Settings entry. A shared action bar stays at the same screen edge on both tabs. The bookmark dialog applies edits to the draft. The action bar saves or cancels the draft.
+- An earlier settings design had separate drafts and a shared Save action. Preferences now save each selection, and the editor commits confirmed changes.
 - Touch dragging remains available on editor handles without selecting their labels. Bookmark dialog inputs use at least 16px on touch devices. The page still allows user zoom.
 - An existing valid catalog without a source setting keeps its historical behavior on upgrade. Explicitly configured sources take precedence. Catalogs no longer merge groups based on names, IDs, or URL overlap.
-- Bookmark URL and icon validation is shared by edits and reads. The current backup format rejects invalid preferences. The verified unversioned format still imports through its historical path.
+- Bookmark URL and icon validation was shared between the editor and backup reads. Version 2 is the current public JSON format.
 - The search picker shows packaged icons or an initial. Validated settings no longer silently pick the first registry entry. The [product comparison](navigation-study.md) records the browser checks and public homepage samples.
 
 ## C2Tab launcher and workspace tools
 
-- Added a destination selector for ChatGPT, Claude, Gemini, Perplexity, and Google. The `@` commands route individual queries or search saved bookmarks. The homepage uses one international catalog.
-- Added bookmark import and review, workspaces, prompt templates, and a local companion for optional model and MCP access. The companion can run an installed Ollama model or use credentials the user sets.
-- Removed the old catalog migration and prerelease backup formats. The current JSON and encrypted backups use the current bookmark schema.
+- Evaluated launcher destinations and kept ChatGPT, Claude, Perplexity and Google in the selector. The homepage uses one international catalog.
+- Added bookmark import and review. The optional loopback server can connect the organizer to Ollama or a configured OpenAI-compatible service.
+- Removed the old catalog migration and prerelease backup formats.
 - Added concurrency checks after browser review found that a stale editor could overwrite a record saved in another tab. Model requests also verify that the service still uses the provider shown before submission.
 - Grouped bookmark review changes by action so large imports and organization proposals start with the number of changes in each group. Aligned navigation, forms, and action placement across the tool pages.
-- Compared the prototype with browser tab groups, import flows, and provider-native saved instructions. Moved import and duplicate review into bookmark settings, retired the separate workspace and prompt pages, and kept the optional desktop integration under About. The home field offers slash actions through the same suggestions list as `@` shortcuts.
+- Compared the prototype with browser tab groups, import flows and saved instructions. Moved import and duplicate review into bookmark settings and removed the workspace and prompt pages.
 - Migrated all dropdowns to one native component and added a source check for new private dropdowns. Browser screenshots verify that changing the destination repaints its icon in WebKit.
-- Added one bookmark ID allocator across editor, import, organizer and desktop agents. Kept cumulative tags readable by the companion under the same tree schema.
-- Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes. Both backup formats read the latest saved state.
-- Verified the production build in Chromium and WebKit at desktop and handset widths. Chromium covers the touch drag fixture. A separate WebKit run used a real HTTP WebDAV endpoint to check encrypted upload, restore, and rejection of corrupted data.
+- Added one bookmark ID allocator for the editor, import and organization. Catalog edits preserve existing tags.
+- Serialized preference and catalog writes, including backup restore, and tested concurrent edits and failed writes.
+- Verified the production build in Chromium and WebKit at desktop and handset widths. Chromium covered the touch drag fixture.
 - Refreshed PostCSS and its supporting dependencies in the npm lockfile. The production dependency audit reported two remaining Vue-related entries. The task list records the build failure from updating Vue in isolation.
 
 ## Compiler and editor boundaries
@@ -87,8 +87,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Made imports of app components, stores, and composables explicit. The dependency check now reads TypeScript imports and Vue blocks. Its tests cover out-of-tree imports, cycles, preset ownership, and dropdown ownership.
 - Made the browser preview and the companion use the same model-input redaction rule. Verified the request body with an in-memory model transport.
 - Bound the bookmark editor's draft and save to the same opened session. Browser checks cover saves waiting for a lock, the browser history, and Quick saves arriving in the same tab.
-- Added a return link from Local connections to About using the same layout as bookmark import.
-- Moved Restore defaults to the left of the preferences action bar. The WebDAV form uses a compact width and the same neutral control colors as the bookmark editor. Browser tests cover compact layouts, palette changes, and reset confirmation.
+- Moved Restore defaults to the left of the preferences action bar. Browser tests covered compact layouts, palette changes and reset confirmation.
 - Replaced the header and favicon with a shared two-tab SVG and checked it at header and tab sizes.
 - Replaced the launcher source shortcuts with editable bookmark references. The browser attaches the URL chosen from the local catalog when the user submits a question to an AI destination.
 - Let narrow settings sections stack their dropdown labels above full-width controls. The browser test measures native option text at six viewport widths.
@@ -106,14 +105,10 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 ## Explicit build dependencies and routes
 
-- Removed the framework-function, component, and route generation plugins. The six documented routes retain their behavior. URLs previously generated for internal components now use the unknown-route redirect.
+- Removed framework-function, component and route generation plugins. Unknown URLs use the home redirect.
 - Updated to Vite 6 and compatible Vue and UnoCSS plugins. The browser bundle shares one Vue runtime with the drag and drop adapter. Development and preview keep the same local port.
 - Declared Naive UI as a runtime dependency. Verified the npm registry files against their existing integrity hashes and installed from an empty cache. The full npm audit found no advisories after the change.
 - Added Vue and TypeScript checking to CI. It verifies the asynchronous catalog actions and the buffer type passed to Web Crypto. In a separate test copy, the check caught an unknown template variable.
-
-## MCP interoperability
-
-- Verified the standard input and output server with [MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md) 2.17.0 using a temporary SQLite catalog. The read-only client could list and search. The client started with `--write` could add and move a bookmark and rejected a stale revision. A new read-only process and a direct database read returned the same revision and order.
 
 ## Browser and companion boundaries
 
@@ -131,8 +126,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 ## Companion response ownership
 
-- Moved validation of shared catalog snapshots and model suggestions into the browser HTTP client. Settings panels receive typed data. The companion still validates the original provider response.
-- Reproduced the stale catalog upload in two browser tabs. Sharing now reads the latest saved catalog after confirmation, including a catalog created after Local connections opened. The action reports when no saved catalog is available.
+- Moved validation of model suggestions into the browser HTTP client. The local server validates the original provider response.
 - Used one source for the model bookmark title and URL limits. The browser's eligibility check and the service's request decoder accept values at the limit. A value one character over the limit is refused before reaching the provider.
 
 ## Settings footer actions
@@ -156,8 +150,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 ## Backup errors and browser coverage
 
-- Use the same restoration action for a decoded JSON file or WebDAV backup. The action reports local write failures separately from file and transfer errors. Before upload or download, the backup panel reports failures to read the saved browser state.
-- Exercise WebDAV through a local HTTP server in the browser suite. The test verifies ciphertext, failed restore rollback, a successful retry, and decryption failure after corrupting the payload.
+- JSON import reports a local write failure and lets the user retry. Export checks committed storage before offering a download.
 
 ## Quick Add dialog lifetime
 
@@ -166,12 +159,12 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Browser verification
 
 - Share one browser test fixture that fails the next write to a selected storage key. The editor, import, preferences, and backup tests all use it to verify rollback and retry.
-- Run the browser suite in Chromium and WebKit in CI. The test that injects touch events through CDP runs in Chromium. Both engines test WebDAV against the same local HTTP fixture.
+- CI runs the browser suite in Chromium and WebKit. The touch drag case uses the Chromium DevTools Protocol.
 - Keep browser traces and failure context in the `browser-failure-details` artifact after a failed CI run. A local probe verified that a failed test retained its click and page snapshots, and a successful test discarded its trace.
 
 ## Catalog list identity
 
-- Reproduced an extra rendered link after switching between groups with repeated IDs. The companion API round-trips such catalogs, so each list now assigns keys to its record objects for both display and drag editing. The change preserves the stored IDs and catalog order.
+- Reproduced an extra rendered link after switching between groups with repeated IDs. Each list now keys rows by record object in both display and drag editing, preserving the stored IDs and order.
 
 ## Model request batching
 
@@ -182,20 +175,6 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 
 - Use the existing VueUse core composable to dismiss launcher suggestions when the user clicks or taps outside the search area. Removed the VueUse components dependency. The mobile browser test uses an iPhone profile to exercise WebKit's synthesized click and covers dismissing and reopening suggestions with the same input.
 
-## MCP tool registry
-
-- Put each tool's public schema and read or write handler in one registry. Listing tools and dispatching calls use the same permissions per session. The SQLite test checks both tool lists, rejects otherwise valid writes from a read-only session, and verifies that its catalog and revision stay intact.
-
-## WebDAV revision validation
-
-- Validate the server's ETag before asking to replace a backup. A single quoted strong tag is sent unchanged in `If-Match`. The browser test checks rejected headers and simulates a second device saving during confirmation so the outdated write receives HTTP 412 and preserves the newer file.
-- The Ubuntu WebKit release check reproduced a change to a non-ASCII ETag between reading the response and sending `If-Match`. Overwrites now require an ASCII-only strong tag. The same backup remains readable with a non-ASCII tag.
-
-## Companion command entry points
-
-- Reproduced a silent exit when either command ran through a symbolic link. Node compares the executable module with its resolved path through `import.meta.main`. Both commands now use that check.
-- The companion suite passed on Node.js 22.18.0 and 22.23.3. MCP Inspector also started the companion through a symbolic link and listed its read-only tools.
-
 ## Restored bookmark destinations
 
 - Reproduced a version 2 backup address that opened on the C2Tab origin from the grid and reached the intended host in an `@` reference. The grid and local search now open the same absolute address as the reference. The browser test restores the backup, exercises all three paths, renames the bookmark, and checks that the exported address still matches the original.
@@ -203,7 +182,6 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## Worktree verification
 
 - Installed from the lockfile and checked lint, types, architecture, and the production build. All seven companion tests and all 107 Chromium tests passed. On Mini, 106 WebKit tests passed, and the Chromium-only CDP drag test skipped.
-- Verified the read-only MCP connection in Claude Code 2.1.311 from a temporary configuration. A local model fixture requested `search_bookmarks` and received the matching bookmark, position, and catalog revision over the real client connection. The fixture used synthetic bookmarks and made no external model requests.
 
 ## Browser storage transactions
 
@@ -211,9 +189,9 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 - Moved the catalog and preferences into one IndexedDB record. Import and editor saves compare the expected revision inside the same transaction that writes the record. An aborted write preserves both fields.
 - The browser tests queue two imports with and without a saved catalog, then check the sole winner from a third tab. A startup test aborts the initial read and retries from the error screen.
 
-## Drive sync and shared bookmark tools
+## Drive sync and browser bookmark tools
 
-- Consolidated bookmark searching, position checks, organization, and tool schemas across browser WebMCP and the desktop companion. Both transports retain their own revision checks and storage owner. The companion tests compare the two public tool schemas.
+- Moved WebMCP bookmark search, position checks, ordered moves and input schemas into the bookmark tools domain module. Browser storage owns revision checks.
 - Verified that two devices can save their first bookmarks offline and converge on one Quick saves folder with both links. Imported catalogs retain separate entries even if the source repeats a numeric ID.
 - Reproduced a local theme change being undone after Drive accepted a write but its response was lost. A two-device browser test now keeps the later local revert and the other device’s appearance change. A separate delayed-request test verifies the original request can no longer overwrite the newer result.
 - Removed per-field conflict dialogs and fallback merging of two hypothetical upload histories. Strict sync readers distinguish an empty catalog from an unreadable one. Browser regressions cover damaged local JSON and missing cloud preferences without an upload.
@@ -223,8 +201,8 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 | Change | Evidence and verification |
 | --- | --- |
 | Model group membership | The browser and companion each checked names, selected IDs and group coverage. Both now use the same domain rule. The HTTP decoder retains its allowance for additional response metadata. The provider adapter still rejects unexpected provider fields. Model preview, batching and application passed in Chromium. |
-| Bookmark commands | The list, search, add and organize parsers repeated constraints from the published schemas. They now read those constraints directly. Cross-review reproduced a valid 512-emoji title being rejected. Native WebMCP and real stdio tests now exercise both sides of the Unicode limit. |
-| Manual backups | A damaged stored catalog exported as a missing catalog. Invalid preferences could replace a valid encrypted WebDAV file. Both failures were reproduced before the change. Browser tests check the download, remote write count and existing ciphertext. Legal partial preferences and repeated IDs still round-trip. |
+| Bookmark commands | Native Chromium WebMCP checks the published schemas and Unicode limits, including a 512-emoji title that an earlier validator rejected. |
+| Manual backups | A damaged stored catalog could export as a missing one. Browser checks verify that unreadable data stops the download and that legal partial preferences and repeated IDs still round-trip. |
 | Local edits and WebMCP | Quick Add could replace a damaged directory with one bookmark. A preference update could seed it with the built-in directory. WebMCP could report a successful read with an empty result. The saved-state store now preserves the original bytes in all three cases. Tests also exercise explicit recovery and unrelated healthy data. |
 | Editor drag controls | Three list callers supplied the same sortable lifecycle and options. The editor now owns the renderer and delay. Tests verify category selection after a reorder, desktop and touch dragging, repeated IDs and keyboard entry. A network check found the sortable bundle loaded on first entry to the editor. |
 | Worktree tests | A process already listening on port 4173 prevented a second checkout from testing its build. Independent invocations selected different ports and exercised their own preview servers. |
@@ -241,3 +219,12 @@ The Drive fixture opens real connected and paused pages against separate synthet
 The two homepage launcher menus use the packaged icon for a known bookmark host and a local bookmark icon for other hosts. Opening either menu keeps private bookmark addresses local. Both interactive preview commands build the checkout in a temporary directory. The Drive preview exercises manual pause across reloads and recovery from a replaced file. The launcher preview captures both menus at desktop and mobile widths in light and dark mode.
 
 The manual pause tests also hold an upload open in a second tab, change a preference locally while paused, and resume after Drive acknowledges the earlier upload. A separate case removes a bookmark in Drive while the paused browser adds one locally. Both changes survive the next sync.
+
+## Retired integrations and unused UI code
+
+Desktop MCP over stdio and its separate SQLite catalog were retired along with the catalog HTTP endpoint, database CLI options and client setup. Encrypted WebDAV transfers and their hidden settings entry were also removed. C2Tab now exposes its committed browser catalog through WebMCP on the shared tab. The optional loopback service supplies model-assisted organization. JSON import and export and Google Drive sync remain available in Preferences.
+
+- Removed the obsolete five-result mode for ordinary launcher queries. The `@` picker still returns every matching eligible bookmark. The import route renders its panel directly, and browser-only module helpers stay private.
+- Removed the unused Naive UI date-picker locale. Comparing production bundle module lists before and after the change showed that 14 modules stopped contributing code. The clock formats local hours and minutes, and Drive timestamps use the selected interface language.
+- Removed three unreferenced SVG files (`cloud.svg`, `juejin.svg`, `moonset.svg`), the unused `flex-center` and `icon-btn` shortcuts, and the Scalpel preset. All 18 before-and-after screenshot pairs for Home, Preferences and Edit bookmarks matched pixel for pixel across three widths in Chromium and WebKit.
+- Drive and launcher previews now start a static HTTP server against the local production build. The static preview contract checks the application shell, packaged assets and absence of the model API.

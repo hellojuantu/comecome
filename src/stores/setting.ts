@@ -54,7 +54,6 @@ export const useSettingStore = defineStore('setting', () => {
     isEditingBookmarks,
     isBookmarkImport,
     isAbout,
-    showLegacyWebDav: computed(() => route.query.backup === 'webdav'),
     settings: computed(() => saved.settings),
     locale,
     t,

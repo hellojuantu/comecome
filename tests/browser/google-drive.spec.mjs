@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as base, expect } from '@playwright/test'
 import { normalizeSettings } from '../../src/domain/settings.ts'
-import { startBuiltTestCompanion } from '../support/http-server.mjs'
+import { startBuiltTestSite } from '../support/http-server.mjs'
 import { failNextStorageWrite, readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 import { stubDrive } from './support/google-drive.mjs'
 
@@ -15,7 +15,7 @@ function driveTests(offlineAuthorization) {
       const folder = await mkdtemp(join(tmpdir(), `c2tab-drive-${browserName}-`))
       let server
       try {
-        server = await startBuiltTestCompanion(folder, { clientId, offlineDrive: offlineAuthorization })
+        server = await startBuiltTestSite(folder, { clientId, offlineDrive: offlineAuthorization })
         await use(server.origin)
       }
       finally {

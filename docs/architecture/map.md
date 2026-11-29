@@ -1,6 +1,6 @@
 # C2Tab architecture map
 
-Cloudflare Pages serves the Vue app and a separate Drive authorization function. The browser stores bookmarks and preferences. A separate local companion can connect to a model or share a catalog with a desktop agent.
+Cloudflare Pages serves the Vue app and a separate Drive authorization function. The browser stores bookmarks and preferences. The C2Tab tab exposes bookmark tools through browser WebMCP. An optional loopback HTTP server connects the bookmark organizer to a model.
 
 ## Entry points and dependencies
 
@@ -13,7 +13,6 @@ Cloudflare Pages serves the Vue app and a separate Drive authorization function.
 | `/setting/bookmarks` | Bookmark editor with import and duplicate review in its action bar |
 | `/setting/about` | Project description and source link |
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
-| `/setting/connections` | Redirect to Preferences |
 
 Preferences save each selection immediately. The bookmark editor saves confirmed changes and drag-and-drop reordering. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
@@ -23,14 +22,18 @@ Preferences includes the AI personalization prompt. Bookmark import links back t
 flowchart TD
     App["main.ts and App.vue"] --> Router["router/index.ts"]
     Router --> Home["pages/home"]
-    Home --> Composables["composables"]
+    App --> Composables["useBookmarkTools.ts • browser WebMCP"]
     Home --> Stores["stores"]
     Home --> Domain["domain"]
     Home --> Integrations["utils"]
     Composables --> Stores
     Stores --> Domain
     Stores --> Integrations
-    Companion[companion] --> Domain
+    Composables --> Domain
+    Home --> ModelClient["Local organization preview"]
+    ModelClient -->|HTTP| Companion["Loopback model server"]
+    Companion --> Model["Selected model provider"]
+    Companion --> Domain
     Companion --> Types
     Domain --> Types["types"]
     Domain --> Preset["preset.json, read only by domain/preset.ts"]
@@ -66,8 +69,8 @@ flowchart TD
 | `types/companion.ts` and `domain/model-bookmark.ts` | Share HTTP paths, model provider names, and the item, UTF-8 byte, title, and URL limits for model requests. The domain module prepares model input, calculates ordered batch ranges and checks that suggested groups partition the selected bookmarks exactly once. |
 | `pages/home/local-companion.ts` | Reads companion status and validates model suggestions for the settings panels. |
 | `composables/useBookmarkTools.ts` and `domain/bookmark-tools.ts` | Register browser WebMCP tools, validate their inputs, and apply bookmark operations through saved state. |
-| `utils/favicon.ts` and `utils/cloud-backup.ts` | Resolve bookmark icons and handle encrypted WebDAV transfers, respectively. The WebDAV module classifies transfer and decryption errors. |
-| `companion/` | Serves the local app on the loopback interface, connects to the chosen model, and shares a catalog with MCP clients over standard input and output. |
+| `utils/favicon.ts` | Resolves bookmark icon sources and the color of the letter fallback. |
+| `companion/` | Serves the local app and model status and organization endpoints over loopback HTTP. The browser reads `GET /api/c2tab/status` and sends the confirmed batch to `POST /api/c2tab/model/organize`. |
 | `styles`, `components/AppProvider`, and `uno.config.ts` | Define base styles, apply theme variables, and configure UnoCSS utilities. |
 
 Application components, stores, and composables declare their imports. `scripts/check-imports.mjs` reads TypeScript and Vue syntax to check layer boundaries and detect cycles, including imports from the Vite project root. The companion shares first-party code through the domain and type modules. Browser modules cannot import the companion or Node built-ins. The checked graph includes Pages Functions. The companion and Pages Functions can import their own modules and shared domain or type modules. Only the companion uses Node built-ins. The checker reserves the preset, native dropdowns, stored JSON decoding, and settings route decisions for their owners. The tree, search, and model input rules accept data as input. The browser export reader uses an HTML template to parse bookmark files.
@@ -86,15 +89,12 @@ Run `node scripts/check-imports.mjs --dot > dependencies.dot` to regenerate the 
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. Export reads a committed snapshot and rejects damaged stored values before creating a file. The export contains bookmarks and preferences. |
 | Google Drive sync | One Drive app-data file and one IndexedDB record per browser | Manual pause belongs to the browser record. It applies across tabs and retains the connection, pending write and merge base. The receipt contains the last observed Drive file ID, ETag and normalized content. Before a conditional upload, the store saves its intent in IndexedDB. After Drive acknowledges the write, one transaction applies the merged catalog and settings and advances the receipt. An opaque write marker in the private Drive file lets a device recognize a completed request after a connection loss. |
 | Paused Drive connection | The browser’s saved Drive state | If the previously connected file is missing or replaced, the connection pauses and retains local data. Resume syncing from the home cloud icon starts a new synchronization. The settings row can disconnect the device even while paused. |
-| WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |
-| Shared catalog | SQLite file selected by the user | The companion catalog API and desktop MCP writer check the SQLite revision. |
 
 ## External services and errors
 
 - The launcher sends ordinary text to the selected destination on submission. Selecting an `@` result adds a bookmark to the current draft. The selected AI receives the question and its links after submission. ChatGPT is the default AI destination. Daily bookmarks rotate at local midnight.
 - Built-in bookmarks use packaged icons. For a custom bookmark, the browser tries the supplied icon URL first, then a packaged icon if available, then external icon services. When all icon requests fail, the bookmark shows an initial. The image sets its referrer policy before loading the URL. Chromium and WebKit tests inspect the request received by a real HTTP server.
 - Drive synchronization reads the private app-data file via the browser. The Cloudflare Pages function handles credentials. Deployment variables and the two authorization entry points are described in [Google Drive sync](../google-drive-backup.md).
-- WebDAV backups use a file URL supplied by the user. Creating a backup requires that the file does not already exist. Before replacement, the browser verifies the passphrase and an ASCII-only strong ETag, then asks for confirmation. The conditional write fails if another device has changed the file. The page distinguishes connection, missing file, authentication, and decryption errors. See [WebDAV backup setup](../webdav-backup.md).
 - Model credentials stay in the environment of the local companion. The model preview and the companion share the bookmark redaction rule. The companion applies it again before it sends a request and checks the selected provider.
 
 ## Configuration and operational boundaries
@@ -104,19 +104,19 @@ Run `node scripts/check-imports.mjs --dot > dependencies.dot` to regenerate the 
 | Static app | Vite provides the public Drive client ID and authorization mode to `utils/google-drive.ts`. UI components render operation errors and explicit retry actions. The startup error page handles a failed IndexedDB read. |
 | Pages Functions | Deployment bindings supply the OAuth client credentials and cookie encryption key. `functions/api/drive/[action].js` owns the callback, token renewal and disconnect. Its tests use a synthetic authorization session. |
 | Local companion | The loopback server checks browser origins. The model adapter reads provider configuration from the process environment. The server translates expected input errors into HTTP responses and reports unexpected handler failures with a generic message. |
-| Desktop MCP | The stdio adapter opens the selected SQLite file with the requested access mode. Protocol output goes to stdout. Startup diagnostics go to stderr. The SQLite transaction owns the revision check. |
 | Build and test | Vite owns the application and legal-page builds. GitHub Actions runs the browser suite on Chromium and WebKit. The README image check uses a pinned Chromium container. Separate worktrees can select independent preview ports through `C2TAB_TEST_PORT`. |
 
 ## Build and automated checks
 
 - `npm ci` installs dependencies from the official npm registry using the lockfile. `npm run dev` starts the development server. `npm run build` writes the static site to `dist/`. Vite uses the Vue and UnoCSS plugins. The Vue compiler handles single-file component macros, and source files import framework functions and components.
 - Squash each pull request into `main`. Keep the independent commits on the work branch during review.
+- Interactive launcher and Drive previews serve a temporary production build with `tests/support/http-server.mjs`. The static preview test verifies the shell and packaged assets and checks that the model API is unavailable.
 - The pre-commit hook and GitHub Actions run `npm run check:architecture`. It checks imports, defaults, stored JSON, site trees, catalogs, and bundled favicons. CI also runs lint and checks TypeScript and Vue templates before building the site. Chromium and WebKit check the page shell, bookmark columns, shared save controls, directory switching, and backup restoration. Chromium also injects touch events to verify long-press dragging.
 - The behavior checks import `.ts` files directly. GitHub Actions uses Node.js 22. During the upgrade, Node.js 20.20.2 reported `ERR_UNKNOWN_FILE_EXTENSION` for `scripts/check-site-tree.mjs`. Node.js 22.23.3 passed the same check. Node.js 22.18.0 enables type stripping by default. See the [Node.js 22 TypeScript documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping).
 
 ## Architecture review findings
 
-The ownership review traced the homepage and editor, preferences, browser storage, manual and automatic backups, model HTTP requests, both MCP transports, static assets and legal pages through their production entry points. The import graph captures compile-time dependencies. The state and runtime tables above cover the IndexedDB, SQLite, HTTP, OAuth and stdio boundaries that imports alone cannot express.
+The ownership review traced the homepage and editor, preferences, browser storage, JSON backup, Drive sync, model requests, browser WebMCP, static assets and legal pages through their production entry points. The state and runtime tables cover IndexedDB, WebMCP registration, HTTP and OAuth.
 
 
 | Area | Finding | Current implementation |
@@ -126,8 +126,7 @@ The ownership review traced the homepage and editor, preferences, browser storag
 | Architecture checks | Text matches depended on CSS classes, component names, and the spelling of route expressions. | Browser tests measure the shell, exercise drag at the breakpoint, and observe icon requests. The parser checks dependencies and state ownership. |
 | Build tooling | Development and GitHub Actions share npm and `package-lock.json`. | Both install with `npm ci` before checks and builds. |
 | Page styles | The browser supplies the root font size. The bookmark edit dialog uses `rem` for spacing. | At a 16px root font size, each input has 8px top and bottom margins. Action buttons have a 12px gap. |
-| MCP bookmark operations | Browser WebMCP and companion stdio both implemented destination lookup, search and ordered moves. | Both adapters use `domain/bookmark-tools.ts` for schemas, parsing and tree operations. Their revision checks remain with their respective data stores. The companion validates credential-free URLs at its process boundary. |
+| Bookmark tools | A stale catalog revision can make a bookmark position refer to a different item. | The WebMCP adapter reads the committed catalog, validates the supplied revision and passes the expected value to the IndexedDB write transaction. |
 | Configuration and permissions | The static client and an offline-enabled Pages deployment have different authorization lifetimes. | Vite chooses the public flow at build time; the Pages function validates its environment server-side. The sync store reports authorization, transport, invalid file and local storage errors to the UI. |
-| Monitoring and authentication | The user's WebDAV service authenticates backup requests. | The browser talks directly to the user's service. The optional companion validates requests from the local app and limits MCP access to the shared catalog. |
 
 See [architecture decisions](decisions.md) for design rationale, [progress](progress.md) for changes and verification, and the [task list](tasks.md) for open work and pending decisions.

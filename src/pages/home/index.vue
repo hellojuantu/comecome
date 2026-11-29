@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AsyncComponentLoader, Component } from 'vue'
-import { computed, defineAsyncComponent } from 'vue'
+import { defineAsyncComponent } from 'vue'
 import { useMessage } from 'naive-ui'
 import { RouterLink, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import MainHeader from './components/MainHeader.vue'
@@ -31,16 +31,6 @@ const siteStore = useSiteStore()
 const modalStore = useModalStore()
 const router = useRouter()
 const message = useMessage()
-const settingsSubpage = computed(() => {
-  if (settingStore.isBookmarkImport) {
-    return {
-      component: BookmarkToolkit,
-      parent: 'edit-bookmarks',
-      backLabel: t('返回书签', 'Back to bookmarks'),
-    }
-  }
-  return undefined
-})
 
 onBeforeRouteUpdate(async (to, from) => {
   if (to.name !== from.name && ['setting', 'edit-bookmarks', 'bookmark-import'].includes(String(to.name))) {
@@ -79,14 +69,14 @@ onBeforeRouteUpdate(async (to, from) => {
       <MainSearch @add-bookmark="modalStore.showQuickAdd" @open-settings="router.push('/setting')" />
     </div>
 
-    <div v-if="settingsSubpage" class="settings-subpage">
-      <SettingsContextAction class="settings-back" :to="{ name: settingsSubpage.parent }">
+    <div v-if="settingStore.isBookmarkImport" class="settings-subpage">
+      <SettingsContextAction class="settings-back" to="/setting/bookmarks">
         <template #icon>
           <span i-carbon:arrow-left />
         </template>
-        {{ settingsSubpage.backLabel }}
+        {{ t('返回书签', 'Back to bookmarks') }}
       </SettingsContextAction>
-      <component :is="settingsSubpage.component" />
+      <BookmarkToolkit />
     </div>
     <AboutPage v-else-if="settingStore.isAbout" />
     <BookmarkEditor v-else-if="settingStore.isEditingBookmarks" />

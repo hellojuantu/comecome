@@ -5,16 +5,11 @@ import {
   presetIcons,
   presetUno,
 } from 'unocss'
-import { presetScalpel } from 'unocss-preset-scalpel'
 
 const require = createRequire(import.meta.url)
 const carbonIcons = require('@iconify-json/carbon/icons.json')
 
 export default defineConfig({
-  shortcuts: {
-    'flex-center': 'flex justify-center items-center',
-    'icon-btn': 'text-16 inline-block cursor-pointer select-none opacity-75 transition duration-200 ease-in-out hover:opacity-100 hover:text-$primary-c',
-  },
   presets: [
     presetUno(),
     presetAttributify(),
@@ -24,6 +19,5 @@ export default defineConfig({
         carbon: () => carbonIcons,
       },
     }),
-    presetScalpel(),
   ],
 })

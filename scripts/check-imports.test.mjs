@@ -103,7 +103,7 @@ test('stores delegate JSON decoding and settings views read current routing from
 
 test('the companion can use shared modules, packages and Node built-ins', (t) => {
   const result = check(t, {
-    'companion/server.mjs': 'import "./model.mjs"; import "node:sqlite"; import "fs/promises"; import "example-sdk"',
+    'companion/server.mjs': 'import "./model.mjs"; import "node:http"; import "fs/promises"; import "example-sdk"',
     'companion/model.mjs': 'import "../src/domain/site-tree.ts"; import "../src/types/site.ts"',
     'src/domain/site-tree.ts': 'import type { Site } from "../types/site"',
     'src/types/site.ts': 'export interface Site {}',

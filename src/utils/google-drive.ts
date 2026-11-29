@@ -28,7 +28,7 @@ function identity() {
 }
 
 let loading: Promise<void> | undefined
-export async function preloadDriveAuthorization() {
+async function preloadDriveAuthorization() {
   if (!clientId)
     throw new DriveError('config')
   if (identity())

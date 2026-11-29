@@ -8,7 +8,7 @@
 
 ## Page width
 
-The outer container has a maximum width of 1240 pixels and must fit the viewport. A fixed width at the `lg` breakpoint clipped the sixth column in viewports 1024 to 1239 pixels wide. Keep both `w-1240` and `max-w-full` on the container.
+The outer container has a maximum width of 1240 pixels and must fit the viewport. A fixed width at the `lg` breakpoint clipped the sixth column in viewports 1024 to 1239 pixels wide. The `.page-frame` rule in `src/styles/page-layout.css` sets a 1240px width at this breakpoint and limits it to the viewport.
 
 ## Group list refresh
 
@@ -36,9 +36,9 @@ The optional local companion supports model-assisted bookmark organization. The 
 
 The browser companion client validates model suggestions before returning them to settings. The companion validates the provider's response before sending its suggestions.
 
-## MCP tool permissions
+## Browser bookmark tools
 
-Each MCP tool records its public schema and its read or write handler in `companion/bookmark-tools.mjs`. The same registry determines which tools a session lists and which calls it dispatches. Write handlers require `--write`. The default session also opens SQLite in read-only mode. Every write uses the supplied catalog revision and checks it again when replacing the saved row.
+`useBookmarkTools.ts` registers list, search, add and organize on the browser’s `document.modelContext` when available. The tab reads its committed catalog through the site store. Writes require its latest revision and an idle editor. The IndexedDB transaction compares the revision again before replacing the catalog. Users can exchange standard bookmark HTML through Import & organize when their browser cannot share the tools.
 
 ## First-use navigation
 
@@ -48,7 +48,7 @@ The prototype's workspace form required users to re-enter links that already fit
 
 ## Homepage shell
 
-Only the homepage used `TheDoc`, which wrapped its content in three divs. The homepage now carries those classes directly, including `mobile-doc` for narrow screens.
+`AppContainer.vue` supplies the page frame. The homepage renders its content inside the frame, and `styles/page-layout.css` adjusts the width and padding for narrow screens.
 
 ## Settings store
 
@@ -72,7 +72,7 @@ The settings store derives `isSetting` from the active settings route. Groups, c
 
 ## Settings route
 
-`src/router/index.ts` registers the home page and its five settings routes. They share the parent view and its navigation guard. Home renders the active panel using the settings store. Explicit routes remove the component paths that the file scanner exposed. Unknown URLs return to the home page.
+`src/router/index.ts` registers the home page and its four settings routes. They share the parent view and its navigation guard. Home renders the active panel using the settings store. Explicit routes remove the component paths that the file scanner exposed. Unknown URLs return to the home page.
 
 ## Build plugin ownership
 
@@ -82,15 +82,15 @@ The Vite config uses only the Vue and UnoCSS plugins. Vue functions, router help
 
 The saved state module stores the custom catalog and preferences together in IndexedDB. A missing record uses the defaults. The first save writes the record. The module parses saved JSON through `src/domain/stored-json.ts`.
 
-Linux WebKit could give a second tab stale `localStorage` values after a Web Lock changed owners. IndexedDB now reads, compares, and writes the saved state within one transaction. Preference saves merge changed fields into the current record. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. An aborted restore leaves both the catalog and preferences intact. Backups and Local connections read a committed snapshot.
+Linux WebKit could give a second tab stale `localStorage` values after a Web Lock changed owners. IndexedDB now reads, compares, and writes the saved state within one transaction. Preference saves merge changed fields into the current record. An editor save compares its starting catalog revision. Quick Add starts from the latest catalog. An aborted restore leaves both the catalog and preferences intact. Backup exports and WebMCP reads use committed snapshots.
 
 ## New record IDs
 
-The site tree assigns available IDs for the editor, import, organization previews, and the MCP adapter. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
+The site tree assigns available IDs for the editor, import, organization previews, and browser bookmark tools. Imports and tests can supply an existing ID to preserve it. The dialog supplies the name and link. Updating a name alone preserves the link.
 
 ## Catalog list keys
 
-Browser storage, version 2 backups, and the companion preserve numeric IDs supplied by existing catalogs. The shared API already round-trips distinct bookmarks with the same numeric ID. MCP operations select rows by position and check catalog revisions before writing. `CatalogList.vue` assigns its own keys to record objects and passes the same key function to the start page and the drag editor. Those keys live only as long as the list component.
+Browser storage and version 2 backup files preserve supplied numeric IDs, including distinct bookmarks with the same ID. WebMCP operations select rows by position and check catalog revisions before writing. `CatalogList.vue` assigns its own keys to record objects and passes the same key function to the start page and the drag editor. Those keys live only as long as the list component.
 
 ## Matching imported folders
 
@@ -110,7 +110,7 @@ The pre-commit hook runs the architecture checks. The proposed `lint-staged` con
 
 ## Style tools
 
-The UnoCSS configuration keeps the two shortcuts used by the pages, `flex-center` and `icon-btn`. The project removed the JSX attribute transformer because it had no JSX files. It also removed the directives transformer because no stylesheet used `@apply`. The multiline truncation rule and the `btn` shortcut had no callers. Icon data comes directly from the Carbon JSON, so the project dropped the unused `@iconify/utils` dependency.
+UnoCSS uses the Uno, Attributify and Carbon icon presets. Page geometry and shared layout rules live in CSS.
 
 ## Build tools
 
@@ -140,15 +140,15 @@ The dialog store fills in a site's name, link, icon, and background color when e
 
 - The international catalog is the built-in source. Settings switches between it and the saved custom catalog. The custom catalog survives a source change. The editor opens the existing custom catalog if one exists. On the first edit, it starts with the visible built-in catalog. Saving selects the custom catalog.
 - The homepage and bookmark editor share templates for rows and sites. Only the editor loads the drag components. Reordering updates the draft and the editor commits it after the drag ends. Bookmark names stay on one line and fade at the edge. Hover text and assistive technology expose the full name.
-- The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Storage, backups, and shared catalogs retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
+- The home grid and launcher resolve bookmark addresses as absolute URLs, as the catalog decoder and `@` references do. Browser storage and JSON backups retain the original address. Editing a bookmark leaves an unchanged address intact and validates a new address before saving it.
 - The preferences page saves each selection as a field update. The saved state store persists preferences. The app shell derives CSS variables and light or dark appearance from the saved theme and color mode.
-- The browser encrypts backups and sends them to the user's WebDAV server. Conditional writes protect against concurrent changes on another device. The current JSON backup and browser data use the same catalog decoder. C2Tab can run as a static site. [WebDAV setup](../webdav-backup.md)
+- Manual backup exports the current catalog and preferences to JSON. Import uses the same catalog decoder as browser storage and asks for confirmation before replacing local data.
 
 ## Drive reconciliation and bookmark identity
 
-Each device stores the last agreed file content and its ETag. A content hash can identify unchanged data, but merging two independent edits requires the values that preceded them. A pure merge takes the agreed snapshot, the local snapshot, and the current cloud snapshot and returns one result. JSON export and explicit WebDAV restore retain their whole-file semantics.
+Each device stores the last agreed file content and its ETag. A content hash can identify unchanged data, but merging two independent edits requires the values that preceded them. A pure merge takes the agreed snapshot, the local snapshot, and the current cloud snapshot and returns one result. Explicit JSON restore replaces the saved catalog and preferences as one operation.
 
-New bookmarks, groups and categories use random safe integers, checked against the local catalog. This retains the numeric public contract and lets disconnected devices allocate independently. Supplied IDs survive moves and renames. A JSON or companion catalog can contain two same-kind records with the same ID. On entry into sync each occurrence gets its own identity and retains its content and position. The Drive input boundary rejects duplicate identities.
+New bookmarks, groups and categories use random safe integers, checked against the local catalog. This retains the numeric public contract and lets disconnected devices allocate independently. Supplied IDs survive moves and renames. An imported JSON catalog can contain two same-kind records with the same ID. On entry into sync each occurrence gets its own identity and retains its content and position. The Drive input boundary rejects duplicate identities.
 
 When two devices assign different values to one field, use the current cloud value. Concurrent deletion and editing retain the edited bookmark. Chromium applies these rules to a bookmark entity. C2Tab applies the same precedence per field to retain unrelated edits, including a rename on one device and a move on another. Firefox also resolves updates automatically and can compare individual bookmark ages. Drive gives C2Tab a file revision and modification time for the entire file. [Chromium bookmark reconciliation](https://chromium.googlesource.com/chromium/src/+/05fdb580cccd27c30d132ddae36e4fdd412a0837/components/sync_bookmarks/bookmark_remote_updates_handler.cc#608) · [Firefox bookmark reconciliation](https://github.com/mozilla-firefox/firefox/blob/f6fd4acd62d41edb115e8ba4c55660d241a67d5d/third_party/rust/dogear/src/merge.rs#L1022-L1045)
 
@@ -166,4 +166,4 @@ Manual backup files allow partial preferences and repeated bookmark IDs. Drive s
 
 ## Model and tool input contracts
 
-The model provider returns group assignments and the browser receives a companion HTTP response. Each adapter decodes its own envelope. The domain checks names, membership and complete coverage of the selected items for both. The public MCP tool schemas supply input field names and limits to both transports. Bookmark text limits count Unicode code points. The separate model transfer limit measures the UTF-8 size of the serialized request.
+The model provider returns group assignments and the browser receives a companion HTTP response. Each adapter decodes its own envelope. The domain checks names, membership and complete coverage of the selected items for both. The WebMCP command parsers use the field names and limits in the published tool schemas. Bookmark text limits count Unicode code points. The separate model transfer limit measures the UTF-8 size of the serialized request.
