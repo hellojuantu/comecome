@@ -1,6 +1,7 @@
 export interface BrowserState {
   catalog: string | null
   settings: string | null
+  driveUsed?: boolean
 }
 
 export interface StateChange<T> {
@@ -28,7 +29,10 @@ function readRecord(value: unknown): BrowserState {
     || !('catalog' in value) || !isStoredString(value.catalog)
     || !('settings' in value) || !isStoredString(value.settings))
     throw new Error('Invalid browser state')
-  return { catalog: value.catalog, settings: value.settings }
+  const record: BrowserState = { catalog: value.catalog, settings: value.settings }
+  if ('driveUsed' in value && value.driveUsed === true)
+    record.driveUsed = true
+  return record
 }
 
 async function transact<T>(
@@ -45,9 +49,12 @@ async function transact<T>(
       let failure: unknown
       request.onsuccess = () => {
         try {
-          outcome = change(readRecord(request.result))
-          if (outcome.next)
+          const current = readRecord(request.result)
+          outcome = change(current)
+          if (outcome.next) {
+            outcome.next = { ...current, ...outcome.next }
             store.put(outcome.next, 'current')
+          }
         }
         catch (error) {
           failure = error
