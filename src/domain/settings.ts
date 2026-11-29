@@ -122,3 +122,10 @@ export function normalizeSettings(raw?: unknown): Settings {
     locale: findChoice(languageChoices, raw.locale)?.value ?? defaults.locale,
   }
 }
+
+export function readSyncSettings(value: unknown): Settings {
+  const settings = normalizeSettings(value)
+  if (!isRecord(value) || Object.entries(settings).some(([key, expected]) => value[key] !== expected))
+    throw new Error('Invalid settings in sync snapshot')
+  return settings
+}

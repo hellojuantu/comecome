@@ -1,6 +1,6 @@
 import type { Settings } from '../types/setting'
 import type { Category } from '../types/site'
-import { normalizeSettings } from './settings.ts'
+import { normalizeSettings, readSyncSettings } from './settings.ts'
 import { copySiteTree, createSiteIdAllocator, readSiteTree } from './site-tree.ts'
 
 export interface Backup {
@@ -17,7 +17,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function readBackup(json: string): Backup {
+function readImportedSettings(raw: Record<string, unknown>): Settings {
+  const settings = normalizeSettings(raw)
+  if (Object.entries(settings).some(([key, value]) => Object.hasOwn(raw, key) && raw[key] !== value))
+    throw new Error('Invalid C2Tab backup settings')
+  return settings
+}
+
+function decodeBackup(json: string, readSettings: (raw: Record<string, unknown>) => Settings): Backup {
   const raw: unknown = JSON.parse(json)
   if (!isRecord(raw) || !isRecord(raw.settings) || raw.version !== 2)
     throw new Error('Invalid C2Tab backup')
@@ -26,12 +33,11 @@ export function readBackup(json: string): Backup {
   if (data === undefined)
     throw new Error('Invalid C2Tab backup')
 
-  const savedSettings = raw.settings
-  const settings = normalizeSettings(savedSettings)
-  if (Object.entries(settings).some(([key, value]) => Object.hasOwn(savedSettings, key) && savedSettings[key] !== value))
-    throw new Error('Invalid C2Tab backup settings')
+  return { version: 2, data, settings: readSettings(raw.settings) }
+}
 
-  return { version: 2, data, settings }
+export function readBackup(json: string): Backup {
+  return decodeBackup(json, readImportedSettings)
 }
 
 function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
@@ -54,7 +60,7 @@ function duplicateSyncRecords(catalog: Category[]): { id: number }[] {
 }
 
 export function readDriveSnapshot(json: string): Backup {
-  const backup = readBackup(json)
+  const backup = decodeBackup(json, readSyncSettings)
   if (backup.data && duplicateSyncRecords(backup.data).length)
     throw new Error('Drive sync requires unique IDs for each kind of bookmark record')
   return backup
