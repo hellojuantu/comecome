@@ -5,8 +5,13 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { parse } from 'vue/compiler-sfc'
 
-const src = resolve(process.argv[2] ?? fileURLToPath(new URL('../src/', import.meta.url)))
-const companion = join(dirname(src), 'companion')
+const args = process.argv.slice(2)
+const src = resolve(args.find(arg => arg !== '--dot') ?? fileURLToPath(new URL('../src/', import.meta.url)))
+const root = dirname(src)
+const companion = join(root, 'companion')
+const edge = join(root, 'functions')
+const runtimeDirs = { companion, edge }
+const browserFrameworks = new Set(['vue', 'pinia', 'vue-router', 'vuedraggable', 'naive-ui', '@vueuse/core'])
 const preset = join(src, 'preset.json')
 const presetOwner = join(src, 'domain/preset.ts')
 const selectOwner = join(src, 'components/AppSelect.vue')
@@ -20,13 +25,15 @@ function filesUnder(dir) {
     const path = join(dir, name)
     if (statSync(path).isDirectory())
       found.push(...filesUnder(path))
-    else if (sourceExtensions.some(ext => path.endsWith(ext)) && !path.endsWith('.d.ts'))
+    else if (sourceExtensions.some(ext => path.endsWith(ext)))
       found.push(path)
   }
   return found
 }
 
 function layerOf(file) {
+  if (file.startsWith(edge + sep))
+    return 'edge'
   if (file.startsWith(companion + sep))
     return 'companion'
   const [top] = relative(src, file).split(sep)
@@ -44,6 +51,7 @@ function layerOf(file) {
 }
 
 const allow = {
+  edge: new Set(['edge', 'domain', 'types']),
   companion: new Set(['companion', 'domain', 'types']),
   types: new Set(['types']),
   domain: new Set(['types', 'domain']),
@@ -55,32 +63,41 @@ const allow = {
 
 function resolveImport(fromFile, spec) {
   const [pathname] = spec.split(/[?#]/, 1)
-  const fromCompanion = layerOf(fromFile) === 'companion'
+  const layer = layerOf(fromFile)
+  const runtimeDir = runtimeDirs[layer]
   if (isBuiltin(pathname)) {
-    if (!fromCompanion)
+    if (layer !== 'companion')
       failures.push(`${relative(src, fromFile)} imports Node built-in ${spec}`)
     return null
   }
-  if (fromCompanion && (pathname.startsWith('@/') || pathname.startsWith('/'))) {
+  if (runtimeDir && (pathname.startsWith('@/') || pathname.startsWith('/'))) {
     failures.push(`${relative(src, fromFile)} imports ${spec} through a Vite path. Use a relative import.`)
     return null
   }
   let target
-  if (pathname.startsWith('@/'))
+  if (pathname.startsWith('@/')) {
     target = join(src, pathname.slice(2))
-  else if (pathname.startsWith('.'))
+  }
+  else if (pathname.startsWith('.')) {
     target = join(dirname(fromFile), pathname)
-  else if (pathname.startsWith('/') && !pathname.startsWith('//'))
-    target = join(dirname(src), pathname.slice(1))
-  else
-    return null
-  if (!target.startsWith(src + sep) && !(fromCompanion && target.startsWith(companion + sep))) {
-    failures.push(`${relative(src, fromFile)} imports ${spec} outside ${fromCompanion ? 'companion and src' : 'src'}`)
+  }
+  else if (pathname.startsWith('/') && !pathname.startsWith('//')) {
+    target = join(root, pathname.slice(1))
+  }
+  else {
+    const name = pathname.split('/').slice(0, pathname.startsWith('@') ? 2 : 1).join('/')
+    const usesFramework = name.startsWith('@vue/') || browserFrameworks.has(name)
+    if (usesFramework && (runtimeDir || layer === 'domain' || layer === 'types'))
+      failures.push(`${relative(src, fromFile)} imports browser framework ${spec}`)
     return null
   }
-  if (!fromCompanion && /\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
+  if (!target.startsWith(src + sep) && !(runtimeDir && target.startsWith(runtimeDir + sep))) {
+    failures.push(`${relative(src, fromFile)} imports ${spec} outside ${runtimeDir ? `${relative(root, runtimeDir)} and src` : 'src'}`)
     return null
-  const candidates = fromCompanion
+  }
+  if (!runtimeDir && /\.(scss|css|svg|png|jpe?g|gif|woff2?)$/.test(pathname))
+    return null
+  const candidates = layer === 'companion'
     ? [target]
     : [target, ...sourceExtensions.map(ext => `${target}${ext}`), ...sourceExtensions.map(ext => join(target, `index${ext}`))]
   const file = candidates.find(candidate => existsSync(candidate) && statSync(candidate).isFile())
@@ -171,8 +188,10 @@ function importSpecs(file) {
 }
 
 const files = filesUnder(src)
-if (existsSync(companion))
-  files.push(...filesUnder(companion).filter(file => !/\.test\.\w+$/.test(file)))
+for (const dir of [companion, edge]) {
+  if (existsSync(dir))
+    files.push(...filesUnder(dir).filter(file => !/\.test\.\w+$/.test(file)))
+}
 const graph = new Map(files.map(file => [file, new Set()]))
 
 for (const file of files) {
@@ -182,7 +201,7 @@ for (const file of files) {
       failures.push(`${relative(src, file)} imports preset.json directly. Use domain/preset.ts.`)
     if (target && graph.has(target))
       graph.get(file).add(target)
-    else if (target && layerOf(file) === 'companion')
+    else if (target && ['companion', 'edge'].includes(layerOf(file)))
       failures.push(`${relative(src, file)} imports ${spec} outside the production module graph`)
   }
 }
@@ -230,4 +249,16 @@ if (failures.length) {
   process.exit(1)
 }
 
-console.log('import check passed')
+if (args.includes('--dot')) {
+  const label = file => JSON.stringify(relative(root, file).split(sep).join('/'))
+  console.log('digraph imports {')
+  for (const file of files.sort()) {
+    console.log(`  ${label(file)};`)
+    for (const target of [...graph.get(file)].sort())
+      console.log(`  ${label(file)} -> ${label(target)};`)
+  }
+  console.log('}')
+}
+else {
+  console.log('import check passed')
+}
