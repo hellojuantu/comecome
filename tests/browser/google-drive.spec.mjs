@@ -48,6 +48,7 @@ async function stubDrive(context, backup) {
     backup,
     version: 1,
     requests: 0,
+    changeDuringDownload: false,
     uploads: [],
     uploadError: null,
   }
@@ -75,8 +76,13 @@ async function stubDrive(context, backup) {
       expect(url.searchParams.get('spaces')).toBe('appDataFolder')
       return respond(200, { items: drive.backup ? [meta] : [] })
     }
-    if (url.pathname === `/drive/v2/files/${fileId}` && url.searchParams.get('alt') === 'media')
-      return respond(request.headers()['if-match'] === meta.etag ? 200 : 412, drive.backup)
+    if (url.pathname === `/drive/v2/files/${fileId}` && method === 'GET') {
+      if (url.searchParams.get('alt') !== 'media')
+        return respond(200, meta)
+      if (drive.changeDuringDownload)
+        drive.version++
+      return respond(request.headers()['if-match'] ? 412 : 200, drive.backup)
+    }
     if (drive.uploadError)
       return respond(drive.uploadError, {})
     let next
@@ -216,3 +222,14 @@ for (const [failure, action] of [['auth', 'Reconnect Google Drive'], ['conflict'
     }
   })
 }
+
+test('a cloud revision change during download never applies the file or uploads local data', async ({ page, context, driveOrigin }) => {
+  const drive = await stubDrive(context, existingBackup)
+  drive.changeDuringDownload = true
+  await page.goto(`${driveOrigin}/setting`)
+  const local = await readBrowserState(page)
+  await driveButton(page).click()
+  await expect(driveButton(page, 'Review cloud backup')).toBeVisible()
+  expect(await readBrowserState(page)).toEqual(local)
+  expect(drive.uploads).toEqual([])
+})
