@@ -189,6 +189,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 .preference-tools button:hover:enabled { background-color: var(--control-hover-c); }
 @media (pointer: coarse) { .preference-tools button { min-height: 44px; } }
 @media (pointer: coarse) and (forced-colors: none) {
+  .preference-groups .app-select select,
   .preference-tools .preference-actions button {
     border-block: 4px solid transparent;
     border-radius: .375rem / calc(.375rem + 4px);
