@@ -26,15 +26,12 @@ async function copyPrompt() {
         <h3 id="ai-heading">
           {{ t('用 AI 整理书签', 'Organize bookmarks with AI') }}
         </h3>
-        <p class="preference-note">
-          {{ t('把提示词发给 Codex 或 Claude。', 'Paste the prompt into Codex or Claude.') }}
-        </p>
       </div>
       <div class="preference-actions">
         <button type="button" @click="copyPrompt">
           {{ t('复制提示词', 'Copy prompt') }}
         </button>
-        <span v-if="copyState === 'copied'" role="status">{{ t('已复制', 'Copied') }}</span>
+        <span v-if="copyState === 'copied'" role="status">{{ t('已复制，粘贴到 Codex 或 Claude 即可。', 'Copied. Paste into Codex or Claude.') }}</span>
       </div>
     </div>
     <label v-if="copyState === 'failed'" class="tool-field">

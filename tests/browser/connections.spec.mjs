@@ -40,7 +40,7 @@ test('copying the prompt on the public site uses its homepage URL', async ({ pag
   })
   await page.goto(`${origin}/setting`)
   await page.getByRole('button', { name: 'Copy prompt', exact: true }).click()
-  await expect(page.getByText('Copied', { exact: true })).toBeVisible()
+  await expect(page.getByText('Copied. Paste into Codex or Claude.', { exact: true })).toBeVisible()
   expect(copied).toContain(`${origin}/`)
   expect(copied).toContain('list_bookmarks')
 })

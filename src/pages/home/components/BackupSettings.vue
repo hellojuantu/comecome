@@ -141,6 +141,7 @@ async function transfer(action: 'save' | 'load') {
 
 <template>
   <section class="backup" :aria-label="t('数据备份', 'Backups')">
+    <h2>{{ t('数据备份', 'Backups') }}</h2>
     <div class="preference-row">
       <div>
         <h3>{{ t('云端备份', 'Cloud backup') }}</h3>

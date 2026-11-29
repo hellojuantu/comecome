@@ -99,16 +99,10 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
+        <AiConnections class="preference-tools" />
       </section>
+      <BackupSettings class="preference-tools" />
     </div>
-
-    <section class="preference-tools" aria-labelledby="tools-heading">
-      <h2 id="tools-heading">
-        {{ t('书签工具', 'Bookmark tools') }}
-      </h2>
-      <BackupSettings />
-      <AiConnections />
-    </section>
     <SettingsActions :saving="saving" @save="save">
       <template #context>
         <SettingsContextAction @click="confirmingRestore = true">
@@ -148,6 +142,7 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 
 <style scoped>
 .preferences {
+  --preference-columns: minmax(0, 1fr) max(13.5rem, 48%);
   width: min(100%, 1050px);
   margin: 0 auto;
   padding-block: 12px 28px;
@@ -168,33 +163,32 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   letter-spacing: -.02em;
 }
 .catalog-note { margin: 0 0 6px; color: var(--text-c-1); font-size: 14px; }
-.preference-tools {
-  margin-top: 27px;
-  padding-top: 25px;
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-}
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .preference-groups > section + section {
     padding-top: 20px;
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
-  .preference-tools { margin-top: 22px; padding-top: 20px; }
 }
 </style>
 
 <style>
-.preference-tools .preference-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 1.25rem; min-height: 44px; padding: 6px 0; }
-.preference-tools .preference-row > .preference-actions { justify-self: end; }
-@media (max-width: 600px) {
-  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); padding: 10px 0; }
-  .preference-tools .preference-row > .preference-actions { justify-self: start; }
+.preference-tools .preference-row {
+  display: grid;
+  grid-template-columns: var(--preference-columns);
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
 }
-.preference-tools h3 { margin: 0; font-size: .9375rem; font-weight: 550; }
-.preference-tools .preference-note { color: var(--text-c-1); font-size: 14px; margin: 2px 0 0; }
+@container (max-width: 21rem) {
+  .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
+}
+.preference-tools h3 { margin: 0; font: inherit; }
+.preference-tools .preference-note { color: var(--text-c-1); font-size: 13px; margin: 2px 0 0; }
 .preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .preference-tools button { font: inherit; font-size: 14px; color: inherit; }
-.preference-tools button { border: 1px solid var(--control-border-c); border-radius: 7px; background: transparent; padding: 7px 12px; cursor: pointer; }
+.preference-tools button { flex: 1 1 auto; min-height: 36px; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }
 .preference-tools button:hover:enabled { background: var(--control-hover-c); }
+@media (pointer: coarse) { .preference-tools button { min-height: 44px; } }
 .preference-tools button:disabled { opacity: .5; cursor: default; }
 </style>
