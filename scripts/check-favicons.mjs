@@ -62,3 +62,13 @@ for (const [path, svg] of sheets) {
 }
 
 console.log(`Bundled icons verified for ${hosts.size} preset hosts.`)
+
+const deployment = process.argv[2]
+if (deployment) {
+  const retired = await fetch(new URL('/favicon.png', deployment), { redirect: 'manual' })
+  assert.equal(retired.status, 410, 'The deployed /favicon.png must return 410 Gone.')
+
+  const current = await fetch(new URL('/svg/favicon.svg', deployment), { redirect: 'manual' })
+  assert.equal(current.status, 200)
+  assert.match(current.headers.get('content-type') ?? '', /^image\/svg\+xml\b/)
+}
