@@ -56,7 +56,7 @@ onBeforeRouteUpdate(async (to, from) => {
 </script>
 
 <template>
-  <main class="mobile-doc home-page">
+  <main class="page-content home-page">
     <MainHeader />
     <nav
       v-if="settingStore.isSetting"
@@ -95,22 +95,15 @@ onBeforeRouteUpdate(async (to, from) => {
       <SiteContainer />
     </div>
     <DailyBookmark v-if="!settingStore.isSetting" />
-    <footer v-if="!settingStore.isSetting" class="legal-links">
-      <a :href="t('/zh/privacy.html', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
-    </footer>
   </main>
 </template>
 
 <style scoped>
 .home-page {
   min-width: 0;
-  padding: 26px 20px;
   border-radius: 18px;
   background: var(--main-bg-c);
 }
-
-.legal-links { display: flex; justify-content: center; gap: 1rem; margin-top: 1.25rem; font-size: .8125rem; color: var(--text-c-1); }
-.legal-links a { text-decoration: underline; text-underline-offset: .2em; }
 
 .start-tools {
   margin: 20px auto 28px;
@@ -153,10 +146,6 @@ onBeforeRouteUpdate(async (to, from) => {
   .settings-nav {
     flex-wrap: wrap;
     gap: 4px 14px;
-  }
-
-  .home-page {
-    padding: 13px 12px 24px;
   }
 
   .start-tools {

@@ -14,6 +14,11 @@ export default defineConfig({
       { find: /^vue$/, replacement: 'vue/dist/vue.runtime.esm-bundler.js' },
     ],
   },
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'privacy.html', 'terms.html', 'zh/privacy.html', 'zh/terms.html'],
+    },
+  },
   server: localServer,
   preview: localServer,
 })

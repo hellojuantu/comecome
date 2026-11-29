@@ -27,7 +27,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <header class="home-header">
+  <header class="page-header">
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
@@ -60,16 +60,6 @@ const status = computed(() => {
 </template>
 
 <style scoped>
-.home-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: min(100%, 1050px);
-  margin: 0 auto 20px;
-}
-
-.brand-link { margin-inline-end: auto; }
-
 .backup-status {
   position: relative;
   margin-inline-end: 6px;
@@ -85,7 +75,6 @@ const status = computed(() => {
   background-color: currentColor;
 }
 
-.brand-link,
 .backup-status,
 .settings-link {
   display: grid;

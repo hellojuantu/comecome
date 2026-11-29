@@ -1,0 +1,42 @@
+@import './page-layout.css';
+
+:root {
+  color-scheme: light dark;
+  font: 100%/1.65 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #374151;
+  background: #f3f4f6;
+  --muted: #606060;
+}
+
+main {
+  max-width: 46rem;
+  margin: 2.5rem auto 4rem;
+  overflow-wrap: anywhere;
+}
+
+nav { display: flex; align-items: center; gap: .5rem; }
+nav a, nav span {
+  display: grid;
+  box-sizing: border-box;
+  width: 4.5rem;
+  height: 38px;
+  place-items: center;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 550;
+  line-height: 1;
+  text-decoration: none;
+}
+nav a:hover { color: inherit; }
+nav [aria-current] { color: inherit; border-bottom-color: currentColor; }
+a { color: inherit; text-underline-offset: .2em; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+h1, h2 { line-height: 1.25; text-wrap: balance; }
+h1 { margin: 0 0 .5rem; font-size: clamp(1.75rem, 4vw, 2.4rem); }
+h2 { margin: 1.8rem 0 .4rem; font-size: 1.2rem; }
+p { margin: .55rem 0; }
+small { color: var(--muted); }
+@media (prefers-color-scheme: dark) {
+  :root { color: #e1e1e1; background: #1e1e20; --muted: #c1c1c1; }
+}

@@ -1,0 +1,39 @@
+.page-frame {
+  box-sizing: border-box;
+  width: 92%;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.page-content { padding: 26px 20px; }
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 1050px);
+  margin: 0 auto 20px;
+}
+
+.brand-link {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin-inline-end: auto;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.brand-link img { display: block; }
+
+@media (min-width: 1024px) {
+  .page-frame { width: 1240px; }
+}
+
+@media (max-width: 700px) {
+  .page-content { padding: 13px 12px 24px; }
+}
+
+@media (max-width: 640px) {
+  .page-frame { width: 100%; }
+}

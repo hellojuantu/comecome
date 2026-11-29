@@ -1,5 +1,5 @@
 <template>
-  <div lg="w-1240" mx-auto max-w-full w-92p class="mobile-container">
+  <div class="page-frame">
     <slot />
   </div>
 </template>

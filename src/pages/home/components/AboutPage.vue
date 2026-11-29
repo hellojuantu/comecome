@@ -9,8 +9,8 @@ const { t } = useSettingStore()
     <h2 id="about-title">
       C2Tab
     </h2>
-    <p>{{ t('少一点干扰，多一点专注。', 'Less noise. More focus.') }}</p>
-    <p>{{ t('为 AI 时代设计的极简起始页。', 'A minimal start page for the AI era.') }}</p>
+    <p>{{ t('C2Tab 是开源起始页，可以搜索网站、整理书签。', 'C2Tab is an open-source start page for searching the web and organizing bookmarks.') }}</p>
+    <p>{{ t('书签默认保存在当前浏览器。连接 Google Drive 后，C2Tab 可以在自己的应用文件夹里备份和恢复书签及设置。', 'Bookmarks stay in this browser by default. Connecting Google Drive lets C2Tab back up and restore bookmarks and preferences in its own app folder.') }}</p>
     <div class="about-links">
       <a href="https://github.com/hellojuantu/c2tab" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a :href="t('/zh/privacy.html', '/privacy.html')">{{ t('隐私政策', 'Privacy policy') }}</a>
