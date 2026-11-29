@@ -161,7 +161,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   gap: 24px clamp(32px, 6vw, 88px);
 }
 .preference-groups > section { min-width: 0; container-type: inline-size; }
-.ai-preferences { grid-column: 1; }
 .preferences :deep(h2) {
   margin: 0 0 10px;
   font-size: 16px;
