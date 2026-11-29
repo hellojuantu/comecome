@@ -8,10 +8,6 @@
   --muted: #606060;
 }
 
-.page-header {
-  box-shadow: 0 1px color-mix(in srgb, currentColor 16%, transparent);
-}
-
 main {
   width: min(100%, var(--page-content-max-width));
   margin: 2rem auto 4rem;
