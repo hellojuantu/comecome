@@ -7,8 +7,6 @@ export interface Settings {
   catalogSource: CatalogSource
   defaultProvider: Provider
   locale: Language | 'auto'
-  openInNewTab: boolean
-  showBanner: boolean
   theme: string
   iconStyle: string
   siteStyle: string

@@ -105,7 +105,7 @@ onBeforeRouteUpdate(async (to, from) => {
     <div v-else :aria-busy="siteStore.savingEdits" :inert="siteStore.savingEdits">
       <SiteContainer />
     </div>
-    <DailyBookmark v-if="!settingStore.isSetting && settingStore.settings.showBanner" />
+    <DailyBookmark v-if="!settingStore.isSetting" />
   </main>
 </template>
 

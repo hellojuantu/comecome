@@ -92,8 +92,6 @@ const defaults: Settings = {
   catalogSource: 'global',
   locale: 'auto',
   defaultProvider: 'chatgpt',
-  openInNewTab: false,
-  showBanner: true,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,7 +120,5 @@ export function normalizeSettings(raw?: unknown): Settings {
     catalogSource: findChoice(catalogSourceChoices, raw.catalogSource)?.value ?? defaults.catalogSource,
     defaultProvider: providers.find(provider => provider === raw.defaultProvider) ?? defaults.defaultProvider,
     locale: findChoice(languageChoices, raw.locale)?.value ?? defaults.locale,
-    openInNewTab: typeof raw.openInNewTab === 'boolean' ? raw.openInNewTab : defaults.openInNewTab,
-    showBanner: typeof raw.showBanner === 'boolean' ? raw.showBanner : defaults.showBanner,
   }
 }

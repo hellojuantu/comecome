@@ -170,10 +170,7 @@ function dismiss() {
 function open(url: string) {
   dismiss()
   input.value?.blur()
-  if (settings.settings.openInNewTab)
-    window.open(url, '_blank', 'noopener,noreferrer')
-  else
-    window.location.assign(url)
+  window.location.assign(url)
 }
 
 function choose(option: Option) {

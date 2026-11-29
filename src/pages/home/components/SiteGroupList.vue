@@ -94,7 +94,7 @@ watch(() => siteStore.cateIndex, () => {
                     :class="{ 'site--setting': settingStore.isEditingBookmarks }"
                     :type="settingStore.isEditingBookmarks ? 'button' : undefined"
                     :href="settingStore.isEditingBookmarks ? undefined : bookmarkHref(site.url)"
-                    :target="settingStore.isEditingBookmarks ? undefined : settingStore.settings.openInNewTab ? '_blank' : '_self'"
+                    :target="settingStore.isEditingBookmarks ? undefined : '_self'"
                     :rel="settingStore.isEditingBookmarks ? undefined : 'noopener noreferrer'"
                     :title="bookmarkLabel(site)"
                     @click="handleSiteClick(i, index)"

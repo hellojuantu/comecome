@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { startTestServer } from '../support/http-server.mjs'
-import { failNextStorageWrite, readBrowserState } from './support/browser-state.mjs'
+import { failNextStorageWrite, readBrowserState, writeBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
@@ -45,23 +45,25 @@ test('X is first in the international Social group', async ({ page }) => {
   await expect(social.getByRole('link', { name: 'LinkedIn', exact: true })).toHaveCount(0)
 })
 
-test('the home banner starts enabled and links follow the saved tab preference', async ({ page }) => {
+test('the home banner always shows and links open in the current tab', async ({ page, context }) => {
   await page.goto('/')
+  await writeBrowserState(page, { settings: JSON.stringify({ showBanner: false, openInNewTab: true }) })
+  await page.reload()
   const bookmark = page.getByRole('link', { name: 'X', exact: true })
   const banner = page.locator('.daily-bookmark')
+  await expect(banner).toBeVisible()
   await expect(bookmark).toHaveAttribute('target', '_self')
   await expect(banner).toHaveAttribute('target', '_self')
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(page.getByRole('switch', { name: 'Show the home banner' })).toBeChecked()
-  const newTab = page.getByRole('switch', { name: 'Open links in a new tab' })
-  await expect(newTab).not.toBeChecked()
-  await newTab.check()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(bookmark).toHaveAttribute('target', '_blank')
-  await page.reload()
-  await expect(bookmark).toHaveAttribute('target', '_blank')
-  await expect(banner).toHaveAttribute('target', '_blank')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByText('Show the home banner', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Open links in a new tab', { exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await page.route('https://x.com/', route => route.fulfill({ contentType: 'text/html', body: '<title>X</title>' }))
+  await bookmark.click()
+  await expect(page).toHaveURL('https://x.com/')
+  expect(context.pages()).toEqual([page])
 })
 
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
@@ -71,14 +73,14 @@ test('preferences and bookmarks use the same save and cancel controls', async ({
   const save = actions.getByRole('button', { name: 'Save', exact: true })
   await expect(save).toBeInViewport({ ratio: 1 })
   const preferenceActions = await actions.boundingBox()
-  const openInNewTab = page.getByRole('switch', { name: 'Open links in a new tab' })
-  await expect(openInNewTab).not.toBeChecked()
-  await openInNewTab.check()
+  const appearance = page.getByRole('combobox', { name: 'Appearance', exact: true })
+  await expect(appearance).toHaveValue('auto')
+  await appearance.selectOption('dark')
   await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
   await expect(page).toHaveURL('/')
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(openInNewTab).not.toBeChecked()
+  await expect(appearance).toHaveValue('auto')
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
   await expect(save).toBeInViewport({ ratio: 1 })
   expect(await actions.boundingBox()).toEqual(preferenceActions)
@@ -526,7 +528,7 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
 
   await page.goto('/setting')
   page.once('dialog', dialog => dialog.accept())
-  await importBackup(page, { version: 2, data: catalog, settings: { catalogSource: 'custom', openInNewTab: false } })
+  await importBackup(page, { version: 2, data: catalog, settings: { catalogSource: 'custom' } })
   await expect(page.getByRole('status')).toHaveText('Backup restored.')
 
   await page.goto('/')

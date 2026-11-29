@@ -98,14 +98,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
         <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
-        <label class="switch-row">
-          <span>{{ t('显示首页横幅', 'Show the home banner') }}</span>
-          <input v-model="draft.showBanner" type="checkbox" role="switch">
-        </label>
-        <label class="switch-row">
-          <span>{{ t('在新标签页打开链接', 'Open links in a new tab') }}</span>
-          <input v-model="draft.openInNewTab" type="checkbox" role="switch">
-        </label>
       </section>
     </div>
 
@@ -174,38 +166,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   padding-top: 25px;
   border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
-.switch-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.switch-row input {
-  flex: none;
-  appearance: none;
-  position: relative;
-  width: 34px;
-  height: 20px;
-  margin: 0;
-  background: color-mix(in srgb, var(--text-c) 35%, var(--main-bg-c));
-  border-radius: 12px;
-  cursor: pointer;
-}
-.switch-row input::before {
-  content: '';
-  position: absolute;
-  inset: 3px auto auto 3px;
-  width: 14px;
-  height: 14px;
-  background: var(--main-bg-c);
-  border-radius: 50%;
-}
-.switch-row input:checked { background: var(--text-c); }
-.switch-row input:checked::before { left: 17px; }
-.switch-row:has(input:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
-
 @media (max-width: 720px) {
   .preference-groups { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .preference-groups > section + section {
@@ -213,9 +173,5 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   }
   .preference-backup { margin-top: 22px; padding-top: 20px; }
-}
-@media (forced-colors: active) {
-  .switch-row input { appearance: auto; }
-  .switch-row input::before { display: none; }
 }
 </style>

@@ -25,7 +25,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
     v-if="feature"
     class="daily-bookmark"
     :href="feature.bookmark.url"
-    :target="settingStore.settings.openInNewTab ? '_blank' : '_self'"
+    target="_self"
     rel="noopener noreferrer"
   >
     <img :src="feature.image" alt="" width="1440" height="480" loading="lazy" decoding="async">

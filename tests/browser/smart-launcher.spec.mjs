@@ -7,7 +7,7 @@ const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|cha
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
   await page.goto('/')
   await writeBrowserState(page, {
-    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', openInNewTab: false, ...preferences }),
+    settings: JSON.stringify({ locale: 'en', catalogSource: 'custom', ...preferences }),
     catalog: JSON.stringify([{
       id: 1,
       name: 'Work',
@@ -46,7 +46,7 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
 
 test('the left selector starts on ChatGPT and empty Enter opens the selected home page', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const { input, picker, outbound, clipboard } = await launch({ page, context }, { openInNewTab: true })
+  const { input, picker, outbound, clipboard } = await launch({ page, context })
   await expect(picker).toHaveAccessibleName('Destination')
   await expect(picker).toHaveValue('chatgpt')
   await expect(picker.locator('option')).toHaveText(['ChatGPT', 'Claude', 'Perplexity', 'Google'])
@@ -64,13 +64,10 @@ test('the left selector starts on ChatGPT and empty Enter opens the selected hom
   expect((await icon.screenshot()).equals(chatgptIcon)).toBe(false)
   await expect(input).toHaveAccessibleName('Ask Claude')
   expect(outbound).toEqual([])
-  const popup = page.waitForEvent('popup')
   await input.press('Enter')
-  await expect(await popup).toHaveURL('https://claude.ai/')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL('https://claude.ai/')
+  expect(context.pages()).toEqual([page])
   expect(clipboard).toEqual([])
-  await page.reload()
-  await expect(picker).toHaveValue('chatgpt')
 })
 
 test('Preferences saves the default destination and a homepage switch lasts for one visit', async ({ page }) => {
@@ -365,13 +362,12 @@ test('natural bookmark queries search the saved catalog privately', async ({ pag
   expect(outbound).toEqual([])
 })
 
-test('the submit button opens a new tab with the question when new tabs are enabled', async ({ page, context }) => {
+test('the submit button sends the question in the current tab', async ({ page, context }) => {
   const { input } = await launch({ page, context }, { openInNewTab: true })
   await input.fill('lunch ideas')
-  const popup = page.waitForEvent('popup')
   await page.getByRole('button', { name: 'Ask ChatGPT', exact: true }).click()
-  await expect(await popup).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'lunch ideas')
+  expect(context.pages()).toEqual([page])
 })
 
 test('the body / shortcut opens the local action menu; Enter selects the highlighted action', async ({ page, context }) => {

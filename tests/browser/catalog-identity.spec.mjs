@@ -22,7 +22,7 @@ function category(id, name, siteIds) {
 }
 
 const catalog = [category(20, 'Personal', [1, 2, 2, 3]), category(21, 'Work', [3, 2, 2, 1])]
-const settings = { catalogSource: 'custom', showBanner: false }
+const settings = { catalogSource: 'custom' }
 
 async function checkCategorySwitches(page) {
   const nav = page.getByRole('navigation', { name: 'Bookmark categories' })

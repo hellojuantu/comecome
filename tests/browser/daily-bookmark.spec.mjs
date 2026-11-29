@@ -17,12 +17,12 @@ test('the daily bookmark and image rotate at local midnight with a custom catalo
   await page.goto('/')
   await writeBrowserState(page, {
     catalog: JSON.stringify(custom),
-    settings: JSON.stringify({ catalogSource: 'custom', openInNewTab: false }),
+    settings: JSON.stringify({ catalogSource: 'custom' }),
   })
   await page.reload()
   const banner = page.getByRole('link', { name: /Daily bookmark/ })
   await expect(banner).toHaveAttribute('href', 'https://ocw.mit.edu/')
-  await expect(banner).toHaveAttribute('target', '_self')
+  await expect(banner).not.toHaveAttribute('target', '_blank')
   await expect(banner.locator('img')).toHaveAttribute('src', '/img/daily-coast.jpg')
   await expect(page.getByRole('link', { name: '我的收藏', exact: true })).toBeVisible()
 
