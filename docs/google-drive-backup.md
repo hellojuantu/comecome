@@ -1,14 +1,14 @@
 # Google Drive sync
 
-Choose **Preferences → Sync and backups → Connect Google Drive** on each device and select the same Google account. C2Tab syncs custom bookmarks and preferences through one JSON file in its private Drive app folder. The file also stores a random write marker for each device that has saved changes. C2Tab uses these markers to recognize a completed upload if its response is lost. The browser sends changes directly to Google. Changes and deletions from a connected device can reach your other devices.
+In **Preferences → Sync and backups**, choose **Connect** beside **Google Drive sync** on each device and select the same Google account. C2Tab syncs custom bookmarks and preferences through one JSON file in its private Drive app folder. The file also stores a random write marker for each device that has saved changes. C2Tab uses these markers to recognize a completed upload if its response is lost. The browser sends changes directly to Google. Changes and deletions from a connected device can reach your other devices.
 
 C2Tab merges ordinary edits automatically. Moving a bookmark on one device and renaming it on another keeps both changes. When two devices change the same field to different values, C2Tab keeps the saved Drive value. A deletion takes effect when the other copy is unchanged. Editing a bookmark on one device while deleting it on another preserves the edit.
 
-If the linked Drive file disappears or a different file takes its place, C2Tab pauses sync and keeps the bookmarks and preferences on this device. Open **Sync paused** on the homepage or visit Preferences. Choose **Reconnect Google Drive** to merge with the new file or recreate a missing file from this device.
+If the linked Drive file disappears or a different file takes its place, C2Tab pauses sync and keeps the bookmarks and preferences on this device. Choose **Reconnect** beside **Google Drive sync** in Preferences to merge with the new file or recreate a missing file from this device. You can also reconnect from **Sync paused** on the homepage.
 
-On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Select the sync status beside Settings to see the last cloud update. If Google requires your authorization again, choose **Reconnect Google Drive**.
+On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Select the sync status beside Settings to see the last cloud update. If Google requires your authorization again, choose **Reconnect** in Preferences.
 
-Disconnecting in Preferences stops sync in this browser. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
+Choose **Disconnect** in Preferences to stop sync in this browser. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
 
 ## Configure a Cloudflare Pages deployment
 

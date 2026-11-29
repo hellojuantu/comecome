@@ -31,11 +31,13 @@ const connectLabel = computed(() => {
   if (drive.phase === 'connecting')
     return t('正在连接…', 'Connecting…')
   if (drive.phase === 'reconnect')
-    return t('重新连接 Google Drive', 'Reconnect Google Drive')
+    return t('重新连接', 'Reconnect')
   if (settings.driveUsed)
-    return t('继续 Google Drive 同步', 'Resume Google Drive sync')
-  return t('连接 Google Drive', 'Connect Google Drive')
+    return t('继续同步', 'Resume sync')
+  return t('连接', 'Connect')
 })
+
+const problemTitle = computed(() => drive.problem && t(...driveProblems[drive.problem]))
 
 const syncStatus = computed(() => {
   if (drive.phase !== 'connected')
@@ -47,36 +49,36 @@ const syncStatus = computed(() => {
 </script>
 
 <template>
-  <div class="preference-row">
-    <h3>
+  <div class="preference-row drive-row" role="group" aria-labelledby="drive-sync-label">
+    <h3 id="drive-sync-label">
       {{ t('Google Drive 同步', 'Google Drive sync') }}
     </h3>
     <div class="preference-actions">
       <button v-if="!driveConfigured" type="button" disabled :title="t(...driveProblems.config)">
-        {{ t('Google Drive 未配置', 'Google Drive unavailable') }}
+        {{ t('未配置', 'Unavailable') }}
       </button>
       <button
         v-else-if="drive.phase === 'disconnected' || drive.phase === 'connecting' || drive.phase === 'reconnect'"
-        type="button" :disabled="drive.phase === 'connecting'" @click="drive.connect()"
+        type="button" :disabled="drive.phase === 'connecting'" :title="problemTitle" @click="drive.connect()"
       >
         {{ connectLabel }}
       </button>
-      <button v-else-if="drive.phase === 'retry'" type="button" @click="drive.retry">
+      <button v-else-if="drive.phase === 'retry'" type="button" :title="problemTitle" @click="drive.retry">
         {{ t('重试同步', 'Retry sync') }}
       </button>
       <button
         v-if="drive.phase === 'connected' || drive.phase === 'saving' || drive.phase === 'retry' || (drive.phase === 'reconnect' && settings.driveUsed)"
         type="button" :disabled="drive.phase === 'saving'" :title="syncStatus" @click="drive.disconnect"
       >
-        {{ drive.phase === 'saving' ? t('正在同步…', 'Syncing…') : t('断开 Google Drive', 'Disconnect Google Drive') }}
+        {{ drive.phase === 'saving' ? t('正在同步…', 'Syncing…') : t('断开', 'Disconnect') }}
       </button>
     </div>
   </div>
-  <p v-if="drive.problem" role="status" class="drive-problem">
-    {{ t(...driveProblems[drive.problem]) }}
-  </p>
 </template>
 
 <style scoped>
-.drive-problem { color: var(--text-c-1); font-size: .875rem; }
+.drive-row .preference-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@container (max-width: 21rem) {
+  .preference-row.drive-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+}
 </style>

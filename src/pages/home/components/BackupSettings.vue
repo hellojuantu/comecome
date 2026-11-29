@@ -147,7 +147,6 @@ async function transfer(action: 'save' | 'load') {
     </div>
     <details v-if="settingStore.showLegacyWebDav">
       <summary>{{ t('加密云备份 · WebDAV', 'Encrypted cloud backup · WebDAV') }}</summary>
-      <p>{{ t('在浏览器中加密。恢复时使用同一文件地址和口令。', 'Encrypted in your browser. Use the same URL and passphrase to restore.') }}</p>
       <fieldset :disabled="pending" class="cloud-fields">
         <label class="wide">
           {{ t('WebDAV 文件地址', 'WebDAV file URL') }}
@@ -185,7 +184,7 @@ async function transfer(action: 'save' | 'load') {
 .backup { color: var(--text-c); min-width: 0; }
 details { max-width: 40rem; margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; width: fit-content; }
-details p, .status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }
+.status { margin: 12px 0; color: var(--text-c-1); font-size: 14px; line-height: 1.5; }
 .cloud-fields { margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
 .cloud-fields label { display: grid; gap: 5px; }
 .cloud-fields .wide { grid-column: 1 / -1; }
