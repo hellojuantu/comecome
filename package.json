@@ -16,7 +16,9 @@
     "check:companion": "node --test companion/companion.test.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "prepare": "husky install"
+    "prepare": "husky install",
+    "check:screenshots": "sh scripts/readme-screenshots.sh check",
+    "screenshots:update": "sh scripts/readme-screenshots.sh update"
   },
   "dependencies": {
     "@vueuse/core": "^10.0.2",

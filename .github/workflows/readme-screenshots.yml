@@ -1,0 +1,33 @@
+name: README screenshots
+
+on:
+  push:
+    paths: &capture-inputs
+      - README.md
+      - 'src/**'
+      - 'public/**'
+      - index.html
+      - .env.production
+      - 'package*.json'
+      - uno.config.ts
+      - vite.config.ts
+      - 'scripts/readme-screenshots.*'
+      - tests/support/http-server.mjs
+      - tests/browser/support/browser-state.mjs
+      - tests/browser/support/google-drive.mjs
+      - 'companion/**'
+      - .github/workflows/readme-screenshots.yml
+  pull_request:
+    paths: *capture-inputs
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:screenshots

@@ -8,3 +8,4 @@
 | Use `AppSelect.vue` for dropdowns. Keep the native touch target and keyboard focus treatment. | `npm run check:architecture` checks dropdown ownership. `npm run check:browser` verifies touch sizing, focus, and keyboard operation. |
 | Keep the home banner, current-tab navigation, and plain-text Google autocomplete fixed. | `npm run check:architecture` checks the normalized preferences. `npm run check:browser` exercises the behavior with old settings values and checks the Preferences screen. |
 | Clear lint warnings. Keep native destructive confirmations in `src/utils/confirm-user-action.ts`. | `npm run lint` fails on warnings in the worktree and in CI. ESLint's `no-alert` rule flags direct calls elsewhere. |
+| Keep screenshots embedded in the README current with the rendered UI. Regenerate them with `npm run screenshots:update`. | `npm run check:screenshots` renders the documented pages in pinned Chromium and compares the resulting images in CI. |
