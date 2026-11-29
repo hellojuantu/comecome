@@ -55,6 +55,14 @@ async function openRecoveryAction(page, status = 'Sync paused') {
   return details.getByRole('button', { name: action, exact: true })
 }
 
+async function pauseFromHome(page) {
+  await driveButton(page, 'Synced').click()
+  const details = page.getByRole('group', { name: 'Google Drive', exact: true })
+  await expect(details.getByRole('button')).toHaveText(['Pause syncing'])
+  await details.getByRole('button', { name: 'Pause syncing' }).click()
+  await expect(details.getByRole('button')).toHaveText(['Resume syncing'])
+}
+
 async function recoverFromSettings(page, status = 'Sync paused') {
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await (await openRecoveryAction(page, status)).click()
@@ -248,6 +256,40 @@ test('an acknowledged upload without a modification date stays synced until Driv
   drive.modifiedDate = '2026-04-22T10:11:12.000Z'
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(details.locator('time')).toHaveAttribute('datetime', drive.modifiedDate)
+})
+
+test('popup authorization is reused while valid and renewed only in the tab requesting it', async ({ page, context, driveOrigin }) => {
+  await stubDrive(context)
+  const start = new Date('2030-01-02T12:00:00Z')
+  await page.clock.setFixedTime(start)
+  await createBackup(page, driveOrigin)
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+  const peer = await context.newPage()
+  await peer.goto(driveOrigin)
+  await (await openRecoveryAction(peer)).click()
+  await expect(driveButton(peer, 'Synced')).toBeVisible()
+
+  for (const tab of [page, peer])
+    await tab.evaluate(() => { window.driveConsent = null })
+  await pauseFromHome(page)
+  await expect(driveButton(peer, 'Sync paused')).toBeVisible()
+  await driveButton(page, 'Resume syncing').click()
+  await expect(driveButton(page, 'Synced')).toBeVisible()
+  await expect(driveButton(peer, 'Synced')).toBeVisible()
+  for (const tab of [page, peer])
+    expect(await tab.evaluate(() => window.driveConsent)).toBeNull()
+
+  await pauseFromHome(peer)
+  await expect(driveButton(page, 'Sync paused')).toBeVisible()
+  await page.clock.setFixedTime(new Date(start.getTime() + 4000000))
+  await driveButton(peer, 'Resume syncing').click()
+  await expect(driveButton(peer, 'Synced')).toBeVisible()
+  expect(await peer.evaluate(() => window.driveConsent)).toMatchObject({ clientId })
+  await expect(driveButton(page, 'Sync paused')).toBeVisible()
+  expect(await page.evaluate(() => window.driveConsent)).toBeNull()
+  await (await openRecoveryAction(page)).click()
+  await expect(driveButton(page, 'Synced')).toBeVisible()
+  expect(await page.evaluate(() => window.driveConsent)).toMatchObject({ clientId })
 })
 
 test('Drive distinguishes a live session, a returning browser and an explicit disconnect', async ({ page, context, driveOrigin }) => {
@@ -557,14 +599,6 @@ persistentTest.describe('persistent Drive backup', () => {
       return route.fulfill({ status: 204 })
     })
     return device
-  }
-
-  async function pauseFromHome(page) {
-    await driveButton(page, 'Synced').click()
-    const details = page.getByRole('group', { name: 'Google Drive', exact: true })
-    await expect(details.getByRole('button')).toHaveText(['Pause syncing'])
-    await details.getByRole('button', { name: 'Pause syncing' }).click()
-    await expect(details.getByRole('button')).toHaveText(['Resume syncing'])
   }
 
   persistentTest('manual pause survives a reload and a second tab, then merges offline bookmarks with a cloud deletion', async ({ page, context, driveOrigin }) => {

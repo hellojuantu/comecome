@@ -18,7 +18,7 @@ interface GoogleIdentity {
     client_id: string
     scope: string
     include_granted_scopes: boolean
-    callback: (result: { access_token?: string; error?: string }) => void
+    callback: (result: { access_token?: string; expires_in?: string; error?: string }) => void
     error_callback: () => void
   }) => { requestAccessToken: () => void } } }
 }
@@ -58,12 +58,18 @@ export interface DriveToken {
   expiresAt: number
 }
 
+function driveToken(value: unknown, seconds: unknown): DriveToken | undefined {
+  if (typeof value === 'string' && value && typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0)
+    return { value, expiresAt: Date.now() + seconds * 1000 }
+}
+
 export async function refreshDriveToken(): Promise<DriveToken> {
   const response = await sessionRequest('token')
   const data = await response.json()
-  if (typeof data.access_token !== 'string' || !data.access_token || typeof data.expires_in !== 'number' || data.expires_in <= 0)
+  const token = driveToken(data.access_token, data.expires_in)
+  if (!token)
     throw new DriveError('invalid')
-  return { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
+  return token
 }
 
 async function sessionRequest(action: 'token' | 'disconnect') {
@@ -119,7 +125,13 @@ export async function authorizeDrive(): Promise<DriveToken> {
       client_id: clientId,
       scope,
       include_granted_scopes: false,
-      callback: result => (result.access_token && !result.error) ? resolve({ value: result.access_token, expiresAt: Infinity }) : reject(new DriveError('auth')),
+      callback(result) {
+        const token = driveToken(result.access_token, Number(result.expires_in))
+        if (!result.error && token)
+          resolve(token)
+        else
+          reject(new DriveError('auth'))
+      },
       error_callback: () => reject(new DriveError('auth')),
     })
     client.requestAccessToken()

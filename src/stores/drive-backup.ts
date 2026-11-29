@@ -240,6 +240,9 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       return sync(true)
     if (phase.value === 'connecting')
       return
+    const cached = tokenIsCurrent(pausedToken) ? pausedToken : undefined
+    if (mode === 'automatic' && !offlineDrive && !cached)
+      return
     const intent = mode === 'callback' ? redirectIntent : saved.driveIntent
     redirectIntent = null
     if (!intent || (mode === 'callback' && intent !== saved.driveIntent))
@@ -248,9 +251,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     phase.value = 'connecting'
     problem.value = undefined
     try {
-      const token = tokenIsCurrent(pausedToken)
-        ? pausedToken
-        : offlineDrive ? await refreshDriveToken() : await authorizeDrive()
+      const token = cached ?? await (offlineDrive ? refreshDriveToken() : authorizeDrive())
       if (generation !== attempt)
         return
       const enabled = mode === 'automatic'
@@ -345,8 +346,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
       }
       else if (phase.value === 'paused') {
         phase.value = 'disconnected'
-        if (pausedToken || offlineDrive)
-          void connect('automatic')
+        void connect('automatic')
       }
       else if (problem.value === 'file-changed') {
         clearSession()
