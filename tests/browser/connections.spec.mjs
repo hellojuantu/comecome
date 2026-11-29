@@ -81,7 +81,10 @@ test('sharing and applying an agent catalog each require an action', async ({ pa
     expect(await savedCatalog(page)).toEqual(agentCatalog)
   }
   finally {
-    await new Promise(resolve => server.close(resolve))
+    await new Promise((resolve) => {
+      server.close(resolve)
+      server.closeAllConnections()
+    })
     await rm(dir, { recursive: true, force: true })
   }
 })
