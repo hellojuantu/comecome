@@ -6,3 +6,5 @@
 | Decode model suggestion text and tags with `src/domain/model-bookmark.ts` in both the companion and the browser. | `npm run check:browser` compares both decoders at the exact limits and above them. |
 | Start temporary HTTP servers with `tests/support/http-server.mjs`. | `npm run lint` checks server imports. `npm run check:companion` verifies shutdown with a live connection. |
 | Use `AppSelect.vue` for dropdowns. Keep the native touch target and keyboard focus treatment. | `npm run check:architecture` checks dropdown ownership. `npm run check:browser` verifies touch sizing, focus, and keyboard operation. |
+| Keep the home banner, current-tab navigation, and plain-text Google autocomplete fixed. | `npm run check:architecture` checks the normalized preferences. `npm run check:browser` exercises the behavior with old settings values and checks the Preferences screen. |
+| Clear lint warnings. Keep native destructive confirmations in `src/utils/confirm-user-action.ts`. | `npm run lint` fails on warnings in the worktree and in CI. ESLint's `no-alert` rule flags direct calls elsewhere. |

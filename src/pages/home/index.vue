@@ -14,6 +14,7 @@ import './components/toolkit.css'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
+import { confirmUserAction } from '@/utils/confirm-user-action'
 
 defineOptions({ name: 'HomePage' })
 
@@ -52,7 +53,7 @@ const settingsSubpage = computed(() => {
 
 onBeforeRouteUpdate(async (to, from) => {
   if (to.name === 'bookmark-import' && from.name === 'edit-bookmarks' && siteStore.hasUnsavedEdits()
-    && !window.confirm(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?')))
+    && !confirmUserAction(t('放弃尚未保存的书签修改？', 'Discard your unsaved bookmark edits?')))
     return false
   if (to.name !== from.name && ['setting', 'edit-bookmarks', 'bookmark-import'].includes(String(to.name))) {
     try {

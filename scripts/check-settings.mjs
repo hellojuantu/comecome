@@ -26,7 +26,11 @@ assert.equal(updated.locale, 'en')
 assert.equal(updated.catalogSource, 'custom')
 assert.equal(updated.iconStyle, 'Vivid')
 assert.deepEqual(normalizeSettings([]), factory)
-assert.deepEqual(normalizeSettings({ showBanner: false, openInNewTab: true }), factory)
+assert.deepEqual(
+  normalizeSettings({ showBanner: false, openInNewTab: true, googleAutocomplete: false }),
+  factory,
+  'Keep the home banner, link target, and Google autocomplete independent of normalizeSettings.',
+)
 
 for (const defaultProvider of providers)
   assert.equal(normalizeSettings({ defaultProvider }).defaultProvider, defaultProvider)

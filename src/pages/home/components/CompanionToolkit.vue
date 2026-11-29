@@ -10,6 +10,7 @@ import {
 import type { SharedCatalogSnapshot } from '@/types/companion'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
+import { confirmUserAction } from '@/utils/confirm-user-action'
 
 const settings = useSettingStore()
 const { t } = settings
@@ -69,7 +70,7 @@ function read() {
 function share() {
   return run(async () => {
     const snapshot = shared.value ?? await readSharedCatalog()
-    if (snapshot.catalog !== null && !window.confirm(t('用此浏览器的自定义目录替换已经共享的目录？', 'Replace the shared catalog with this browser’s custom catalog?')))
+    if (snapshot.catalog !== null && !confirmUserAction(t('用此浏览器的自定义目录替换已经共享的目录？', 'Replace the shared catalog with this browser’s custom catalog?')))
       return
     const { catalog } = await site.readSavedState()
     if (!catalog) {
@@ -83,7 +84,7 @@ function share() {
 
 async function apply() {
   const catalog = shared.value?.catalog
-  if (!catalog || !window.confirm(t('用预览中的书签替换此浏览器的自定义目录？', 'Replace this browser’s custom catalog with the bookmarks in the preview?')))
+  if (!catalog || !confirmUserAction(t('用预览中的书签替换此浏览器的自定义目录？', 'Replace this browser’s custom catalog with the bookmarks in the preview?')))
     return
 
   pending.value = true
@@ -104,7 +105,7 @@ async function apply() {
 
 function stopSharing() {
   const snapshot = shared.value
-  if (!snapshot?.catalog || !window.confirm(t('删除桥接服务上的共享副本？', 'Delete the copy stored by the local companion?')))
+  if (!snapshot?.catalog || !confirmUserAction(t('删除桥接服务上的共享副本？', 'Delete the copy stored by the local companion?')))
     return
 
   return run(async () => {

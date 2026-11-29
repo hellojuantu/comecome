@@ -3,6 +3,7 @@ import { parseLauncherQuery } from '../../src/domain/search-launcher.ts'
 import { writeBrowserState } from './support/browser-state.mjs'
 
 const hosts = /https:\/\/(?:www\.google\.com|github\.com|www\.perplexity\.ai|chatgpt\.com|claude\.ai|project\.example)\//
+const googleSuggestions = 'https://www.google.com/complete/search?'
 
 async function launch({ page, context }, preferences = {}, additionalSites = []) {
   await page.goto('/')
@@ -31,7 +32,10 @@ async function launch({ page, context }, preferences = {}, additionalSites = [])
   await context.route('**/*', async (route) => {
     const request = route.request()
     const url = request.url()
-    if (hosts.test(url) || (new URL(url).protocol === 'https:' && ['fetch', 'xhr', 'script'].includes(request.resourceType()))) {
+    if (url.startsWith(googleSuggestions)) {
+      await route.abort()
+    }
+    else if (hosts.test(url) || (new URL(url).protocol === 'https:' && ['fetch', 'xhr', 'script'].includes(request.resourceType()))) {
       outbound.push(url)
       await route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
     }
@@ -209,10 +213,11 @@ for (const locale of ['en', 'zh-CN']) {
     await expect(picker).toHaveAccessibleName(locale === 'en' ? 'Destination' : '目标平台')
     await expect(input).toHaveAccessibleName(locale === 'en' ? 'Ask ChatGPT' : '问 ChatGPT')
     const term = 'Plan dinner & compare C++ #1 中文'
-    await input.fill(term)
+    await Promise.all([
+      page.waitForRequest(`${googleSuggestions}*`),
+      input.fill(term),
+    ])
     await expect(page.getByRole('listbox')).toBeHidden()
-    // Give any debounced completion request time to reach the network.
-    await page.waitForTimeout(350)
     expect(outbound).toEqual([])
     await input.press('Enter')
     await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === term)
@@ -222,7 +227,8 @@ for (const locale of ['en', 'zh-CN']) {
 }
 
 test('Google receives a typed prefix without opening a matching built-in bookmark', async ({ page, context }) => {
-  await context.route('https://www.google.com/**', route => route.fulfill({ body: 'Google' }))
+  await context.route(`${googleSuggestions}*`, route => route.abort())
+  await context.route('https://www.google.com/search?*', route => route.fulfill({ body: 'Google' }))
   await page.goto('/')
   const search = page.getByRole('search')
   await search.getByRole('combobox', { name: 'Destination' }).selectOption('google')
