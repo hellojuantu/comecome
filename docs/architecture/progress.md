@@ -189,6 +189,7 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 ## WebDAV revision validation
 
 - Validate the server's ETag before asking to replace a backup. A single quoted strong tag is sent unchanged in `If-Match`. The browser test checks rejected headers and simulates a second device saving during confirmation so the outdated write receives HTTP 412 and preserves the newer file.
+- The Ubuntu WebKit release check reproduced a change to a non-ASCII ETag between reading the response and sending `If-Match`. Overwrites now require an ASCII-only strong tag. The same backup remains readable with a non-ASCII tag.
 
 ## Companion command entry points
 

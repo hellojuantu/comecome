@@ -414,17 +414,22 @@ webDavTest('WebDAV requires one strong revision tag before confirming a replacem
     }
     await dialog.accept()
   })
-  for (const tag of ['*', undefined, 'W/"rev"', 'rev', '"a", "b"', '"a b"']) {
+  for (const tag of ['*', undefined, 'W/"rev"', 'rev', '"a", "b"', '"a b"', '"\xE9"']) {
     dav.etag = tag
     await save.click()
     await expect(save).toBeEnabled()
-    await expect(status).toHaveText('The WebDAV service must expose a strong ETag to replace an existing backup.')
+    await expect(status).toHaveText('The WebDAV service must expose an ASCII-only strong ETag to replace an existing backup.')
     expect(confirmations).toEqual([])
     expect(dav.writes).toHaveLength(1)
     expect(dav.file).toEqual(initial)
   }
 
-  for (const tag of ['""', '"*"', '"a,b\\c"', '"\xE9"']) {
+  await page.getByRole('button', { name: 'Load from cloud' }).click()
+  await expect(status).toHaveText('Backup restored.')
+  expect(confirmations.splice(0)).toHaveLength(1)
+  expect(dav.writes).toHaveLength(1)
+
+  for (const tag of ['""', '"*"', '"a,b\\c"']) {
     dav.etag = tag
     await save.click()
     await expect(save).toBeEnabled()

@@ -2,8 +2,8 @@
 const tag = new TextEncoder().encode('C2Tab-v1\n')
 const saltLength = 16
 const ivLength = 12
-// RFC 9110 §8.8.3: opaque bytes inside one pair of double quotes.
-const strongEntityTag = /^"[\x21\x23-\x7E\x80-\xFF]*"$/
+// Browser HTTP stacks can change non-ASCII bytes before forwarding the tag.
+const asciiStrongEntityTag = /^"[\x21\x23-\x7E]*"$/
 
 export type CloudErrorCode = 'address' | 'crypto' | 'network' | 'auth' | 'missing' | 'conflict' | 'etag' | 'decrypt'
 export class CloudBackupError extends Error {
@@ -122,7 +122,7 @@ export async function saveCloudBackup(connection: CloudConnection, json: string,
   const headers = new Headers()
   if (existing) {
     await openFile(existing.body, connection.passphrase)
-    if (existing.etag === null || !strongEntityTag.test(existing.etag))
+    if (existing.etag === null || !asciiStrongEntityTag.test(existing.etag))
       throw new CloudBackupError('etag')
     if (!confirmReplace())
       return false

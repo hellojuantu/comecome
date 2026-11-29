@@ -83,7 +83,7 @@ const errors: Record<CloudErrorCode, [string, string]> = {
   auth: ['WebDAV 拒绝访问，请检查账号和应用密码。', 'WebDAV denied access. Check the account and app password.'],
   missing: ['未找到云端文件或其父目录。', 'The backup file or its parent folder was not found.'],
   conflict: ['云端文件已更改，请重新读取后再保存。', 'The remote file changed. Load it before saving again.'],
-  etag: ['覆盖已有备份需要 WebDAV 返回并公开强 ETag。', 'The WebDAV service must expose a strong ETag to replace an existing backup.'],
+  etag: ['覆盖已有备份需要 WebDAV 返回并公开仅含 ASCII 字符的强 ETag。', 'The WebDAV service must expose an ASCII-only strong ETag to replace an existing backup.'],
   decrypt: ['无法解密，请检查文件地址和加密口令。', 'Unable to decrypt. Check the file URL and the encryption passphrase.'],
 }
 
