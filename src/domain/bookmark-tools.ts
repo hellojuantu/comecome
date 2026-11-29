@@ -24,16 +24,17 @@ export class BookmarkToolError extends Error {
 
 const textSchema = { type: 'string', minLength: 1, maxLength: 512 }
 const nameSchema = { ...textSchema, maxLength: 128 }
+const urlSchema = { ...textSchema, maxLength: 8192 }
 const destinationProperties = { categoryName: nameSchema, groupName: nameSchema, revision: textSchema }
 
-export function inputSchema(properties: Record<string, object>) {
+function inputSchema<T extends Record<string, object>>(properties: T) {
   return { type: 'object', properties, required: Object.keys(properties), additionalProperties: false }
 }
 
 export const bookmarkToolSchemas = {
   list: inputSchema({}),
   search: inputSchema({ query: textSchema }),
-  add: inputSchema({ ...destinationProperties, title: textSchema, url: { ...textSchema, maxLength: 8192 } }),
+  add: inputSchema({ ...destinationProperties, title: textSchema, url: urlSchema }),
   organize: inputSchema({
     ...destinationProperties,
     positions: {
@@ -58,27 +59,27 @@ export function readFields(input: unknown, required: string[]): Record<string, u
   return fields
 }
 
-function readText(value: unknown, maxLength = 512): string {
-  if (typeof value !== 'string' || !value.trim() || value.length > maxLength)
+function readText(value: unknown, schema = textSchema): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > schema.maxLength)
     throw new BookmarkToolError('invalid-input', 'Expected non-empty text within the field length limit.')
   return value.trim()
 }
 
 function readDestination(input: Record<string, unknown>): Destination {
   return {
-    categoryName: readText(input.categoryName, 128),
-    groupName: readText(input.groupName, 128),
+    categoryName: readText(input.categoryName, nameSchema),
+    groupName: readText(input.groupName, nameSchema),
     revision: readText(input.revision),
   }
 }
 
 export function readSearchInput(input: unknown) {
-  return readText(readFields(input, ['query']).query)
+  return readText(readFields(input, bookmarkToolSchemas.search.required).query)
 }
 
 export function readAddInput(input: unknown) {
-  const fields = readFields(input, ['categoryName', 'groupName', 'revision', 'title', 'url'])
-  return { ...readDestination(fields), title: readText(fields.title), url: readText(fields.url, 8192) }
+  const fields = readFields(input, bookmarkToolSchemas.add.required)
+  return { ...readDestination(fields), title: readText(fields.title), url: readText(fields.url, urlSchema) }
 }
 
 function readIndex(value: unknown): number {
@@ -88,11 +89,13 @@ function readIndex(value: unknown): number {
 }
 
 export function readOrganizeInput(input: unknown) {
-  const fields = readFields(input, ['categoryName', 'groupName', 'revision', 'positions'])
-  if (!Array.isArray(fields.positions) || !fields.positions.length || fields.positions.length > 500)
-    throw new BookmarkToolError('invalid-input', 'Select between 1 and 500 bookmark positions.')
+  const { properties, required } = bookmarkToolSchemas.organize
+  const limits = properties.positions
+  const fields = readFields(input, required)
+  if (!Array.isArray(fields.positions) || fields.positions.length < limits.minItems || fields.positions.length > limits.maxItems)
+    throw new BookmarkToolError('invalid-input', `Select between ${limits.minItems} and ${limits.maxItems} bookmark positions.`)
   const positions = fields.positions.map((value): BookmarkPosition => {
-    const position = readFields(value, ['category', 'group', 'site'])
+    const position = readFields(value, limits.items.required)
     return { category: readIndex(position.category), group: readIndex(position.group), site: readIndex(position.site) }
   })
   return { ...readDestination(fields), positions }

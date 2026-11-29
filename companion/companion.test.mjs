@@ -177,6 +177,9 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const shared = await (await write(sample, '"0"')).json()
   assert.deepEqual(shared.catalog, sample)
   const answer = response => JSON.parse(response.result.content[0].text)
+  const queryLimit = readable[1].inputSchema.properties.query.maxLength
+  assert.deepEqual(answer(await reader.call('search_bookmarks', { query: 'q'.repeat(queryLimit) })).matches, [])
+  assert.equal((await reader.call('search_bookmarks', { query: 'q'.repeat(queryLimit + 1) })).result.isError, true)
   const matches = answer(await reader.call('search_bookmarks', { query: 'dev' })).matches
   assert.deepEqual(matches[0].position, { category: 0, group: 0, site: 0 })
   const args = { categoryName: 'Work', groupName: 'Tools', title: 'Demo', url: 'example.org', revision: shared.revision }
@@ -189,6 +192,8 @@ test('browser and separate MCP processes share revisions, ordering and revocatio
   const added = answer(await writer.call('add_bookmark', args))
   assert.equal((await write([], shared.revision)).status, 412)
   const move = { ...destination, positions, revision: added.revision }
+  const extraPositionField = { ...positions[0], index: 0 }
+  assert.equal((await writer.call('organize_bookmarks', { ...move, positions: [extraPositionField] })).result.isError, true)
   const moved = answer(await writer.call('organize_bookmarks', move))
   const current = await (await api('catalog', 'GET')).json()
   assert.deepEqual(current.catalog[1].groupList[0].siteList.map(site => site.name), ['Demo', 'Second', 'First'])

@@ -80,7 +80,7 @@ export function useBookmarkTools() {
 
   const tools = [
     tool('list_bookmarks', 'Read this browser’s saved custom bookmarks and their revision. A null catalog means no custom catalog has been saved.', bookmarkToolSchemas.list, true, async (input) => {
-      readFields(input, [])
+      readFields(input, bookmarkToolSchemas.list.required)
       const { catalog, revision } = await snapshot()
       return { catalog, revision }
     }),
