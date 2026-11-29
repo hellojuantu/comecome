@@ -44,6 +44,14 @@ test.describe('touch preferences', () => {
     expect(size.fillHeight).toBe(36)
     expect(size.topClickable).toBe(true)
     expect(size.bottomClickable).toBe(true)
+    const buttons = page.locator('.preference-actions button:visible')
+    await expect(buttons).toHaveCount(4)
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveCSS('background-clip', 'padding-box')
+      await expect(button).toHaveCSS('border-top-width', '4px')
+      await expect(button).toHaveCSS('border-bottom-width', '4px')
+      expect((await button.boundingBox()).height).toBe(size.height)
+    }
     await select.selectOption({ label: 'Vast Ocean' })
     await expect(select).toHaveValue('VastOcean')
   })
