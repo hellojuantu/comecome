@@ -40,11 +40,16 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
     </RouterLink>
     <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" trigger="click" placement="bottom-end">
       <template #trigger>
-        <button ref="statusButton" type="button" class="backup-status" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
-          <span v-if="drive.phase === 'connected'" i-carbon:cloud aria-hidden="true" />
+        <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
+          <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
+            <path d="m9 12.5 2.1 2.1 4.2-4.2" />
+          </svg>
           <span v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" i-carbon:cloud-upload aria-hidden="true" />
           <span v-else i-carbon:cloud-offline aria-hidden="true" />
-          {{ status }}
+          <template v-if="drive.phase === 'retry' || drive.phase === 'reconnect' || drive.phase === 'disconnected'">
+            {{ status }}
+          </template>
         </button>
       </template>
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
@@ -87,6 +92,8 @@ const needsAuthorization = computed(() => drive.problem === 'auth' || drive.phas
   align-items: center;
   gap: 6px;
   min-height: 38px;
+  min-width: 38px;
+  justify-content: center;
   margin-inline-end: 12px;
   padding: 0 4px;
   border: 0;
