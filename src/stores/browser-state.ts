@@ -1,6 +1,7 @@
 export interface DriveRevision {
   id: string
   etag: string
+  digest?: string
   updatedAt?: number
 }
 
@@ -9,6 +10,10 @@ export interface BrowserState {
   settings: string | null
   driveUsed?: boolean
   driveRevision?: DriveRevision | null
+}
+
+export function sameDriveRevision(a: BrowserState['driveRevision'], b: BrowserState['driveRevision']) {
+  return a?.id === b?.id && a?.etag === b?.etag
 }
 
 export interface StateChange<T> {
@@ -45,6 +50,8 @@ function readRecord(value: unknown): BrowserState {
       && 'id' in revision && typeof revision.id === 'string'
       && 'etag' in revision && typeof revision.etag === 'string') {
       record.driveRevision = { id: revision.id, etag: revision.etag }
+      if ('digest' in revision && typeof revision.digest === 'string' && /^[0-9a-f]{64}$/.test(revision.digest))
+        record.driveRevision.digest = revision.digest
       if ('updatedAt' in revision && typeof revision.updatedAt === 'number' && Number.isFinite(new Date(revision.updatedAt).getTime()))
         record.driveRevision.updatedAt = revision.updatedAt
     }

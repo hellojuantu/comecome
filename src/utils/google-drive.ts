@@ -138,12 +138,12 @@ function metadata(item: { id?: unknown; etag?: unknown; modifiedDate?: unknown }
 }
 
 // Drive v2 exposes the file ETag used by conditional updates.
-export async function readDriveBackup(token: string): Promise<DriveBackup | null> {
+export async function readDriveBackup(token: string, cached?: Pick<DriveBackup, 'id' | 'etag' | 'json'>): Promise<DriveBackup | null> {
   const url = new URL(files)
   url.search = new URLSearchParams({
     spaces: 'appDataFolder',
     q: `trashed = false and title = '${filename}'`,
-    fields: 'items(id),nextPageToken',
+    fields: 'items(id,etag,modifiedDate),nextPageToken',
     orderBy: 'modifiedDate desc',
     maxResults: '1',
   }).toString()
@@ -155,16 +155,13 @@ export async function readDriveBackup(token: string): Promise<DriveBackup | null
     if (!Array.isArray(list.items))
       throw new DriveError('invalid')
     if (list.items.length) {
-      const id = list.items[0]?.id
-      if (typeof id !== 'string' || !id)
-        throw new DriveError('invalid')
-      const file = `${files}/${encodeURIComponent(id)}`
-      const readMetadata = async () => metadata(await (await request(token, `${file}?${metadataFields}`)).json())
-      // Drive serves metadata and media as separate HTTP representations.
-      const before = await readMetadata()
+      const before = metadata(list.items[0])
+      if (cached && cached.id === before.id && cached.etag === before.etag)
+        return { ...before, json: cached.json }
+      const file = `${files}/${encodeURIComponent(before.id)}`
       const json = await (await request(token, `${file}?alt=media`)).text()
-      const after = await readMetadata()
-      if (before.etag !== after.etag)
+      const after = metadata(await (await request(token, `${file}?${metadataFields}`)).json())
+      if (before.id !== after.id || before.etag !== after.etag)
         throw new DriveError('conflict')
       return { ...after, json }
     }
@@ -199,5 +196,7 @@ export async function saveDriveBackup(token: string, json: string, previous: Dri
     })
   }
   const file = metadata(await response.json())
+  if (previous && file.id !== previous.id)
+    throw new DriveError('conflict')
   return { ...file, json, updatedAt: file.updatedAt ?? Date.now() }
 }

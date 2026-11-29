@@ -15,6 +15,7 @@ import {
   updateSite,
 } from '@/domain/site-tree'
 import { readSavedState, useSavedStateStore } from '@/stores/saved-state'
+import type { DriveRestore } from '@/stores/saved-state'
 import { useSettingStore } from '@/stores/setting'
 
 export const useSiteStore = defineStore('site', () => {
@@ -92,9 +93,11 @@ export const useSiteStore = defineStore('site', () => {
     selectHomeCategory(result)
   }
 
-  async function restoreSavedState(value: Category[] | undefined, preferences: Settings) {
-    await saved.restoreSavedState(value, preferences)
-    selectHomeCategory(0)
+  async function restoreSavedState(value: Category[] | undefined, preferences: Settings, drive?: DriveRestore) {
+    const restored = await saved.restoreSavedState(value, preferences, drive)
+    if (restored)
+      selectHomeCategory(0)
+    return restored
   }
 
   async function saveEdits(): Promise<boolean> {

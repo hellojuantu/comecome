@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
-import { changeBrowserState, readBrowserState } from './browser-state'
+import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, DriveRevision, StateChange } from './browser-state'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -18,7 +18,19 @@ function decodeSettings(raw: string | null) {
 
 export async function readSavedState() {
   const record = await readBrowserState()
-  return { catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings), driveUsed: record.driveUsed, driveRevision: record.driveRevision }
+  return { record, catalog: decodeCatalog(record.catalog), settings: decodeSettings(record.settings) }
+}
+
+type DriveConnection = Pick<BrowserState, 'driveUsed' | 'driveRevision'>
+
+export interface DriveRestore {
+  expected: BrowserState
+  revision: DriveRevision
+}
+
+function sameDriveConnection(current: DriveConnection, expected: DriveConnection) {
+  return Boolean(current.driveUsed) === Boolean(expected.driveUsed)
+    && sameDriveRevision(current.driveRevision, expected.driveRevision)
 }
 
 function addQuickSite(catalog: Category[], site: Pick<Site, 'name' | 'url'>) {
@@ -83,11 +95,22 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function restoreSavedState(catalog: Category[] | undefined, preferences: Settings) {
-    return write(() => ({
-      result: undefined,
-      next: { catalog: catalog === undefined ? null : JSON.stringify(catalog), settings: JSON.stringify(normalizeSettings(preferences)) },
-    }))
+  function restoreSavedState(catalog: Category[] | undefined, preferences: Settings, drive?: DriveRestore) {
+    return write((current) => {
+      if (drive && (current.catalog !== drive.expected.catalog || current.settings !== drive.expected.settings
+        || !sameDriveConnection(current, drive.expected)
+        || current.driveRevision?.digest !== drive.expected.driveRevision?.digest
+        || current.driveRevision?.updatedAt !== drive.expected.driveRevision?.updatedAt))
+        return { result: false }
+      return {
+        result: true,
+        next: {
+          catalog: catalog === undefined ? null : JSON.stringify(catalog),
+          settings: JSON.stringify(normalizeSettings(preferences)),
+          ...(drive && { driveUsed: true, driveRevision: drive.revision }),
+        },
+      }
+    })
   }
 
   function savePreferences(changes: Partial<Settings>) {
@@ -101,9 +124,13 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     })
   }
 
-  function rememberDrive(used: boolean, revision?: DriveRevision) {
-    const driveRevision = revision ? { id: revision.id, etag: revision.etag, updatedAt: revision.updatedAt } : null
-    return write(current => ({ result: undefined, next: { ...current, driveUsed: used, driveRevision } }))
+  function rememberDrive(used: boolean, revision?: DriveRevision, expected?: DriveConnection) {
+    const driveRevision = revision ? { id: revision.id, etag: revision.etag, updatedAt: revision.updatedAt, digest: revision.digest } : null
+    return write((current) => {
+      if (expected && !sameDriveConnection(current, expected))
+        return { result: false }
+      return { result: true, next: { ...current, driveUsed: used, driveRevision } }
+    })
   }
 
   return { driveRevision: computed(() => record.value.driveRevision), driveUsed: computed(() => record.value.driveUsed === true), rememberDrive, settings, revision, customCatalog, refresh, saveCustomCatalog, addQuickBookmark, savePreferences, restoreSavedState }
