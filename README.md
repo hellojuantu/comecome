@@ -7,7 +7,7 @@ A minimal start page for the AI era.
 
 [Open C2Tab](https://c2tab.com/)
 
-![C2Tab home page in light mode, showing Backed up beside Settings](public/img/index.png)
+![C2Tab home page in light mode, with the cloud and checkmark beside Settings](public/img/index.png)
 
 *Home with Google Drive backup enabled.*
 
