@@ -2,9 +2,15 @@
 
 The browser tools use the custom bookmark catalog in the C2Tab tab the user shares. The user can copy the link to this guide in **Settings → Preferences → Copy prompt**. Follow the user's language when reporting changes.
 
-## Connect to the shared tab
+## Use WebMCP in Chrome
 
-Use only the existing C2Tab tab the user identifies or shares in their usual browser profile. If they have not shared a tab, ask them to open C2Tab in that profile and share the tab. Do not open another browser, a temporary profile, or a private window. A supported browser exposes the tools through WebMCP on HTTPS or a trusted loopback address.
+Ask the user to share their existing C2Tab tab in their usual browser. Use the tools exposed by that page. If the tools are missing in Chrome and the user wants to enable them, have the user follow these steps.
+
+1. Open `chrome://flags/#enable-webmcp-testing` in Chrome's address bar.
+2. Set **WebMCP for testing** to **Enabled**, then select **Relaunch**.
+3. Return to C2Tab and share that tab again. Check for `list_bookmarks` before proceeding.
+
+[Chrome WebMCP documentation](https://developer.chrome.com/docs/ai/webmcp#local-webmcp)
 
 Use only the bookmark sources, frequently visited sites, or site list the user authorizes. Exclude passwords, cookies, tokens, and unrelated files.
 
@@ -15,9 +21,18 @@ Use only the bookmark sources, frequently visited sites, or site list the user a
 3. Use the latest revision for each write. After a write, use its returned revision. If a write conflicts, read the catalog and positions again before deciding which changes still apply.
 4. Report which sites you added or moved and where the user can find each group. After the user reviews and accepts the changes, ask whether they want recurring updates and how often. Schedule updates only with explicit consent and only if the client can access the same catalog and authorized sources at the scheduled time.
 
-## Use a bookmark HTML file
+## Use Codex's built-in browser instead
 
-If the client cannot access an authorized bookmark source, help the user export it once as bookmark HTML. If the shared tab or its tools are unavailable, prepare a standard Netscape bookmark HTML file from the authorized data. Escape bookmark titles and URLs, and include no scripts. The user can review and import the file under **Settings → Edit bookmarks → Import & organize**.
+Ask the user before switching browsers. The built-in browser has its own C2Tab catalog. Check its tab for WebMCP tools. If those tools are unavailable, use the page controls. Use one of these paths to get the changes back to the user's usual browser.
+
+- **Google Drive sync.** With the user's consent, connect C2Tab in both browsers to the same Google account under **Settings → Preferences → Sync and backups**. Wait for both to finish syncing before editing. After editing, verify the changes in the user's usual C2Tab tab. Sync includes bookmarks and preferences.
+- **One-time transfer.** If the catalog is only in the usual browser, have the user export it with **Settings → Preferences → Export JSON** and provide the file. Use **Import JSON** in the built-in browser to load that catalog before editing. To bring the organized catalog back, export JSON from the built-in browser and have the user import it in the usual browser. JSON import replaces the custom catalog and restores preferences. Ask the user to confirm the replacement. They can export a fresh backup of the destination first. If the user wants to keep the destination preferences and only import links, offer the HTML option below.
+
+[Browser profiles in the Codex desktop app](https://learn.chatgpt.com/docs/browser?surface=app#use-the-desktop-browser)
+
+## Import bookmark HTML
+
+If the client cannot access an authorized bookmark source, help the user export it once as bookmark HTML. If only file exchange is available, prepare a standard Netscape bookmark HTML file from the authorized data. Escape titles and URLs and leave out scripts. In the usual browser, open **Settings → Edit bookmarks → Import & organize** to preview and apply the import. HTML import can add links and folders to the current catalog. Use Drive sync or a confirmed JSON restore to carry the complete reorganized catalog back.
 
 ## Tool contract
 
