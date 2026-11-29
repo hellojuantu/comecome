@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { writeBrowserState } from './support/browser-state.mjs'
 
 for (const width of [1440, 320]) {
   test(`the expanded WebDAV form fits the settings layout at ${width}px`, async ({ page }) => {
@@ -68,4 +69,22 @@ test('backup controls follow appearance without taking on the palette accent', a
   expect(dark.border).not.toBe(desert.border)
   expect(dark.surface).not.toBe(desert.surface)
   expect(dark.focus).not.toBe(dark.surface)
+})
+
+test('the Drive popover points at the center of the cloud icon on narrow and wide screens', async ({ page }) => {
+  await page.goto('/privacy.html')
+  await writeBrowserState(page, { driveStatus: 'file-changed', driveClient: 'device', driveRevision: null, drivePending: null })
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const status = page.getByRole('button', { name: 'Sync paused' })
+    await status.click()
+    const arrow = page.locator('.n-popover-arrow')
+    await expect(arrow).toBeVisible()
+    await expect.poll(async () => {
+      const icon = await status.locator('[aria-hidden="true"]').boundingBox()
+      const tip = await arrow.boundingBox()
+      return Math.abs((tip.x + tip.width / 2) - (icon.x + icon.width / 2))
+    }).toBeLessThanOrEqual(1)
+  }
 })

@@ -233,3 +233,5 @@ The initial refactor used branch `arch/entropy` in the isolated worktree `/Users
 Code, state and public contracts were reviewed across browser components, domain models, stores, integrations, the companion and the edge function. The review retained separate error handling for an IndexedDB failure, a rejected model response and a failed conditional cloud write. They have different recovery actions. Documentation and static legal assets continue to use their existing rendering and browser checks.
 
 The integrated worktree passed the build, type and lint checks, all 183 Chromium cases, 173 WebKit cases (10 platform-specific skips), both Pages Functions cases and all nine companion tests. The pinned screenshot checker matched both README images.
+
+The settings row now owns connection and disconnection. The home cloud shows status on hover and offers one Retry action when recovery is available. At a 320px viewport the popover arrow was nearly five CSS pixels off center. Using the component’s built-in center alignment kept the arrow within one CSS pixel of the cloud icon in desktop and mobile tests.

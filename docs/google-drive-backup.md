@@ -4,11 +4,11 @@ In **Preferences → Sync and backups**, choose **Connect** beside **Google Driv
 
 C2Tab merges ordinary edits automatically. Moving a bookmark on one device and renaming it on another keeps both changes. When two devices change the same field to different values, C2Tab keeps the saved Drive value. A deletion takes effect when the other copy is unchanged. Editing a bookmark on one device while deleting it on another preserves the edit.
 
-If the linked Drive file disappears or a different file takes its place, C2Tab pauses sync and keeps the bookmarks and preferences on this device. Choose **Reconnect** beside **Google Drive sync** in Preferences to merge with the new file or recreate a missing file from this device. You can also reconnect from the cloud icon on the homepage.
+If the linked Drive file disappears or a different file takes its place, C2Tab pauses sync and keeps the bookmarks and preferences on this device. Select the cloud icon on the homepage and choose **Retry** to merge with the replacement or recreate a missing file from this device.
 
-On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Hover over the cloud icon beside Settings to read the current status. Select the icon to see the last cloud update and available actions. If Google requires your authorization again, choose **Reconnect** in Preferences.
+On deployments with automatic reconnection, opening C2Tab resumes sync. Reopening an unchanged page checks the Drive file and preserves its modification time. Hover over the cloud icon beside Settings to read the current status. When synced, select the icon to see the last cloud update. When paused, the menu offers **Retry**. If Google requires renewed authorization, Retry opens the authorization flow.
 
-While connected, choose **Disconnect** in Preferences and confirm to stop sync in this browser. While sync is paused, open the sync status on the homepage to reach the same action. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
+To stop sync on this device, choose **Disconnect** in Preferences and confirm. The same action is available while sync is paused. The Drive file remains available to other connected devices. You can also remove C2Tab’s authorization in your Google Account. For an independent snapshot, choose **Export JSON** under **Local backup file**.
 
 ## Configure a Cloudflare Pages deployment
 
