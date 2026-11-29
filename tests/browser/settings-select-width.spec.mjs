@@ -29,28 +29,29 @@ test.describe('touch preferences', () => {
     await page.goto('/setting')
     const select = page.getByRole('combobox', { name: 'Theme palette' })
     await expect(select).toHaveCSS('font-size', '16px')
-    await expect(select).toHaveCSS('background-clip', 'padding-box')
-    const size = await select.evaluate((element) => {
-      const box = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return {
-        height: box.height,
-        fillHeight: box.height - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth),
-        topClickable: document.elementFromPoint(box.x + box.width / 2, box.top + 1) === element,
-        bottomClickable: document.elementFromPoint(box.x + box.width / 2, box.bottom - 1) === element,
-      }
-    })
-    expect(size.height).toBeGreaterThanOrEqual(44)
-    expect(size.fillHeight).toBe(36)
-    expect(size.topClickable).toBe(true)
-    expect(size.bottomClickable).toBe(true)
-    const buttons = page.locator('.preference-actions button:visible')
-    await expect(buttons).toHaveCount(4)
-    for (const button of await buttons.all()) {
-      await expect(button).toHaveCSS('background-clip', 'padding-box')
-      await expect(button).toHaveCSS('border-top-width', '4px')
-      await expect(button).toHaveCSS('border-bottom-width', '4px')
-      expect((await button.boundingBox()).height).toBe(size.height)
+    const controls = [
+      ...await page.getByRole('combobox').all(),
+      ...await page.locator('.preference-actions button:visible').all(),
+    ]
+    for (const control of controls) {
+      await control.scrollIntoViewIfNeeded()
+      const size = await control.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
+        const unpainted = style.backgroundClip === 'padding-box'
+          ? Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth)
+          : 0
+        const x = box.x + box.width / 2
+        return {
+          fill: box.height - unpainted,
+          target: box.height,
+          edgesClickable: [box.top + 1, box.bottom - 1].every(y => element.contains(document.elementFromPoint(x, y))),
+        }
+      })
+      const label = await control.getAttribute('aria-label') ?? await control.textContent()
+      expect(size.fill, label).toBe(36)
+      expect(size.target, label).toBeGreaterThanOrEqual(44)
+      expect(size.edgesClickable, label).toBe(true)
     }
     await select.selectOption({ label: 'Vast Ocean' })
     await expect(select).toHaveValue('VastOcean')

@@ -95,13 +95,6 @@ select:disabled { cursor: default; opacity: .6; }
 @media (pointer: coarse) {
   select, .selection-face { min-height: 2.75rem; }
 }
-@media (pointer: coarse) and (forced-colors: none) {
-  .app-select:not(.compact) select {
-    border-block: var(--select-touch-inset, 0px) solid transparent;
-    border-radius: .375rem / calc(.375rem + var(--select-touch-inset, 0px));
-    background-clip: padding-box;
-  }
-}
 @media (forced-colors: active) {
   .app-select::after, .selection-face { display: none; }
   .compact { width: auto; max-width: 42%; }

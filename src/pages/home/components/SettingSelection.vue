@@ -19,7 +19,6 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: T): void }>()
 
 <style scoped>
 .choice {
-  --select-touch-inset: .25rem;
   display: grid;
   grid-template-columns: var(--preference-columns);
   align-items: center;
