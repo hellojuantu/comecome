@@ -407,34 +407,47 @@ test.describe('mobile actions', () => {
   const { userAgent, deviceScaleFactor, hasTouch, isMobile } = devices['iPhone SE']
   test.use({ userAgent, deviceScaleFactor, hasTouch, isMobile, viewport: { width: 320, height: 680 } })
 
+  async function countPixels(icon, matches) {
+    await icon.evaluate(image => image.decode())
+    const { data } = PNG.sync.read(await icon.screenshot({ scale: 'css' }))
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (matches(data[i], data[i + 1], data[i + 2]))
+        count++
+    }
+    return count
+  }
+
   for (const [system, appearance, ink] of [['light', 'dark', 255], ['dark', 'light', 0]]) {
-    test(`the ChatGPT mark follows ${appearance} appearance with a ${system} system`, async ({ page }) => {
+    test(`site icons follow ${appearance} appearance with a ${system} system`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: system })
       await page.goto('/')
       const search = page.getByRole('search')
       const picker = search.getByRole('combobox', { name: 'Destination' })
       const icon = search.locator('.provider-icon')
-      async function countPixels(matches) {
-        await icon.evaluate(image => image.decode())
-        const { data } = PNG.sync.read(await icon.screenshot({ scale: 'css' }))
-        let count = 0
-        for (let i = 0; i < data.length; i += 4) {
-          if (matches(data[i], data[i + 1], data[i + 2]))
-            count++
-        }
-        return count
-      }
       const isInk = (r, g, b) => r === ink && g === ink && b === ink
 
       await expect(icon).toBeVisible()
       await page.getByRole('link', { name: 'Settings', exact: true }).click()
       await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(appearance)
       await page.getByRole('link', { name: 'Back to home', exact: true }).click()
-      expect(await countPixels(isInk)).toBeGreaterThan(20)
+      expect(await countPixels(icon, isInk)).toBeGreaterThan(20)
       await picker.selectOption('claude')
-      expect(await countPixels((r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) > 48)).toBeGreaterThan(20)
+      expect(await countPixels(icon, (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) > 48)).toBeGreaterThan(20)
       await picker.selectOption('chatgpt')
-      expect(await countPixels(isInk)).toBeGreaterThan(20)
+      expect(await countPixels(icon, isInk)).toBeGreaterThan(20)
+
+      // Plain bookmarks use partially transparent ink on the page background.
+      const visibleStroke = appearance === 'dark'
+        ? (r, g, b) => Math.min(r, g, b) > 135
+        : (r, g, b) => Math.max(r, g, b) < 100
+      const bookmarkIcon = name => page.getByRole('link', { name, exact: true }).locator('img')
+      expect(await countPixels(bookmarkIcon('ChatGPT'), visibleStroke)).toBeGreaterThan(20)
+      for (const name of ['GitHub', 'Framer']) {
+        await search.getByRole('combobox', { name: 'Ask ChatGPT' }).fill(`@${name}`)
+        const suggestion = search.getByRole('option').filter({ hasText: name }).first()
+        expect(await countPixels(suggestion.locator('img'), visibleStroke)).toBeGreaterThan(20)
+      }
     })
   }
 

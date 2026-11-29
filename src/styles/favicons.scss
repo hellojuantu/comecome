@@ -1,0 +1,13 @@
+// The embedded ChatGPT SVG can follow the OS even when the page uses a different appearance.
+img[src="/site/chatgpt.com.svg"] {
+  filter: brightness(0);
+}
+
+// The bundled Unsplash and 500px icons are transparent black silhouettes.
+html.dark {
+  img[src="/site/chatgpt.com.svg"],
+  img[src="/site/github.com.svg"],
+  img[src^="/site/icons-"]:is([src$="#500px.com"], [src$="#framer.com"], [src$="#unsplash.com"]) {
+    filter: brightness(0) invert(1);
+  }
+}
