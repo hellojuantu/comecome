@@ -32,7 +32,7 @@ test('the daily bookmark and image rotate at local midnight with a custom catalo
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: '返回首页', exact: true }).click()
   const translatedBanner = page.getByRole('link', { name: '今日书签 Bandcamp' })
   await expect(translatedBanner).toHaveAttribute('href', 'https://bandcamp.com/')
   await expect(translatedBanner.locator('img')).toHaveAttribute('src', '/img/daily-lake.jpg')

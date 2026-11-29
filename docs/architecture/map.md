@@ -15,7 +15,7 @@ Cloudflare Pages serves C2Tab as a static Vue app. The browser stores bookmarks 
 | `/setting/bookmarks/import` | Browser bookmark import and duplicate review |
 | `/setting/connections` | Redirect to Preferences |
 
-Preferences and the bookmark editor share a fixed action bar. **Save** commits the draft for the current page. **Cancel** returns home and discards that draft. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
+Preferences save each selection immediately. The bookmark editor saves confirmed changes and drag-and-drop reordering. `SettingsContextAction.vue` renders **Restore defaults**, **Import & organize**, and the back links in settings subpages. **Restore defaults** asks for confirmation before clearing the custom catalog and resetting preferences.
 
 Preferences includes the AI personalization prompt. Bookmark import links back to the bookmark editor.
 
@@ -69,7 +69,7 @@ Application components, stores, and composables declare their imports. `scripts/
 | Built-in bookmarks | `src/preset.json` and `domain/preset.ts` | The site store receives a fresh catalog copy. |
 | Preference choices and defaults | `domain/settings.ts` | The editor, saved settings, and backup import use one set of choices. |
 | Custom catalog | Saved state store and the browser's IndexedDB record | Switching to a built-in catalog preserves the custom catalog and its order. `/add` appends to Quick saves. The site store records the original tree and revision at the start of an edit. Saved state compares the revision in the same transaction that writes the catalog. Backup restore can replace the catalog after confirmation. Browser storage and backup import share a tree decoder. |
-| Saved preferences | Saved state store and the same IndexedDB record | Saving a preference draft merges its changed fields into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
+| Saved preferences | Saved state store and the same IndexedDB record | Each preference selection merges its field into the latest committed settings. The settings store supplies locale and appearance to the UI. `AppProvider` follows the system appearance in automatic mode. |
 | Active category, edit target, filters, and input | Site store, modal store, and page components | These values exist for the current session. The page initializes them again on reload. |
 | Local backup | JSON fields `version`, `data`, and `settings` | Version 2 exports the custom catalog and preferences. `data` is `null` if the user has no saved custom catalog. The export excludes recent activity and WebDAV credentials. |
 | WebDAV backup | User's WebDAV resource and the browser's Web Crypto API | C2Tab backup files contain data encrypted with AES-GCM. PBKDF2 derives the key from the passphrase. Credentials and the passphrase stay in memory while the backup form is open. |

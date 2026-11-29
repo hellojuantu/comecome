@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { startTestServer } from '../support/http-server.mjs'
-import { failNextStorageWrite, readBrowserState, writeBrowserState } from './support/browser-state.mjs'
+import { failNextStorageWrite, writeBrowserState } from './support/browser-state.mjs'
 
 const viewports = [
   { name: 'desktop', width: 1440, height: 900, bookmarksPerRow: [6] },
@@ -56,10 +56,10 @@ test('the home banner always shows and links open in the current tab', async ({ 
   await expect(banner).toHaveAttribute('target', '_self')
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toBeVisible()
   await expect(page.getByText('Show the home banner', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Open links in a new tab', { exact: true })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await page.route('https://x.com/', route => route.fulfill({ contentType: 'text/html', body: '<title>X</title>' }))
   await bookmark.click()
   await expect(page).toHaveURL('https://x.com/')
@@ -91,44 +91,33 @@ for (const { name, width, height } of viewports.filter(viewport => viewport.name
   })
 }
 
-test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
+test('preferences and applied bookmark edits persist without a separate save', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/setting')
-  const actions = page.getByRole('group', { name: 'Settings actions' })
-  const save = actions.getByRole('button', { name: 'Save', exact: true })
-  await expect(save).toBeInViewport({ ratio: 1 })
-  const preferenceActions = await actions.boundingBox()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Cancel', exact: true })).toHaveCount(0)
   const appearance = page.getByRole('combobox', { name: 'Appearance', exact: true })
   await expect(appearance).toHaveValue('auto')
   await appearance.selectOption('dark')
-  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page).toHaveURL('/')
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
-  await expect(appearance).toHaveValue('auto')
+  await expect(appearance).toHaveValue('dark')
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
-  await expect(save).toBeInViewport({ ratio: 1 })
-  expect(await actions.boundingBox()).toEqual(preferenceActions)
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   const editBookmark = page.getByRole('button', { name: 'X', exact: true })
   await expect(editBookmark).toBeVisible()
-  const addGroup = page.getByRole('button', { name: 'Add group', exact: true })
-  await expect.poll(async () => {
-    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-    const lastControl = await addGroup.boundingBox()
-    return lastControl !== null && lastControl.y + lastControl.height <= preferenceActions.y
-  }).toBe(true)
-  await addGroup.click({ trial: true })
-  expect(await actions.boundingBox()).toEqual(preferenceActions)
+  await page.getByRole('button', { name: 'Add group', exact: true }).click({ trial: true })
   await editBookmark.click()
   const editor = page.getByRole('dialog', { name: 'Edit bookmark' })
-  await editor.getByPlaceholder('Name', { exact: true }).fill('Draft X')
+  await editor.getByPlaceholder('Name', { exact: true }).fill('Renamed X')
   await editor.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Draft X', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Renamed X', exact: true })).toBeVisible()
 
-  await actions.getByRole('link', { name: 'Cancel', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await expect(page.getByRole('link', { name: 'X', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Draft X', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Renamed X', exact: true })).toBeVisible()
 })
 
 test('bookmark editing rejects a URL that cannot be loaded again', async ({ page }) => {
@@ -149,35 +138,30 @@ test('bookmark editing rejects a URL that cannot be loaded again', async ({ page
   await url.fill('example.com:8443/path')
   await apply.click()
   await expect(editor).toBeHidden()
-  await page.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page).toHaveURL('/')
   await page.reload()
   await expect(page.getByRole('link', { name: 'Custom X', exact: true })).toHaveAttribute('href', 'https://example.com:8443/path')
 })
 
-test('import has its own review and does not silently discard a bookmark draft', async ({ page }) => {
+test('visiting import and returning to the editor preserves the applied bookmark change', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
   await page.getByRole('button', { name: 'X', exact: true }).click()
   const edit = page.getByRole('dialog', { name: 'Edit bookmark' })
-  await edit.getByPlaceholder('Name', { exact: true }).fill('Unsaved X')
+  await edit.getByPlaceholder('Name', { exact: true }).fill('Renamed X')
   await edit.getByRole('button', { name: 'Apply', exact: true }).click()
 
   const importLink = page.getByRole('link', { name: 'Import & organize' })
-  page.once('dialog', dialog => dialog.dismiss())
-  await importLink.click()
-  await expect(page).toHaveURL('/setting/bookmarks')
-  await expect(page.getByRole('button', { name: 'Unsaved X', exact: true })).toBeVisible()
-
-  page.once('dialog', dialog => dialog.accept())
   await importLink.click()
   await expect(page).toHaveURL('/setting/bookmarks/import')
   await expect(page.getByRole('group', { name: 'Settings actions' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to bookmarks' }).click()
-  await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
-  expect((await readBrowserState(page)).catalog).toBeNull()
+  await expect(page).toHaveURL('/setting/bookmarks')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Renamed X', exact: true })).toBeVisible()
 })
 
 test('a backup exported in an older tab includes the latest saved catalog and preferences', async ({ page, context }) => {
@@ -188,7 +172,7 @@ test('a backup exported in an older tab includes the latest saved catalog and pr
   const edit = editor.getByRole('dialog', { name: 'Edit bookmark' })
   await edit.getByPlaceholder('Name', { exact: true }).fill('Saved in another tab')
   await edit.getByRole('button', { name: 'Apply', exact: true }).click()
-  await editor.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await editor.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(editor.getByRole('link', { name: 'Saved in another tab' })).toBeVisible()
 
   const download = page.waitForEvent('download')
@@ -221,6 +205,8 @@ for (const width of [639, 640]) {
     await page.mouse.up()
     await page.clock.resume()
     const expected = width === 640 ? [original[1], original[0], ...original.slice(2)] : original
+    await expect(names).toHaveText(expected)
+    await page.reload()
     await expect(names).toHaveText(expected)
   })
 }
@@ -280,7 +266,7 @@ test('changing the interface language keeps the international catalog', async ({
   await expect(source).toHaveValue('global')
   await expect(source.locator('option')).toHaveText(['Default', 'Custom'])
   await page.getByLabel('Interface language', { exact: true }).selectOption('zh-CN')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: '返回首页', exact: true }).click()
   await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible()
   expect(await bookmarks.evaluateAll(links => links.map(link => link.href))).toEqual(internationalUrls)
 })
@@ -288,7 +274,7 @@ test('changing the interface language keeps the international catalog', async ({
 async function selectCatalog(page, source) {
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Catalog source', { exact: true }).selectOption(source)
-  await page.getByRole('group', { name: 'Settings actions' }).getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page).toHaveURL('/')
 }
 
@@ -577,7 +563,7 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
   await editor.getByPlaceholder('Name', { exact: true }).fill('Release notes')
   await editor.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(editor).toBeHidden()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Release notes', exact: true })).toHaveJSProperty('href', destination)
   await page.goto('/setting')
   expect((await exportBackup(page)).data[0].groupList[0].siteList[0]).toMatchObject({ name: 'Release notes', url: storedUrl })

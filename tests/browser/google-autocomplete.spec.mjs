@@ -24,7 +24,7 @@ test('Google autocomplete works even if saved data asks to turn it off', async (
   await writeBrowserState(page, { settings: JSON.stringify({ googleAutocomplete: false }) })
 
   await page.goto('/setting')
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Interface language', { exact: true })).toBeVisible()
   await expect(page.getByText('Google autocomplete', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   const query = page.getByRole('combobox', { name: 'Ask ChatGPT' })

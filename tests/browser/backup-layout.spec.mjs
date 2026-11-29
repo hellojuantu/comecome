@@ -38,7 +38,7 @@ test('backup controls follow appearance without taking on the palette accent', a
     await page.goto('/setting')
     await page.getByLabel('Theme palette', { exact: true }).selectOption(theme)
     await page.getByLabel('Appearance', { exact: true }).selectOption(appearance)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
     await expect(page).toHaveURL('/')
     await page.goto('/setting?backup=webdav')
 

@@ -103,7 +103,18 @@ export const useSiteStore = defineStore('site', () => {
       return false
     session.saving = true
     try {
-      return await saved.saveCustomCatalog(copySiteTree(session.data), session.revision)
+      const snapshot = copySiteTree(session.data)
+      if (!await saved.saveCustomCatalog(snapshot, session.revision)) {
+        session.data = copySiteTree(session.initial)
+        return false
+      }
+      session.initial = snapshot
+      session.revision = JSON.stringify(snapshot)
+      return true
+    }
+    catch (error) {
+      session.data = copySiteTree(session.initial)
+      throw error
     }
     finally {
       session.saving = false

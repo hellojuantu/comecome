@@ -111,7 +111,7 @@ function driveButton(page, name = 'Connect Google Drive') {
 async function createBackup(page, origin) {
   await page.goto(`${origin}/setting`)
   await driveButton(page).click()
-  await expect(page.getByText(/^Backed up ·/)).toBeVisible()
+  await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
 }
 
 async function saveBookmarkFromHome(page) {
@@ -142,7 +142,7 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
     window.denyConsent = false
   })
   await reconnect.click()
-  await expect(page.getByText(/^Backed up ·/)).toBeVisible()
+  await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
   expect(drive.backup).toMatchObject({ version: 2, data: null, settings: { catalogSource: 'global' } })
   await saveBookmarkFromHome(page)
   await expect.poll(() => drive.backup.data).toEqual([expect.objectContaining({
@@ -150,7 +150,6 @@ test('Drive uses explicit app-data consent and backs up committed changes outsid
   })])
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await page.getByLabel('Theme palette').selectOption('EarlySpring')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect.poll(() => drive.backup.settings.theme).toBe('EarlySpring')
   expect(drive.uploads).toEqual(['POST', 'PUT', 'PUT'])
 })
@@ -169,7 +168,7 @@ test('a fresh browser can decline or accept the existing Drive backup without up
 
   page.once('dialog', dialog => dialog.accept())
   await driveButton(page).click()
-  await expect(page.getByText('Connected. Your backup is up to date.')).toBeVisible()
+  await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', 'Connected. Your backup is up to date.')
   const restored = await readBrowserState(page)
   expect(JSON.parse(restored.catalog)).toEqual(existingBackup.data)
   expect(JSON.parse(restored.settings)).toMatchObject(existingBackup.settings)
@@ -178,7 +177,7 @@ test('a fresh browser can decline or accept the existing Drive backup without up
   expect(drive.uploads).toEqual([])
 })
 
-for (const failure of ['auth', 'conflict', 'network']) {
+for (const [failure, action] of [['auth', 'Reconnect Google Drive'], ['conflict', 'Review cloud backup'], ['network', 'Retry backup']]) {
   test(`Drive preserves cloud and local edits after ${failure} errors`, async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context)
     await createBackup(page, driveOrigin)
@@ -191,8 +190,10 @@ for (const failure of ['auth', 'conflict', 'network']) {
     }
     const cloudBefore = drive.backup
     await saveBookmarkFromHome(page)
+    if (failure === 'network')
+      await expect(page.getByText('Could not reach Google Drive.')).toBeVisible()
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
-    const retry = driveButton(page, failure === 'network' ? 'Retry backup' : 'Reconnect Google Drive')
+    const retry = driveButton(page, action)
     await expect(retry).toBeVisible()
     expect(drive.uploads).toEqual(['POST'])
     expect(drive.backup).toEqual(cloudBefore)
@@ -201,7 +202,7 @@ for (const failure of ['auth', 'conflict', 'network']) {
     drive.uploadError = null
     if (failure !== 'conflict') {
       await retry.click()
-      await expect(page.getByText(/^Backed up ·/)).toBeVisible()
+      await expect(driveButton(page, 'Disconnect Google Drive')).toHaveAttribute('title', /^Backed up ·/)
       expect(drive.backup.data).toEqual(JSON.parse(local.catalog))
       expect(drive.uploads).toEqual(['POST', 'PUT'])
     }

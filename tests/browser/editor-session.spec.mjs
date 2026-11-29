@@ -8,25 +8,25 @@ async function rename(page, from, to) {
   const dialog = page.getByRole('dialog', { name: 'Edit bookmark' })
   await dialog.getByPlaceholder('Name', { exact: true }).fill(to)
   await dialog.getByRole('button', { name: 'Apply' }).click()
-  await expect(dialog).toBeHidden()
 }
 
-test('a queued editor save stops further editing until the saved draft opens on home', async ({ page }) => {
+test('confirming a bookmark edit saves it once and keeps the editor open', async ({ page }) => {
   await page.goto(editorPath)
-  await rename(page, 'X', 'Saved X')
-  const bookmark = page.getByRole('button', { name: 'Saved X', exact: true })
-  await bookmark.scrollIntoViewIfNeeded()
-  const bounds = await bookmark.boundingBox()
+  await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
   const release = await holdWrite(page)
   const writes = await watchWrites(page)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect.poll(writes).toBe(1)
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
-  await expect(page.getByRole('dialog', { name: 'Edit bookmark' })).toHaveCount(0)
-  await release()
-  await expect(page).toHaveURL('/')
+  try {
+    await rename(page, 'X', 'Saved X')
+    await expect.poll(writes).toBe(1)
+  }
+  finally {
+    await release()
+  }
+  await expect(page).toHaveURL(editorPath)
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Saved X')
+  expect(await writes()).toBe(1)
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Saved X', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Saved X', exact: true })).toBeVisible()
 })
 
 for (const existing of [false, true]) {
@@ -58,14 +58,13 @@ for (const existing of [false, true]) {
     await release()
     await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Queued link')
     await rename(page, 'X', 'Draft X')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(/Reload before editing again/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Draft X', exact: true })).toBeVisible()
+    expect((await readBrowserState(page)).catalog).not.toContain('Draft X')
     await page.reload()
     if (existing)
       await page.getByRole('button', { name: 'Quick saves', exact: true }).click()
     await rename(page, 'Queued link', 'My link')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('link', { name: 'Back to home' }).click()
     await expect(page).toHaveURL('/')
     if (existing)
       await page.getByRole('button', { name: 'Quick saves', exact: true }).click()
@@ -76,37 +75,36 @@ for (const existing of [false, true]) {
 test('finishing a save after history navigation leaves the reopened editor in place', async ({ page }) => {
   await page.goto('/setting')
   await page.getByRole('link', { name: 'Edit bookmarks', exact: true }).click()
-  await rename(page, 'X', 'First session')
+  await expect(page.getByRole('button', { name: 'X', exact: true })).toBeVisible()
   const release = await holdWrite(page)
   const writes = await watchWrites(page)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect.poll(writes).toBe(1)
-  await page.goBack()
+  try {
+    await rename(page, 'X', 'First session')
+    await expect.poll(writes).toBe(1)
+    await page.evaluate(() => history.back())
+  }
+  finally {
+    await release()
+  }
   await expect(page).toHaveURL('/setting')
   await page.goForward()
   await expect(page).toHaveURL(editorPath)
-  await rename(page, 'X', 'Second session')
-  await release()
   await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('First session')
-  await expect(page.getByRole('button', { name: 'Second session', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText(/Reload before editing again/)).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'First session', exact: true })).toBeVisible()
 })
 
-test('a failed editor save keeps the draft editable for retry', async ({ page }) => {
+test('an aborted editor write leaves the previous bookmark intact and a later edit can save', async ({ page }) => {
   await page.goto(editorPath)
-  await rename(page, 'X', 'First edit')
   await failNextStorageWrite(page)
-  const save = page.getByRole('button', { name: 'Save', exact: true })
-  await save.click()
+  await rename(page, 'X', 'First edit')
   await expect(page.getByText('This browser could not save your bookmarks.')).toBeVisible()
-  await rename(page, 'First edit', 'Retry edit')
-  await save.click()
-  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'First edit', exact: true })).toHaveCount(0)
+  expect((await readBrowserState(page)).catalog).toBeNull()
+  await rename(page, 'X', 'Retry edit')
+  await expect.poll(async () => (await readBrowserState(page)).catalog).toContain('Retry edit')
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Retry edit' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry edit' })).toBeVisible()
 })
 
 test('deleting a category selects its previous neighbor or the first remaining category', async ({ page }) => {

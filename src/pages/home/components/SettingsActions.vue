@@ -2,24 +2,16 @@
 import { RouterLink } from 'vue-router'
 import { useSettingStore } from '@/stores/setting'
 
-defineProps<{ saving?: boolean }>()
-defineEmits<{ (event: 'save'): void }>()
-
 const { t } = useSettingStore()
 </script>
 
 <template>
   <div class="settings-actions">
     <div class="settings-actions-bar" role="group" :aria-label="t('设置操作', 'Settings actions')">
-      <div v-if="$slots.context" class="context">
-        <slot name="context" />
-      </div>
-      <RouterLink to="/">
-        {{ t('取消', 'Cancel') }}
+      <slot />
+      <RouterLink class="back" to="/">
+        {{ t('返回', 'Back') }}
       </RouterLink>
-      <button class="save" type="button" :disabled="saving" @click="$emit('save')">
-        {{ saving ? t('正在保存…', 'Saving…') : t('保存', 'Save') }}
-      </button>
     </div>
   </div>
 </template>
@@ -36,7 +28,7 @@ const { t } = useSettingStore()
   inset: auto 0 0;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 18px;
   min-height: var(--settings-bar-height);
   padding: 0 max(16px, calc((100% - 1050px) / 2)) env(safe-area-inset-bottom);
@@ -47,16 +39,5 @@ const { t } = useSettingStore()
   line-height: 1.45;
 }
 
-.save {
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 7px;
-  background: var(--text-c);
-  color: var(--main-bg-c);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.context { margin-inline-end: auto; min-width: 0; }
-.save:disabled { opacity: .6; cursor: default; }
+.back { display: inline-flex; align-items: center; min-height: 44px; }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeRouteUpdate, useRouter } from 'vue-router'
 import { NButton, NModal, useMessage } from 'naive-ui'
 import SettingSelection from './SettingSelection.vue'
 import AiConnections from './AiConnections.vue'
@@ -19,44 +19,40 @@ const siteStore = useSiteStore()
 const { t } = settingStore
 const router = useRouter()
 const message = useMessage()
-const saving = ref(false)
+const restoring = ref(false)
 const confirmingRestore = ref(false)
 let active = true
 onBeforeUnmount(() => {
   active = false
 })
-let baseline = { ...settingStore.settings }
-const draft = reactive({ ...baseline })
-watch(() => settingStore.settings, (saved) => {
-  baseline = { ...saved }
-  Object.assign(draft, saved)
-})
+const pending = shallowRef<Partial<Settings>[]>([])
+const preferences = computed(() => Object.assign({}, settingStore.settings, ...pending.value) as Settings)
+let lastSave = Promise.resolve()
 
-async function save() {
-  if (saving.value)
-    return
-  const changedFields = Object.entries(draft).filter(([key, value]) => value !== baseline[key as keyof Settings])
-  const changes = Object.fromEntries(changedFields)
-  saving.value = true
-  try {
-    await siteStore.savePreferences(changes)
-    if (active)
-      await router.push('/')
-  }
-  catch {
-    if (active)
+function save(changes: Partial<Settings>) {
+  pending.value = [...pending.value, changes]
+  lastSave = lastSave.then(async () => {
+    try {
+      await siteStore.savePreferences(changes)
+    }
+    catch {
       message.error(t('无法在此浏览器中保存偏好设置。', 'Your browser could not save these preferences.'))
-  }
-  finally {
-    saving.value = false
-  }
+    }
+    finally {
+      pending.value = pending.value.slice(1)
+    }
+  })
 }
 
+// Home and the bookmark editor initialize from the committed preferences.
+onBeforeRouteUpdate(() => lastSave)
+
 async function restoreDefaults() {
-  if (saving.value)
+  if (restoring.value)
     return
-  saving.value = true
+  restoring.value = true
   try {
+    await lastSave
     await siteStore.restoreSavedState(undefined, normalizeSettings())
     if (active) {
       message.success(t('已恢复默认设置。', 'Defaults restored.'))
@@ -68,7 +64,7 @@ async function restoreDefaults() {
       message.error(t('无法在此浏览器中恢复默认设置。', 'This browser could not restore the defaults.'))
   }
   finally {
-    saving.value = false
+    restoring.value = false
   }
 }
 
@@ -78,27 +74,27 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
 </script>
 
 <template>
-  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')" :aria-busy="saving" :inert="saving">
+  <section class="preferences" :aria-label="t('偏好设置', 'Preferences')" :aria-busy="restoring" :inert="restoring">
     <div class="preference-groups">
       <section aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">
           {{ t('语言与外观', 'Language & appearance') }}
         </h2>
-        <SettingSelection v-model="draft.locale" :title="t('界面语言', 'Interface language')" :options="choices(languageChoices)" />
-        <SettingSelection v-model="draft.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeChoices)" />
-        <SettingSelection v-model="draft.siteStyle" :title="t('明暗模式', 'Appearance')" :options="choices(appearanceChoices)" />
+        <SettingSelection :model-value="preferences.locale" :title="t('界面语言', 'Interface language')" :options="choices(languageChoices)" @update:model-value="save({ locale: $event })" />
+        <SettingSelection :model-value="preferences.theme" :title="t('主题配色', 'Theme palette')" :options="choices(themeChoices)" @update:model-value="save({ theme: $event })" />
+        <SettingSelection :model-value="preferences.siteStyle" :title="t('明暗模式', 'Appearance')" :options="choices(appearanceChoices)" @update:model-value="save({ siteStyle: $event })" />
       </section>
 
       <section aria-labelledby="links-heading">
         <h2 id="links-heading">
           {{ t('书签与链接', 'Bookmarks & links') }}
         </h2>
-        <SettingSelection v-model="draft.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" />
-        <SettingSelection v-model="draft.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" />
-        <p v-if="draft.catalogSource === 'custom'" class="catalog-note">
+        <SettingSelection :model-value="preferences.defaultProvider" :title="t('默认 AI 或搜索平台', 'Default AI or search engine')" :options="providerOptions" @update:model-value="save({ defaultProvider: $event })" />
+        <SettingSelection :model-value="preferences.catalogSource" :title="t('目录来源', 'Catalog source')" :options="choices(catalogSourceChoices)" @update:model-value="save({ catalogSource: $event })" />
+        <p v-if="preferences.catalogSource === 'custom'" class="catalog-note">
           {{ t('在「编辑书签」中修改自定义目录。切换回来时，书签仍按你保存的顺序排列。', 'Open Edit bookmarks to change your custom catalog. When you switch back, your saved bookmarks appear in the same order.') }}
         </p>
-        <SettingSelection v-model="draft.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" />
+        <SettingSelection :model-value="preferences.iconStyle" :title="t('站点图标', 'Link icons')" :options="choices(iconChoices)" @update:model-value="save({ iconStyle: $event })" />
       </section>
       <BackupSettings class="preference-tools" />
       <section class="preference-tools" aria-labelledby="ai-settings-heading">
@@ -108,15 +104,13 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
         <AiConnections />
       </section>
     </div>
-    <SettingsActions :saving="saving" @save="save">
-      <template #context>
-        <SettingsContextAction @click="confirmingRestore = true">
-          <template #icon>
-            <span i-carbon:undo />
-          </template>
-          {{ t('恢复默认', 'Restore defaults') }}
-        </SettingsContextAction>
-      </template>
+    <SettingsActions>
+      <SettingsContextAction @click="confirmingRestore = true">
+        <template #icon>
+          <span i-carbon:undo />
+        </template>
+        {{ t('恢复默认', 'Restore defaults') }}
+      </SettingsContextAction>
     </SettingsActions>
   </section>
 
@@ -128,17 +122,17 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
     aria-describedby="restore-defaults-details"
     :show-icon="false"
     :closable="false"
-    :mask-closable="!saving"
-    :close-on-esc="!saving"
+    :mask-closable="!restoring"
+    :close-on-esc="!restoring"
   >
     <p id="restore-defaults-details">
       {{ t('此设备上的自定义目录将被删除，目录来源和偏好设置将恢复为默认值。', 'This deletes the custom catalog on this device and restores the default catalog source and preferences.') }}
     </p>
     <template #action>
-      <NButton :disabled="saving" @click="confirmingRestore = false">
+      <NButton :disabled="restoring" @click="confirmingRestore = false">
         {{ t('取消', 'Cancel') }}
       </NButton>
-      <NButton type="error" :loading="saving" @click="restoreDefaults">
+      <NButton type="error" :loading="restoring" @click="restoreDefaults">
         {{ t('恢复', 'Restore') }}
       </NButton>
     </template>
@@ -190,7 +184,6 @@ function choices<Value extends string>(items: readonly SettingChoice<Value>[]) {
   .preference-tools .preference-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 4px; }
 }
 .preference-tools h3 { margin: 0; font: inherit; }
-.preference-tools .preference-note { color: var(--text-c-1); font-size: 13px; margin: 2px 0 0; }
 .preference-tools .preference-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .preference-tools button { font: inherit; font-size: 14px; color: inherit; }
 .preference-tools button { flex: 1 1 auto; min-height: 36px; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-c) 7%, var(--main-bg-c)); padding: 6px 10px; cursor: pointer; }

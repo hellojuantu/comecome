@@ -12,7 +12,7 @@ for (const mode of ['light', 'dark']) {
       await page.goto('/setting')
       await page.getByLabel('Theme palette').selectOption(palette)
       await page.getByLabel('Appearance', { exact: true }).selectOption(mode)
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.getByRole('link', { name: 'Back to home', exact: true }).click()
       await expect(page).toHaveURL('/')
       await expect(page.getByText('Social', { exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Social', exact: true })).toHaveCount(0)
