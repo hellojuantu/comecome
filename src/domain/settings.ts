@@ -82,7 +82,7 @@ export const languageChoices: readonly SettingChoice<Settings['locale']>[] = [
 
 const defaults: Settings = {
   theme: 'MoonWhite',
-  iconStyle: 'Plain',
+  iconStyle: 'Vivid',
   siteStyle: 'auto',
   defaultProvider: 'chatgpt',
   locale: 'auto',

@@ -313,6 +313,25 @@ test('mention selection stays local and inserts a bookmark reference into a ques
   expect(clipboard).toEqual([])
 })
 
+for (const action of ['pointer', 'keyboard']) {
+  test(`the bookmark Open action navigates directly by ${action}`, async ({ page, context }) => {
+    const { input, outbound } = await launch({ page, context })
+    await input.fill('Question about @private')
+    const option = page.getByRole('option').filter({ hasText: 'Private Atlas' })
+    await expect(option).toHaveCount(1)
+    if (action === 'keyboard') {
+      await input.press('Alt+Enter')
+    }
+    else {
+      const open = option.getByText('Open', { exact: true })
+      await expect(open).toHaveAttribute('href', 'https://project.example/atlas')
+      await open.click()
+    }
+    await expect(page).toHaveURL('https://project.example/atlas')
+    expect(outbound).toEqual(['https://project.example/atlas'])
+  })
+}
+
 test('a mention switches Google to ChatGPT and retains the requested action', async ({ page, context }) => {
   const { input, picker, outbound } = await launch({ page, context })
   await picker.selectOption('google')
@@ -466,7 +485,7 @@ test.describe('mobile actions', () => {
       await picker.selectOption('chatgpt')
       expect(await countPixels(icon, isInk)).toBeGreaterThan(20)
 
-      // Plain bookmarks use partially transparent ink on the page background.
+      // Count visible strokes without assuming the browser's antialiasing.
       const visibleStroke = appearance === 'dark'
         ? (r, g, b) => Math.min(r, g, b) > 135
         : (r, g, b) => Math.max(r, g, b) < 100
@@ -479,6 +498,19 @@ test.describe('mobile actions', () => {
       }
     })
   }
+
+  test('a long Chinese bookmark title leaves the Open action tappable', async ({ page, context }) => {
+    const title = '很长的书签名称'.repeat(8)
+    const url = 'https://project.example/mobile'
+    const { input } = await launch({ page, context }, { locale: 'zh-CN' }, [{ id: 5, name: title, url }])
+    await input.fill('@很长的书签')
+    const action = page.getByRole('option').filter({ hasText: title }).getByText('打开', { exact: true })
+    await expect(action).toBeInViewport({ ratio: 1 })
+    const dimensions = await action.evaluate(link => [link.offsetWidth, link.offsetHeight])
+    expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44)
+    await action.tap()
+    await expect(page).toHaveURL(url)
+  })
 
   test('choosing a destination returns the touch highlight to rest while typing', async ({ page }) => {
     await page.goto('/')

@@ -17,7 +17,7 @@ Use only the bookmark sources, frequently visited sites, or site list the user a
 ## Organize the catalog
 
 1. Call `list_bookmarks` in the shared tab. If the user only asks to see the catalog, report the result and stop.
-2. Match sites by URL and keep existing bookmarks. Group sites by purpose. Use `add_bookmark` for missing links and `organize_bookmarks` to move existing entries.
+2. Match sites by URL and keep existing bookmarks. Group sites by purpose. Use `add_bookmark` for missing links and `organize_bookmarks` to move existing entries. Use `delete_bookmarks` only after the user confirms the specific bookmark titles and URLs to remove.
 3. Use the latest revision for each write. After a write, use its returned revision. If a write conflicts, read the catalog and positions again before deciding which changes still apply.
 4. Report which sites you added or moved and where the user can find each group. After the user reviews and accepts the changes, ask whether they want recurring updates and how often. Schedule updates only with explicit consent and only if the client can access the same catalog and authorized sources at the scheduled time.
 
@@ -42,8 +42,9 @@ If the client cannot access an authorized bookmark source, help the user export 
 | `search_bookmarks` | `query` | Matching bookmarks, their zero-based `position`, and the current `revision`. Searches titles, URLs, tags, categories and group names. |
 | `add_bookmark` | `title`, `url`, `categoryName`, `groupName`, `revision` | Updated catalog and revision. Creates missing categories and groups. |
 | `organize_bookmarks` | `positions`, `categoryName`, `groupName`, `revision` | Updated catalog and revision. Appends the selected bookmarks to the destination in the order given. |
+| `delete_bookmarks` | `positions`, `revision` | Updated catalog and revision. Removes the selected bookmarks and keeps their folders. |
 
-Reads leave the catalog unchanged. The first add or move saves the complete resulting catalog. A position looks like `{ "category": 0, "group": 0, "site": 0 }`. It identifies a bookmark within a revision even if two bookmarks share a numeric ID. Pass the revision returned by a catalog read or search when you write. If a write returns `conflict`, read the catalog and positions again before retrying.
+Reads leave the catalog unchanged. The first write saves the complete resulting catalog. A position looks like `{ "category": 0, "group": 0, "site": 0 }`. It identifies a bookmark within a revision even if two bookmarks share a numeric ID. Pass the revision returned by a catalog read or search when you write. If a write returns `conflict`, read the catalog and positions again before retrying.
 
 Successful results have `ok: true`. Failures have `ok: false` and an `error` with a `code` and a `message`. Writes fail while the bookmark editor is saving or has unsaved changes. A storage failure leaves the saved catalog intact.
 

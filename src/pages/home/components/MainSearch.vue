@@ -268,6 +268,18 @@ function submit() {
   open(search.term ? destinationUrl(provider.value, search.term) : platform.value.home)
 }
 
+function submitFromInput(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229)
+    return
+  const option = selected.value
+  if (event.altKey && option?.kind === 'mention') {
+    event.preventDefault()
+    open(option.url)
+    return
+  }
+  submit()
+}
+
 function navigate(event: KeyboardEvent, step: number) {
   if (event.isComposing)
     return
@@ -313,9 +325,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
       <input
         ref="input" :value="query" type="text" autocomplete="off" class="web-query" :placeholder="placeholder" :aria-label="placeholder"
         role="combobox" aria-autocomplete="list" aria-controls="web-suggestions" :aria-expanded="!!options.length"
-        :aria-activedescendant="selected ? `web-option-${selectedIndex}` : undefined" aria-keyshortcuts="/ Control+K Meta+K"
+        :aria-activedescendant="selected ? `web-option-${selectedIndex}` : undefined" aria-keyshortcuts="/ Control+K Meta+K Alt+Enter"
+        :aria-description="activeMention ? t('按 Alt+Enter 打开选中的书签。', 'Press Alt+Enter to open the selected bookmark.') : undefined"
         @beforeinput="rememberEdit" @input="onInput" @focus="activate" @click="activate" @keyup="syncCaret"
-        @compositionstart="composing = true" @compositionend="composing = false; onInput()" @keydown.enter="(event) => { if (!event.isComposing && event.keyCode !== 229) submit() }"
+        @compositionstart="composing = true" @compositionend="composing = false; onInput()" @keydown.enter="submitFromInput"
         @keydown.down.exact="navigate($event, 1)" @keydown.up.exact="navigate($event, -1)"
         @keydown.ctrl.n.exact="navigate($event, 1)" @keydown.ctrl.p.exact="navigate($event, -1)"
         @keydown.esc="dismiss"
@@ -340,6 +353,15 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           </span>
           <span class="option-name">{{ item.label }}</span>
           <small v-if="item.kind !== 'query'">{{ item.detail }}</small>
+          <a
+            v-if="item.kind === 'mention'"
+            class="option-open"
+            :href="item.url"
+            rel="noopener noreferrer"
+            tabindex="-1"
+            aria-hidden="true"
+            @click.stop
+          >{{ t('打开', 'Open') }}</a>
         </li>
       </ul>
       <div v-if="hint" class="suggestions launcher-status" role="status">
@@ -374,6 +396,23 @@ html.dark .launcher-menu { background: color-mix(in srgb, var(--main-bg-c) 93%, 
 .option-icon img, .option-icon canvas { width: 18px; height: 18px; object-fit: contain; }
 .launcher-menu .option-name { flex: 0 0 auto; max-width: calc(100% - 44px); }
 .launcher-menu small { min-width: 0; font-size: .925em; color: color-mix(in srgb, var(--text-c-1) 90%, var(--main-bg-c)); }
+.launcher-menu li:has(.option-open) .option-name { max-width: min(52%, calc(100% - 86px)); }
+.option-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 44px;
+  margin-block: -5px;
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--text-c-1);
+  font-size: 13px;
+  text-decoration: none;
+}
+.option-open:hover { background: var(--control-focus-c); color: var(--text-c); }
 @media (forced-colors: active) {
   .launcher-menu li[aria-selected="true"] { outline: 1px solid Highlight; outline-offset: -1px; }
 }

@@ -6,7 +6,7 @@ const factory = {
   theme: 'MoonWhite',
   locale: 'auto',
   defaultProvider: 'chatgpt',
-  iconStyle: 'Plain',
+  iconStyle: 'Vivid',
   siteStyle: 'auto',
 }
 
@@ -19,10 +19,10 @@ const partial = normalizeSettings({ theme: 'EarlySpring' })
 assert.equal(partial.theme, 'EarlySpring')
 
 const updated = normalizeSettings({
-  ...factory, locale: 'en', iconStyle: 'Vivid',
+  ...factory, locale: 'en', iconStyle: 'Plain',
 })
 assert.equal(updated.locale, 'en')
-assert.equal(updated.iconStyle, 'Vivid')
+assert.equal(updated.iconStyle, 'Plain')
 assert.deepEqual(normalizeSettings([]), factory)
 assert.deepEqual(
   normalizeSettings({ showBanner: false, openInNewTab: true, googleAutocomplete: false, catalogSource: 'custom' }),
