@@ -156,6 +156,8 @@ The order of existing siblings belongs to their folder. A single-device reorder 
 
 A lost HTTP response can mean Drive accepted a conditional write. The private file carries the most recent opaque operation ID for each writer so its browser can recognize that write even after another device edits the file. The public JSON export contains only bookmarks and preferences. If the previously connected file disappears or is replaced, sync pauses with local data intact. An explicit reconnect uses the ordinary first-connection merge.
 
+The home cloud can also pause a healthy connection. This choice belongs to the current browser. Its IndexedDB record keeps the acknowledged file and any pending upload, so resuming can reconcile a completed write with edits made while paused. Other devices keep their own connection state. Settings owns account disconnection and its confirmation.
+
 ## Saved-state reads at write boundaries
 
 The homepage can render a default presentation if stored JSON is malformed. A command that exports data, modifies an existing value or publishes a catalog must distinguish a missing value from an unreadable value. The saved-state store makes that decision from a committed record. Quick Add checks the current catalog inside the write transaction. A preference change can initialize a catalog only when the stored catalog is absent. An explicit restore replaces the selected data.

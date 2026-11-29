@@ -69,10 +69,10 @@ A fixture earns a place here when a reviewer needs to interact with a state that
 
 | Priority | State a reviewer can inspect | Interaction and existing evidence |
 | --- | --- | --- |
-| Available | Drive connected, paused and disconnect confirmation | Run `npm run preview:drive` for isolated healthy and paused sessions. Check icon hover, arrow alignment, Retry, and both confirmation choices at desktop and mobile sizes. See [Drive preview](../drive-preview.md). |
+| Available | Drive connected, paused and disconnect confirmation | Run `npm run preview:drive` for isolated healthy and paused sessions. Check icon hover, arrow alignment, Pause syncing, Resume syncing, and both confirmation choices at desktop and mobile sizes. See [Drive preview](../drive-preview.md). |
 | Next | Bookmark HTML import with duplicate links, nested folders and a stale preview | Check the proposed changes, cancel once, then change the catalog in a second tab before applying. `bookmark-toolkit.spec.mjs` covers each outcome. |
 | Next | Model organization before sending and before applying suggestions | Switch a batch across the 50-item boundary, inspect what will be sent, and review a simulated response that moves, renames and tags a bookmark. `bookmark-toolkit.spec.mjs` also covers a provider change between preview and send. |
-| Useful for layout work | Mobile launcher with a long list of bookmark mentions | Enter `@`, navigate past the visible rows, select a bookmark, then try an unmatched query. `bookmark-mention-picker.spec.mjs` covers scrolling, keyboard selection and the empty result. |
+| Available | Command and bookmark suggestions on the homepage | Run `npm run preview:launcher -- --dark --narrow` to open both menus with synthetic browser state. Enter `@`, navigate past the visible rows, select a bookmark, then try an unmatched query. `bookmark-mention-picker.spec.mjs` covers scrolling, keyboard selection and the empty result. |
 | Keep in the test suite | Aborted IndexedDB writes, conditional Drive uploads, SQLite revision conflicts and OAuth callbacks | Their important outcomes are the persisted bytes, revision or request count. Browser and API tests assert those outcomes directly. |
 
 ## Open work

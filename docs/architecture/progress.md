@@ -234,6 +234,10 @@ Code, state and public contracts were reviewed across browser components, domain
 
 The integrated worktree passed the build, type and lint checks, all 183 Chromium cases, 173 WebKit cases (10 platform-specific skips), both Pages Functions cases and all nine companion tests. The pinned screenshot checker matched both README images.
 
-The settings row now owns connection and disconnection. The home cloud shows status on hover and offers one Retry action when recovery is available. At a 320px viewport the popover arrow was nearly five CSS pixels off center. Using the component’s built-in center alignment kept the arrow within one CSS pixel of the cloud icon in desktop and mobile tests.
+The settings row now owns connection and disconnection. The home cloud shows status on hover and offers Pause syncing, Resume syncing or Retry according to its state. At a 320px viewport the popover arrow was nearly five CSS pixels off center. Using the component’s built-in center alignment kept the arrow within one CSS pixel of the cloud icon in desktop and mobile tests.
 
-The Drive fixture opens real connected and paused pages against separate synthetic accounts, with desktop and narrow viewport captures. After integrating the startup and mobile control fixes, Chromium passed 185 cases and WebKit passed 175 with ten platform-specific skips. The fixture also exercised Retry and both disconnect choices.
+The Drive fixture opens real connected and paused pages against separate synthetic accounts, with desktop and narrow viewport captures. After integrating the startup and mobile control fixes, Chromium passed 185 cases and WebKit passed 175 with ten platform-specific skips. The fixture also exercised recovery and both disconnect choices.
+
+The two homepage launcher menus use the packaged icon for a known bookmark host and a local bookmark icon for other hosts. Opening either menu keeps private bookmark addresses local. Both interactive preview commands build the checkout in a temporary directory. The Drive preview exercises manual pause across reloads and recovery from a replaced file. The launcher preview captures both menus at desktop and mobile widths in light and dark mode.
+
+The manual pause tests also hold an upload open in a second tab, change a preference locally while paused, and resume after Drive acknowledges the earlier upload. A separate case removes a bookmark in Drive while the paused browser adds one locally. Both changes survive the next sync.
