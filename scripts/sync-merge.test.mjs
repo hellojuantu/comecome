@@ -124,27 +124,36 @@ test('incompatible moves use the cloud destination and preserve bookmark edits',
   assert.deepEqual(groups(result).map(g => g.siteList), [[], [], [moved]])
 })
 
-test('disjoint reorderings combine in both directions', () => {
-  const base = backup(category(1, group(1, 1, 2, 3, 4)))
+test('each folder adopts a single-device reorder independently', () => {
+  const base = backup(category(1, group(1, 1, 2, 3), group(2, 4, 5)))
   const local = structuredClone(base)
   const cloud = structuredClone(base)
-  permute(local, 2, 1, 3, 4)
-  permute(cloud, 1, 2, 4, 3)
+  permute(local, 3, 1, 2)
+  groups(cloud)[1].siteList.reverse()
   for (const [a, b] of [[local, cloud], [cloud, local]]) {
     const result = mergeBackups(base, a, b)
-    assert.deepEqual(ids(result), [2, 1, 4, 3])
+    assert.deepEqual(groups(result).map(g => g.siteList.map(s => s.id)), [[3, 1, 2], [5, 4]])
   }
 })
 
-test('an ordering cycle uses cloud order and keeps unrelated local reorders and insertions', () => {
-  const base = backup(category(1, group(1, 1, 2, 3, 4, 5)))
+test('two reorders of one folder use cloud order and retain insertions at surviving neighbors', () => {
+  const base = backup(category(1, group(1, 1, 2, 3, 4)))
   const local = structuredClone(base)
   const cloud = structuredClone(base)
-  permute(local, 2, 1, 3, 5, 4, 6)
-  permute(cloud, 1, 3, 2, 4, 5, 7)
-  const order = ids(mergeBackups(base, local, cloud))
-  assert.deepEqual(order.slice(0, 5), [1, 3, 2, 5, 4])
-  assert.deepEqual(new Set(order.slice(5)), new Set([6, 7]))
+  permute(local, 2, 1, 3, 4, 6)
+  permute(cloud, 1, 2, 4, 3, 7)
+  assert.deepEqual(ids(mergeBackups(base, local, cloud)), [1, 2, 4, 6, 3, 7])
+  assert.deepEqual(ids(mergeBackups(base, cloud, local)), [2, 1, 3, 7, 4, 6])
+})
+
+test('single-device reordering keeps leading, interior and trailing additions from its peer', () => {
+  const base = backup(category(1, group(1, 1, 2, 3)))
+  const local = structuredClone(base)
+  const cloud = structuredClone(base)
+  permute(local, 3, 1, 2)
+  permute(cloud, 4, 1, 5, 2, 3, 6)
+  for (const [a, b] of [[local, cloud], [cloud, local]])
+    assert.deepEqual(ids(mergeBackups(base, a, b)), [3, 6, 4, 1, 5, 2])
 })
 
 test('a fresh device adopts a populated account, preserving independent non-default settings', () => {
@@ -185,19 +194,18 @@ test('a deleted bookmark stays deleted when the other side edits a different one
   assert.deepEqual(sites(result), [{ ...site(2), tags: ['edited'] }])
 })
 
-test('merging moves across a 20,000-bookmark folder preserves untouched runs and independent edits', () => {
+test('two full reorders of a 20,000-bookmark folder keep cloud order and both insertions', () => {
   const entryIds = Array.from({ length: 20_000 }, (_, index) => index)
   const base = backup(category(1, group(1, ...entryIds)))
   const local = structuredClone(base)
   const cloud = structuredClone(base)
-  const l = sites(local)
-  const c = sites(cloud)
-  l.push(l.shift())
-  ;[c[9999], c[10000]] = [c[10000], c[9999]]
-  const result = mergeBackups(base, local, cloud)
-  const expected = c.map(s => s.id)
-  expected.push(expected.shift())
-  assert.deepEqual(ids(result), expected)
+  sites(local).reverse()
+  sites(local).push(site(20_000))
+  const order = [...entryIds.filter(id => id % 2), ...entryIds.filter(id => id % 2 === 0), 20_001]
+  permute(cloud, ...order)
+  const expected = [...order]
+  expected.splice(expected.indexOf(0) + 1, 0, 20_000)
+  assert.deepEqual(ids(mergeBackups(base, local, cloud)), expected)
 })
 
 test('clearing an icon, background and tags on both devices agrees with omission on Drive', () => {

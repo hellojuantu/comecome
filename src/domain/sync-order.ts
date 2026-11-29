@@ -1,148 +1,47 @@
-// Children that only exist on one side retain their position between shared neighbors.
-function weave(left: string[], right: string[]) {
-  const leftSet = new Set(left)
-  const rightSet = new Set(right)
-  const anchors = left.filter(id => rightSet.has(id))
-  if (!sameList(anchors, right.filter(id => leftSet.has(id))))
-    return undefined
-  const order: string[] = []
-  let i = 0
-  let j = 0
-  for (const anchor of [...anchors, undefined]) {
-    while (left[i] !== anchor || right[j] !== anchor) {
-      if (right[j] === anchor || (left[i] !== anchor && left[i] < right[j]))
-        order.push(left[i++])
-      else
-        order.push(right[j++])
-    }
-    if (anchor !== undefined)
-      order.push(anchor)
-    i++
-    j++
-  }
-  return order
-}
-
-function sameList(a: string[], b: string[]) {
-  return a.length === b.length && a.every((id, i) => id === b[i])
-}
-
-function positions(order: string[]) {
-  return new Map(order.map((id, i) => [id, i]))
-}
-
-// A run that stays adjacent in every snapshot has the same relation to all
-// outside items. Compare it once even when a bookmark moves across 20,000 others.
-function sharedRuns(base: string[], indexes: Map<string, number>[]) {
-  const runs = new Map<string, string[]>()
-  const followers = new Set<string>()
-  let previous = indexes.map(() => -2)
-  let run: string[] = []
-  for (const id of base) {
-    const ranks = indexes.map(index => index.get(id) ?? -2)
-    if (ranks.every((rank, i) => rank >= 0 && rank === previous[i] + 1)) {
-      run.push(id)
-      followers.add(id)
-    }
-    else {
-      run = [id]
-      runs.set(id, run)
-    }
-    previous = ranks
-  }
-  return { runs, followers }
-}
-
-interface Ranks { base: number; local: number; cloud: number }
-
-// A preceding relation is authoritative when both devices agree, or when it
-// changed from the base. A device missing either item contributes no relation.
-function precedes(a: Ranks, b: Ranks) {
-  const changed = a.base < 0 || b.base < 0 || a.base > b.base
-  const local = a.local >= 0 && b.local >= 0
-  const cloud = a.cloud >= 0 && b.cloud >= 0
-  return (local && a.local < b.local && (changed || !cloud || a.cloud < b.cloud))
-    || (cloud && a.cloud < b.cloud && (changed || !local || a.local < b.local))
-}
-
-// Kosaraju's two passes return the conflicting cycles and acyclic items in order.
-// Edges are computed on demand. Even a fully reordered folder uses linear space.
-function orderComponents(nodes: Ranks[]) {
-  function walk(starts: number[], reverse: boolean) {
-    const seen = new Set<number>()
-    const groups: number[][] = []
-    for (const start of starts) {
-      if (seen.has(start))
-        continue
-      const group: number[] = []
-      const stack = [{ id: start, next: 0 }]
-      seen.add(start)
-      while (stack.length) {
-        const frame = stack[stack.length - 1]
-        let child = frame.next
-        while (child < nodes.length && seen.size < nodes.length) {
-          if (!seen.has(child) && (reverse ? precedes(nodes[child], nodes[frame.id]) : precedes(nodes[frame.id], nodes[child])))
-            break
-          child++
-        }
-        if (child === nodes.length || seen.size === nodes.length) {
-          group.push(frame.id)
-          stack.pop()
-        }
-        else {
-          frame.next = child + 1
-          stack.push({ id: child, next: 0 })
-          seen.add(child)
-        }
+// Keep each run of new siblings beside the next shared sibling, or after the last
+// shared sibling when the run is at the end of the folder.
+function splitOrder(order: string[], shared: Set<string>) {
+  const anchors: string[] = []
+  const before = new Map<string, string[]>()
+  let tail: string[] = []
+  for (const id of order) {
+    if (shared.has(id)) {
+      anchors.push(id)
+      if (tail.length) {
+        before.set(id, tail)
+        tail = []
       }
-      groups.push(group)
-    }
-    return groups
-  }
-  const finished = walk(nodes.map((_, i) => i), false).flat()
-  return walk(finished.reverse(), true)
-}
-
-// Use the chosen shared order and retain every exclusive insertion from the other side.
-function prefer(primary: string[], secondary: string[]) {
-  const primaryIds = new Set(primary)
-  const before = new Map<string | undefined, string[]>()
-  let extras: string[] = []
-  for (const id of secondary) {
-    if (primaryIds.has(id)) {
-      before.set(id, extras)
-      extras = []
     }
     else {
-      extras.push(id)
+      tail.push(id)
     }
   }
-  return [...primary.flatMap(id => [...(before.get(id) ?? []), id]), ...extras]
+  return { anchors, before, tail, last: anchors.at(-1) }
+}
+
+// Same-gap insertions preserve each device's sequence. IDs break ties between devices.
+function combine(a: string[] = [], b: string[] = []) {
+  if (a.length && b.length && a[0] > b[0])
+    return [...b, ...a]
+  return [...a, ...b]
 }
 
 export function mergeOrder(base: string[], local: string[], cloud: string[]) {
-  const members = new Set([...local, ...cloud])
-  if (sameList(base, local) && cloud.length === members.size)
-    return cloud
-  if (sameList(base, cloud) && local.length === members.size)
-    return local
-  const compatible = weave(local, cloud)
-  if (compatible)
-    return compatible
+  const localIds = new Set(local)
+  const shared = new Set(cloud.filter(id => localIds.has(id)))
+  const left = splitOrder(local, shared)
+  const right = splitOrder(cloud, shared)
+  if (!shared.size)
+    return combine(left.tail, right.tail)
 
-  const previous = positions(base)
-  const left = positions(local)
-  const right = positions(cloud)
-  const { runs, followers } = sharedRuns(base, [left, right])
-  const ids = [...members].filter(id => !followers.has(id)).sort()
-  const ranks = ids.map(id => ({ base: previous.get(id) ?? -1, local: left.get(id) ?? -1, cloud: right.get(id) ?? -1 }))
-  return orderComponents(ranks).flatMap((component) => {
-    const group = component.flatMap(i => runs.get(ids[i]) ?? [ids[i]])
-    if (component.length === 1)
-      return group
-    const members = new Set(group)
-    const l = local.filter(id => members.has(id))
-    const r = cloud.filter(id => members.has(id))
-    return prefer(r, l)
-  })
+  // The relative order of existing siblings is one folder property.
+  const original = base.filter(id => shared.has(id))
+  const existing = new Set(original)
+  const reordered = (order: string[]) => order.filter(id => existing.has(id)).some((id, i) => id !== original[i])
+  const anchors = (reordered(left.anchors) && !reordered(right.anchors)) ? left.anchors : right.anchors
+  return anchors.flatMap(id => [
+    ...combine(left.before.get(id), right.before.get(id)),
+    id,
+    ...combine(left.last === id ? left.tail : [], right.last === id ? right.tail : []),
+  ])
 }
