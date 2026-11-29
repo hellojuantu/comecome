@@ -284,7 +284,7 @@ async function selectCatalog(page, source) {
 }
 
 function savedBookmark(id, name) {
-  return { id, name, url: `https://example.org/${id}`, favicon: '/favicon.png' }
+  return { id, name, url: `https://example.org/${id}`, favicon: '/svg/favicon.svg' }
 }
 
 async function exportBackup(page) {

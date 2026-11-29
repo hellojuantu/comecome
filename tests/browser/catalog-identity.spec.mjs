@@ -13,7 +13,7 @@ function category(id, name, siteIds) {
         id,
         name: `${name} ${index + 1}`,
         url: `https://example.org/${name.toLowerCase()}/${index + 1}`,
-        favicon: '/favicon.png',
+        favicon: '/svg/favicon.svg',
         bgColor: '#123456',
         tags: [name.toLowerCase()],
       })),
