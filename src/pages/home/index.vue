@@ -138,12 +138,12 @@ onBeforeRouteUpdate(async (to, from) => {
   border-bottom: 2px solid transparent;
   color: var(--text-c-1);
   font-size: 15px;
+  font-weight: 550;
 }
 
 .settings-nav .settings-current {
   border-bottom-color: var(--text-c);
   color: var(--text-c);
-  font-weight: 650;
 }
 
 .settings-subpage {

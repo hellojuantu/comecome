@@ -66,6 +66,31 @@ test('the home banner always shows and links open in the current tab', async ({ 
   expect(context.pages()).toEqual([page])
 })
 
+for (const { name, width, height } of viewports.filter(viewport => viewport.name !== 'small desktop')) {
+  test(`settings navigation keeps its position on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/setting')
+    const navigation = page.getByRole('navigation', { name: 'Settings pages' })
+    const tabs = navigation.getByRole('link')
+    await expect(tabs).toHaveText(['Preferences', 'Edit bookmarks', 'About'])
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+    const positions = () => tabs.evaluateAll(links => links.map((link) => {
+      const { x, width } = link.getBoundingClientRect()
+      return { x, width }
+    }))
+    const initial = await positions()
+
+    for (const label of ['Edit bookmarks', 'About', 'Preferences']) {
+      const tab = navigation.getByRole('link', { name: label, exact: true })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-current', 'page')
+      expect(await positions()).toEqual(initial)
+    }
+  })
+}
+
 test('preferences and bookmarks use the same save and cancel controls', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/setting')
