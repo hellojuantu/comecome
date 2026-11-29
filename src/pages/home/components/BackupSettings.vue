@@ -16,7 +16,6 @@ const { t } = settingStore
 const drive = useDriveBackupStore()
 const driveError = computed(() => {
   switch (drive.problem) {
-    case 'auth': return t('请重新授权 Google Drive。', 'Authorize Google Drive again to resume backups.')
     case 'config': return t('此版本尚未配置 Google Drive。', 'Google Drive is not configured for this site.')
     case 'network': return t('无法连接 Google Drive。', 'Could not reach Google Drive.')
     case 'conflict': return t('云端备份已更改，请重新连接后检查。', 'The Drive backup changed. Reconnect to review it.')
@@ -148,11 +147,8 @@ async function transfer(action: 'save' | 'load') {
         <p v-if="!driveConfigured" class="preference-note">
           {{ t('此版本尚未配置 Google Drive 备份。', 'Google Drive backup is not configured for this site.') }}
         </p>
-        <p v-else-if="drive.phase !== 'disconnected'" class="preference-note" role="status">
-          <template v-if="drive.phase === 'connecting'">
-            {{ t('正在连接…', 'Connecting…') }}
-          </template>
-          <template v-else-if="drive.phase === 'saving'">
+        <p v-else-if="driveError || drive.phase === 'saving' || drive.phase === 'connected'" class="preference-note" role="status">
+          <template v-if="drive.phase === 'saving'">
             {{ t('正在备份…', 'Backing up…') }}
           </template>
           <template v-else-if="driveError">

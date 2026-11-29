@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { personalizationPrompt } from '@/domain/ai-personalization'
 import { useSettingStore } from '@/stores/setting'
 
@@ -8,10 +8,17 @@ const { t } = settings
 const prompt = computed(() => personalizationPrompt(new URL('/', location.href).href, settings.locale))
 const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
 
+let resetFeedback: ReturnType<typeof setTimeout>
+onBeforeUnmount(() => clearTimeout(resetFeedback))
+
 async function copyPrompt() {
+  clearTimeout(resetFeedback)
   try {
     await navigator.clipboard.writeText(prompt.value)
     copyState.value = 'copied'
+    resetFeedback = setTimeout(() => {
+      copyState.value = 'idle'
+    }, 1600)
   }
   catch {
     copyState.value = 'failed'
@@ -28,10 +35,9 @@ async function copyPrompt() {
         </h3>
       </div>
       <div class="preference-actions">
-        <button type="button" @click="copyPrompt">
-          {{ t('复制提示词', 'Copy prompt') }}
+        <button type="button" aria-live="polite" @click="copyPrompt">
+          {{ copyState === 'copied' ? t('已复制', 'Copied') : t('复制提示词', 'Copy prompt') }}
         </button>
-        <span v-if="copyState === 'copied'" role="status">{{ t('已复制，粘贴到 Codex 或 Claude 即可。', 'Copied. Paste into Codex or Claude.') }}</span>
       </div>
     </div>
     <label v-if="copyState === 'failed'" class="tool-field">
