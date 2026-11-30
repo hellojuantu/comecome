@@ -104,6 +104,26 @@ async function saveBookmarkFromHome(page, name = 'Local notes', url = 'https://s
   await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
 }
 
+test.describe('mobile Drive', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 680 } })
+
+  test('the homepage cloud icon connects Drive after an explicit tap', async ({ page, context, driveOrigin }) => {
+    const drive = await stubDrive(context)
+    await page.goto(driveOrigin)
+    const connect = driveButton(page, 'Connect Google Drive')
+    await expect(connect).toBeVisible()
+    await expect(connect).toHaveText('')
+    const { width, height } = await connect.boundingBox()
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+    expect(drive.requests).toBe(0)
+    expect(await page.evaluate(() => window.driveConsent)).toBeUndefined()
+
+    await connect.tap()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    expect(await page.evaluate(() => window.driveConsent)).toEqual({ clientId, scope, includeGranted: false })
+  })
+})
+
 test('Drive uses explicit app-data consent and backs up committed changes outside Settings', async ({ page, context, driveOrigin }) => {
   const drive = await stubDrive(context)
   await page.goto(`${driveOrigin}/setting`)
@@ -603,6 +623,23 @@ persistentTest.describe('persistent Drive backup', () => {
     })
     return device
   }
+
+  persistentTest('the home cloud icon starts the OAuth redirect only when clicked', async ({ page, context, driveOrigin }) => {
+    await stubDrive(context)
+    const device = await authorizeDevice(context)
+    await page.goto(driveOrigin)
+    const connect = driveButton(page, 'Connect Google Drive')
+    await expect(connect).toBeVisible()
+    expect(device.consents).toBe(0)
+    expect(device.tokens).toBe(0)
+    await connect.click()
+    await expect(driveButton(page, 'Disconnect')).toBeEnabled()
+    await expect(page).toHaveURL(`${driveOrigin}/setting`)
+    expect(device.consents).toBe(1)
+
+    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+  })
 
   persistentTest('manual pause survives a reload and a second tab, then merges offline bookmarks with a cloud deletion', async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context, existingBackup)

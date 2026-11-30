@@ -75,7 +75,7 @@ function scoreBookmark({ site, category, group }: BookmarkSearchResult, url: URL
   return score / terms.length
 }
 
-export function searchBookmarkMentions(catalog: readonly Category[], query: string, locale: Language, includeMention: (url: URL) => boolean): BookmarkSearchResult[] {
+export function searchBookmarks(catalog: readonly Category[], query: string, locale: Language): BookmarkSearchResult[] {
   const phrase = normalize(query.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, ''))
   if (!phrase && query.trim())
     return []
@@ -87,8 +87,6 @@ export function searchBookmarkMentions(catalog: readonly Category[], query: stri
     for (const group of category.groupList) {
       for (const site of group.siteList) {
         const url = new URL(site.url)
-        if (!includeMention(url))
-          continue
         const result = { site, category, group, href: url.href }
         const score = phrase ? scoreBookmark(result, url, phrase, terms, locale) : 1
         if (score > (ranked.get(url.href)?.score ?? 0))

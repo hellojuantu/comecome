@@ -71,7 +71,7 @@ test.describe('launcher autocomplete', () => {
     await expect(page).toHaveURL(url => url.origin === 'https://www.google.com' && url.searchParams.get('q') === '東京 天気')
   })
 
-  test('keeps commands, mentions, and unfinished IME input out of suggestion requests', async ({ page }) => {
+  test('keeps commands, bookmark shortcuts, and unfinished IME input out of suggestion requests', async ({ page }) => {
     const requests = []
     await page.route(googleSuggestions, async (route) => {
       requests.push(new URL(route.request().url()).searchParams.get('q'))

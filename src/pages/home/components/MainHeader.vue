@@ -5,12 +5,14 @@ import { RouterLink } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
+import { driveConfigured } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const { t } = settingStore
 const drive = useDriveBackupStore()
 const showDetails = ref(false)
 const statusButton = ref<HTMLButtonElement>()
+const connectLabel = computed(() => t('连接 Google Drive', 'Connect Google Drive'))
 onMounted(() => {
   if (!settingStore.driveCallback)
     drive.resume()
@@ -51,7 +53,10 @@ const syncAction = computed(() => {
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
+    <button v-if="!settingStore.isSetting && driveConfigured && !status" type="button" class="backup-status" :aria-label="connectLabel" :title="connectLabel" @click="drive.connect()">
+      <span i-carbon:cloud aria-hidden="true" />
+    </button>
+    <NPopover v-else-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
       <template #trigger>
         <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
           <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -103,6 +108,10 @@ const syncAction = computed(() => {
 }
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
+.backup-status:focus-visible { border-radius: 9px; background: var(--site-hover-c); }
+@media (pointer: coarse) {
+  .backup-status { min-width: 44px; min-height: 44px; }
+}
 .backup-detail { display: grid; gap: 4px; max-width: calc(100vw - 3rem); }
 .backup-updated { display: flex; align-items: baseline; gap: .4em; white-space: nowrap; }
 .backup-detail > button {

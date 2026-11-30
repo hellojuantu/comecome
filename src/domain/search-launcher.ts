@@ -6,11 +6,14 @@ type Action = typeof actions[number]
 
 type Query =
   | { kind: 'text'; term: string }
+  | { kind: 'bookmarks'; term: string }
   | { kind: 'actions'; names: Action[]; argument: string }
   | { kind: 'unknownAction' }
 
 export function parseLauncherQuery(value: string): Query {
   const term = value.trim()
+  if (term.startsWith('@'))
+    return { kind: 'bookmarks', term: term.slice(1).trim() }
   if (term.startsWith('/')) {
     const name = term.slice(1).split(/\s+/, 1)[0].toLowerCase()
     const argument = term.slice(1 + name.length).trim()

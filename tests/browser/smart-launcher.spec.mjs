@@ -294,69 +294,39 @@ test('the bookmark menu reuses grid icons without fetching icons for search', as
   expect(requests).toEqual([])
 })
 
-test('mention selection stays local and inserts a bookmark reference into a question', async ({ page, context }) => {
-  const { input, picker, outbound, clipboard } = await launch({ page, context })
-  await picker.selectOption('claude')
-  await input.fill('Explain @ver')
-  const choices = page.getByRole('listbox').getByRole('option')
-  await expect(choices).toHaveCount(1)
-  await expect(choices.first()).toContainText('Vercel')
-  await input.press('ArrowDown')
-  await input.press('Enter')
-  await expect(input).toHaveValue('Explain @Vercel ')
-  await expect(page).toHaveURL('/')
-  expect(outbound).toEqual([])
-  await input.type('deployment')
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'claude.ai' && url.searchParams.get('q') === 'Explain [Vercel](https://vercel.com/) deployment')
-  expect(outbound).toHaveLength(1)
-  expect(clipboard).toEqual([])
-})
-
 for (const action of ['pointer', 'keyboard']) {
-  test(`the bookmark Open action navigates directly by ${action}`, async ({ page, context }) => {
-    const { input, outbound } = await launch({ page, context })
-    await input.fill('Question about @private')
-    const option = page.getByRole('option').filter({ hasText: 'Private Atlas' })
+  test(`a bookmark opens in the current tab by ${action}, without changing the provider`, async ({ page, context }) => {
+    const { input, picker, outbound } = await launch({ page, context })
+    await picker.selectOption('google')
+    await input.fill('@project.example')
+    const option = page.getByRole('option', { name: /Private Atlas/ })
     await expect(option).toHaveCount(1)
-    if (action === 'keyboard') {
-      await input.press('Alt+Enter')
+    await expect(picker).toHaveValue('google')
+    await expect(page.getByRole('button', { name: 'Open Private Atlas' })).toBeVisible()
+    if (action === 'pointer') {
+      const caption = option.getByText('Open', { exact: true })
+      await caption.hover()
+      await expect(caption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     }
-    else {
-      const open = option.getByText('Open', { exact: true })
-      await expect(open).toHaveAttribute('href', 'https://project.example/atlas')
-      await open.click()
-    }
+    const [request] = await Promise.all([
+      page.waitForRequest('https://project.example/atlas'),
+      action === 'keyboard' ? input.press('Enter') : option.getByText('Private Atlas').click(),
+    ])
     await expect(page).toHaveURL('https://project.example/atlas')
+    expect(request.headers().referer).toBeUndefined()
+    expect(context.pages()).toEqual([page])
     expect(outbound).toEqual(['https://project.example/atlas'])
   })
 }
 
-test('a mention switches Google to ChatGPT and retains the requested action', async ({ page, context }) => {
-  const { input, picker, outbound } = await launch({ page, context })
-  await picker.selectOption('google')
-  await input.fill('Summarize @ver')
-  await page.getByRole('listbox').getByRole('option').filter({ hasText: 'Vercel' }).click()
-  await expect(picker).toHaveValue('chatgpt')
-  await expect(input).toHaveValue('Summarize @Vercel ')
-  await input.type('and explain deployment')
-  expect(outbound).toEqual([])
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Summarize [Vercel](https://vercel.com/) and explain deployment' && !url.searchParams.has('hints'))
-})
-
-test('mention results search the default catalog before the first edit', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context }, {}, null)
+test('bookmark shortcuts use the default catalog before the first edit', async ({ page, context }) => {
+  const { input } = await launch({ page, context }, {}, null)
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@private')
-  await expect(choices.filter({ hasText: 'Private Atlas' })).toHaveCount(0)
-  await input.fill('@x')
-  await choices.filter({ has: page.getByText('X', { exact: true }) }).click()
-  await expect(input).toHaveValue('@X ')
-  await input.pressSequentially('explain how Lists work')
-  expect(outbound).toEqual([])
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[X](https://x.com/) explain how Lists work')
+  await expect(choices).toHaveCount(0)
+  await input.fill('@chatgpt')
+  await choices.getByText('ChatGPT', { exact: true }).click()
+  await expect(page).toHaveURL('https://chatgpt.com/')
 })
 
 test('bare @ lists the active catalog and can be dismissed by keyboard or outside click', async ({ page, context }) => {
@@ -376,39 +346,21 @@ test('bare @ lists the active catalog and can be dismissed by keyboard or outsid
   expect(outbound).toEqual([])
 })
 
-test('multiple inline mentions retain their text and become links when sent', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context })
-  const choices = page.getByRole('listbox').getByRole('option')
-  await input.fill('Compare @ver')
-  await choices.filter({ hasText: 'Vercel' }).click()
-  await input.type('and @pri')
-  await choices.filter({ hasText: 'Private Atlas' }).click()
-  await expect(input).toHaveValue('Compare @Vercel and @Private Atlas ')
-  expect(outbound).toEqual([])
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === 'Compare [Vercel](https://vercel.com/) and [Private Atlas](https://project.example/atlas)')
-})
-
-test('removing one of two same-title mentions keeps only the selected URL', async ({ page, context }) => {
-  const { input, outbound } = await launch({ page, context }, {}, [
+test('same-name bookmarks open the URL from the selected row', async ({ page, context }) => {
+  const destination = 'https://beta.example/guide'
+  const { input } = await launch({ page, context }, {}, [
     { id: 5, name: 'Guide', url: 'https://alpha.example/guide' },
-    { id: 6, name: 'Guide', url: 'https://beta.example/guide' },
+    { id: 6, name: 'Guide', url: destination },
   ])
+  await page.route(destination, route => route.fulfill({ body: 'Destination' }))
   const choices = page.getByRole('listbox').getByRole('option')
   await input.fill('@gui')
-  await choices.filter({ hasText: 'alpha.example' }).click()
-  await input.pressSequentially('@gui')
+  await expect(choices).toHaveCount(2)
   await choices.filter({ hasText: 'beta.example' }).click()
-  await expect(input).toHaveValue('@Guide @Guide ')
-  await input.evaluate(field => field.setSelectionRange(0, 7))
-  await input.press('Backspace')
-  await input.press('End')
-  expect(outbound).toEqual([])
-  await input.press('Enter')
-  await expect(page).toHaveURL(url => url.hostname === 'chatgpt.com' && url.searchParams.get('q') === '[Guide](https://beta.example/guide)')
+  await expect(page).toHaveURL(destination)
 })
 
-for (const term of ['How do I organize bookmarks in Firefox?', 'find my saved Private Atlas', 'Java 25 virtual thread 最佳实践', 'research papers on virtual threads', '动']) {
+for (const term of ['How do I organize bookmarks in Firefox?', 'find my saved Private Atlas', 'Java 25 virtual thread 最佳实践', 'research papers on virtual threads', 'Explain @vercel', 'mail@example.org', '动']) {
   test(`general question follows the selected platform: ${term}`, async ({ page, context }) => {
     const { input, picker, outbound } = await launch({ page, context })
     await picker.selectOption('claude')
@@ -499,17 +451,21 @@ test.describe('mobile actions', () => {
     })
   }
 
-  test('a long Chinese bookmark title leaves the Open action tappable', async ({ page, context }) => {
+  test('a long Chinese bookmark title leaves Open visible without a separate touch highlight', async ({ page, context }) => {
     const title = '很长的书签名称'.repeat(8)
     const url = 'https://project.example/mobile'
     const { input } = await launch({ page, context }, { locale: 'zh-CN' }, [{ id: 5, name: title, url }])
     await input.fill('@很长的书签')
-    const action = page.getByRole('option').filter({ hasText: title }).getByText('打开', { exact: true })
+    const option = page.getByRole('option').filter({ hasText: title })
+    const action = option.getByText('打开', { exact: true })
     await expect(action).toBeInViewport({ ratio: 1 })
-    const dimensions = await action.evaluate(link => [link.offsetWidth, link.offsetHeight])
-    expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44)
+    await expect(option).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(action).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(option.locator('a, button')).toHaveCount(0)
+    expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44)
     await action.tap()
     await expect(page).toHaveURL(url)
+    expect(context.pages()).toEqual([page])
   })
 
   test('choosing a destination returns the touch highlight to rest while typing', async ({ page }) => {
@@ -523,7 +479,7 @@ test.describe('mobile actions', () => {
     await expect(face).toHaveCSS('background-color', rest)
   })
 
-  test('touch users can choose bookmarks and settings from the two menus', async ({ page, context }) => {
+  test('touch users can dismiss the bookmark menu and open settings', async ({ page, context }) => {
     const { input, outbound, clipboard } = await launch({ page, context })
     await input.tap()
     await expect(page.getByRole('status')).toBeHidden()
@@ -535,8 +491,10 @@ test.describe('mobile actions', () => {
     await expect(input).toHaveValue('@')
     await input.tap()
     await expect(choices).toHaveCount(2)
-    await choices.filter({ hasText: 'Vercel' }).tap()
-    await expect(input).toHaveValue('@Vercel ')
+    await input.press('ArrowDown')
+    const vercel = choices.filter({ hasText: 'Vercel' })
+    await expect(vercel).toHaveAttribute('aria-selected', 'true')
+    await expect(vercel).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await input.fill('/s')
     await expect(choices).toHaveText(['/settingsOpen preferences'])
     await choices.first().tap()
