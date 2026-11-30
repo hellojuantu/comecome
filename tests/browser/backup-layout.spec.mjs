@@ -27,6 +27,11 @@ for (const locale of ['en-US', 'zh-CN']) {
       await page.goto('/privacy.html')
       await writeBrowserState(page, { driveStatus: 'file-changed', driveClient: 'device', driveRevision: null, drivePending: null })
       await page.goto('/setting')
+      const zh = locale === 'zh-CN'
+      const backup = page.getByRole('region', { name: zh ? '同步与备份' : 'Sync and backups' })
+      await expect(backup).toHaveText(zh
+        ? /^同步与备份\s*Google Drive 同步\s*断开\s*本地备份文件\s*导出 JSON\s*导入 JSON$/
+        : /^Sync and backups\s*Google Drive sync\s*Disconnect\s*Local backup file\s*Export JSON\s*Import JSON$/, { useInnerText: true })
       const rows = page.locator('.preference-tools .preference-row')
       await expect(rows).toHaveCount(3)
 

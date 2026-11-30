@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { syncChangeNotice } from '../drive-messages'
 import DriveSyncSettings from './DriveSyncSettings.vue'
 import ConfirmationDialog from './ConfirmationDialog.vue'
+import PreferenceActionRow from './PreferenceActionRow.vue'
 import { readBackup, writeBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
@@ -79,18 +80,15 @@ async function importFile() {
   <section class="backup" :aria-label="t('同步与备份', 'Sync and backups')">
     <h2>{{ t('同步与备份', 'Sync and backups') }}</h2>
     <DriveSyncSettings />
-    <div class="preference-row">
-      <h3>{{ t('本地备份文件', 'Local backup file') }}</h3>
-      <div class="preference-actions">
-        <button type="button" @click="exportFile">
-          {{ t('导出 JSON', 'Export JSON') }}
-        </button>
-        <button ref="importButton" type="button" :disabled="busy" @click="fileInput?.click()">
-          {{ t('导入 JSON', 'Import JSON') }}
-        </button>
-        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-      </div>
-    </div>
+    <PreferenceActionRow :label="t('本地备份文件', 'Local backup file')">
+      <button type="button" @click="exportFile">
+        {{ t('导出 JSON', 'Export JSON') }}
+      </button>
+      <button ref="importButton" type="button" :disabled="busy" @click="fileInput?.click()">
+        {{ t('导入 JSON', 'Import JSON') }}
+      </button>
+      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+    </PreferenceActionRow>
     <p v-if="status" class="status" role="status">
       {{ status }}
     </p>

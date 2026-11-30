@@ -4,6 +4,7 @@ import { useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import ConfirmationDialog from './ConfirmationDialog.vue'
+import PreferenceActionRow from './PreferenceActionRow.vue'
 import { useSettingStore } from '@/stores/setting'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { driveConfigured, offlineDrive } from '@/utils/google-drive'
@@ -62,22 +63,17 @@ const syncStatus = computed(() => {
 </script>
 
 <template>
-  <div class="preference-row" role="group" aria-labelledby="drive-sync-label">
-    <h3 id="drive-sync-label">
-      {{ t('Google Drive 同步', 'Google Drive sync') }}
-    </h3>
-    <div class="preference-actions">
-      <button v-if="settings.driveUsed" type="button" :disabled="drive.phase === 'connecting' || drive.phase === 'saving'" :title="syncStatus" @click="confirmDisconnect">
-        {{ t('断开', 'Disconnect') }}
-      </button>
-      <button v-else-if="!driveConfigured" type="button" disabled :title="t(...driveProblems.config)">
-        {{ t('未配置', 'Unavailable') }}
-      </button>
-      <button v-else type="button" :disabled="drive.phase === 'connecting'" :title="syncStatus" @click="drive.connect()">
-        {{ drive.phase === 'connecting' ? t('正在连接…', 'Connecting…') : t('连接', 'Connect') }}
-      </button>
-    </div>
-  </div>
+  <PreferenceActionRow :label="t('Google Drive 同步', 'Google Drive sync')">
+    <button v-if="settings.driveUsed" type="button" :disabled="drive.phase === 'connecting' || drive.phase === 'saving'" :title="syncStatus" @click="confirmDisconnect">
+      {{ t('断开', 'Disconnect') }}
+    </button>
+    <button v-else-if="!driveConfigured" type="button" disabled :title="t(...driveProblems.config)">
+      {{ t('未配置', 'Unavailable') }}
+    </button>
+    <button v-else type="button" :disabled="drive.phase === 'connecting'" :title="syncStatus" @click="drive.connect()">
+      {{ drive.phase === 'connecting' ? t('正在连接…', 'Connecting…') : t('连接', 'Connect') }}
+    </button>
+  </PreferenceActionRow>
   <ConfirmationDialog
     :show="confirmingDisconnect"
     :title="t('断开 Google Drive 同步？', 'Disconnect Google Drive sync?')"

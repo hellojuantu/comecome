@@ -13,6 +13,8 @@ const browserFrameworks = new Set(['vue', 'pinia', 'vue-router', 'vuedraggable',
 const preset = join(src, 'preset.json')
 const presetOwner = join(src, 'domain/preset.ts')
 const selectOwner = join(src, 'components/AppSelect.vue')
+const preferenceRowOwner = join(src, 'pages/home/components/PreferenceActionRow.vue')
+const preferenceRowClasses = new Set(['preference-row', 'preference-actions'])
 const dropdownTags = new Set(['select', 'n-select', 'nselect'])
 const sourceExtensions = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json', '.vue']
 const failures = []
@@ -101,10 +103,13 @@ function resolveImport(fromFile, spec) {
 
 function templateExpressions(file, root) {
   const expressions = []
+  let hasActionLayout = false
   function visit(node) {
     if (file !== selectOwner && dropdownTags.has(node.tag?.toLowerCase()))
       failures.push(`${relative(src, file)} renders its own dropdown. Use AppSelect.vue.`)
     for (const prop of node.props ?? []) {
+      if (prop.name === 'class' && prop.value?.content.split(/\s+/).some(name => preferenceRowClasses.has(name)))
+        hasActionLayout = true
       if (prop.exp?.content)
         expressions.push(prop.exp.content)
     }
@@ -114,6 +119,8 @@ function templateExpressions(file, root) {
   }
   if (root)
     visit(root)
+  if (hasActionLayout && file !== preferenceRowOwner)
+    failures.push(`${relative(src, file)} renders its own Preferences action layout. Use PreferenceActionRow.vue.`)
   return expressions
 }
 
