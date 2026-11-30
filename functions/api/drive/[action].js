@@ -94,8 +94,8 @@ export async function onRequest({ request, params, env }) {
   const { origin } = url
   const { action } = params
   const callback = `${origin}/api/drive/callback`
-  function finish(outcome, reason, cookies = []) {
-    const redirect = response(303, null, [cookie(flowName, '', 0), ...cookies], `${origin}/setting?drive=${outcome}`)
+  function finish(outcome, reason, cookies = [], path = '/setting') {
+    const redirect = response(303, null, [cookie(flowName, '', 0), ...cookies], `${origin}${path}?drive=${outcome}`)
     if (reason)
       redirect.headers.set('X-C2Tab-Drive-Reason', reason)
     return redirect
@@ -125,6 +125,7 @@ export async function onRequest({ request, params, env }) {
     if (action === 'connect') {
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)))
       const state = base64url(crypto.getRandomValues(new Uint8Array(32)))
+      const fromHome = url.searchParams.get('return') === 'home'
       const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth')
       auth.search = new URLSearchParams({
         client_id: env.GOOGLE_DRIVE_CLIENT_ID,
@@ -138,7 +139,7 @@ export async function onRequest({ request, params, env }) {
         code_challenge: base64url(await crypto.subtle.digest('SHA-256', encoder.encode(verifier))),
         code_challenge_method: 'S256',
       }).toString()
-      return response(303, null, [await seal(key, origin, flowName, { state, verifier }, flowAge)], auth.href)
+      return response(303, null, [await seal(key, origin, flowName, { state, verifier, fromHome }, flowAge)], auth.href)
     }
     if (action === 'callback') {
       const flow = await unseal(key, request, origin, flowName)
@@ -157,7 +158,8 @@ export async function onRequest({ request, params, env }) {
         return finish('error', 'invalid_grant')
       if (typeof grant.refresh_token !== 'string' || !grant.refresh_token)
         return finish('error', 'missing_refresh_token')
-      return finish('connected', null, [await seal(key, origin, sessionName, grant.refresh_token, sessionAge)])
+      const session = await seal(key, origin, sessionName, grant.refresh_token, sessionAge)
+      return finish('connected', null, [session], flow.fromHome === true ? '/' : '/setting')
     }
 
     const refresh = await unseal(key, request, origin, sessionName)

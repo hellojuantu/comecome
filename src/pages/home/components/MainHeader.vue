@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { NPopover, NTooltip } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
@@ -14,10 +14,6 @@ const showDetails = ref(false)
 const showTooltip = ref(false)
 const statusButton = ref<HTMLButtonElement>()
 const connectLabel = computed(() => t('连接 Google Drive', 'Connect Google Drive'))
-onMounted(() => {
-  if (!settingStore.driveCallback)
-    drive.resume()
-})
 const status = computed(() => {
   switch (drive.phase) {
     case 'connected': return t('已同步', 'Synced')

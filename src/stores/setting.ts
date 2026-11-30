@@ -14,7 +14,7 @@ export const useSettingStore = defineStore('setting', () => {
   const isSetting = computed(() => route.name === 'setting' || isEditingBookmarks.value || isBookmarkImport.value || isAbout.value)
   const driveCallback = computed(() => {
     const result = route.query.drive
-    if (route.name === 'setting' && (result === 'connected' || result === 'denied' || result === 'error'))
+    if ((route.name === 'home' || route.name === 'setting') && (result === 'connected' || result === 'denied' || result === 'error'))
       return result
     return undefined
   })

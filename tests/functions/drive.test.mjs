@@ -91,3 +91,21 @@ test('disconnect removes this device’s cookies even when provider configuratio
   assert.equal((await call('disconnect', { method: 'POST', from: 'https://other.example' })).status, 403)
   assert.equal((await call('token', { method: 'POST', config: {} })).status, 503)
 })
+
+test('successful Drive callbacks use only the destination recorded at authorization start', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    access_token: 'first-access', expires_in: 3600, refresh_token: 'private-refresh',
+  }))
+
+  for (const [query, path] of [['?return=home', '/'], ['', '/setting'], ['?return=https://other.example/', '/setting']]) {
+    const start = await call('connect', { query })
+    const google = new URL(start.headers.get('Location'))
+    const state = google.searchParams.get('state')
+    assert.equal(google.searchParams.get('redirect_uri'), `${origin}/api/drive/callback`)
+    const result = await call('callback', {
+      cookie: readCookie(start, '__Host-c2tab-drive-flow'),
+      query: `?state=${state}&code=provider-code&return=home`,
+    })
+    assert.equal(result.headers.get('Location'), `${origin}${path}?drive=connected`)
+  }
+})
