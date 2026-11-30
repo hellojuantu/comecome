@@ -63,7 +63,11 @@ const syncAction = computed(() => {
             <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
             <path d="m9 12.5 2.1 2.1 4.2-4.2" />
           </svg>
-          <span v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" i-carbon:cloud-upload aria-hidden="true" />
+          <svg v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
+            <circle v-if="drive.phase === 'connecting'" class="drive-spinner" cx="12" cy="13" r="2.75" pathLength="100" stroke-dasharray="72 28" />
+            <path v-else class="drive-upload-arrow" d="M12 16v-5m-2.5 2.5L12 11l2.5 2.5" />
+          </svg>
           <span v-else i-carbon:cloud-offline aria-hidden="true" />
         </button>
       </template>
@@ -109,6 +113,16 @@ const syncAction = computed(() => {
 .backup-status span { font-size: 17px; }
 .backup-status:hover { color: var(--text-c); }
 .backup-status:focus-visible { border-radius: 9px; background: var(--site-hover-c); }
+@media (prefers-reduced-motion: no-preference) {
+  .drive-spinner { transform-box: fill-box; transform-origin: center; animation: drive-spin .9s linear infinite; }
+  .drive-upload-arrow { animation: drive-upload 1.1s ease-in-out infinite; }
+}
+@keyframes drive-spin {
+  to { transform: rotate(1turn); }
+}
+@keyframes drive-upload {
+  50% { transform: translateY(-1.5px); }
+}
 @media (pointer: coarse) {
   .backup-status { min-width: 44px; min-height: 44px; }
 }

@@ -641,6 +641,54 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect(driveButton(page, 'Synced')).toBeVisible()
   })
 
+  persistentTest('busy sync animates the home cloud and explains why disconnect is disabled', async ({ page, context, driveOrigin }) => {
+    await stubDrive(context)
+    await authorizeDevice(context)
+    await createBackup(page, driveOrigin)
+    const token = Promise.withResolvers()
+    const upload = Promise.withResolvers()
+
+    await page.route('**/api/drive/token', async (route) => {
+      await token.promise
+      await route.fallback()
+    }, { times: 1 })
+    await page.route('https://www.googleapis.com/upload/**', async (route) => {
+      if (route.request().method() === 'PUT')
+        await upload.promise
+      await route.fallback()
+    })
+
+    try {
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.goto(driveOrigin)
+      const checking = driveButton(page, 'Checking sync')
+      await expect(checking).toBeVisible()
+      const animations = button => button.evaluate(element => element.getAnimations({ subtree: true }).length)
+      await expect.poll(() => animations(checking)).toBeGreaterThan(0)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await expect.poll(() => animations(checking)).toBe(0)
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+      await page.getByRole('link', { name: 'Settings', exact: true }).click()
+      await expect(driveButton(page, 'Checking…')).toBeDisabled()
+      token.resolve()
+      await expect(driveButton(page, 'Disconnect')).toBeEnabled()
+
+      await page.getByLabel('Theme palette').selectOption('EarlySpring')
+      await expect(driveButton(page, 'Syncing…')).toBeDisabled()
+      await page.getByRole('link', { name: 'Back to home', exact: true }).click()
+      const syncing = driveButton(page, 'Syncing')
+      await expect(syncing).toBeVisible()
+      await expect.poll(() => animations(syncing)).toBeGreaterThan(0)
+      upload.resolve()
+      await expect(driveButton(page, 'Synced')).toBeVisible()
+    }
+    finally {
+      token.resolve()
+      upload.resolve()
+    }
+  })
+
   persistentTest('manual pause survives a reload and a second tab, then merges offline bookmarks with a cloud deletion', async ({ page, context, driveOrigin }) => {
     const drive = await stubDrive(context, existingBackup)
     const device = await authorizeDevice(context)
