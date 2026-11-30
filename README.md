@@ -18,7 +18,7 @@ Open your bookmarks, search the web, or ask an AI assistant from your start page
 
 Type a question or a search term and press Enter. The launcher opens ChatGPT by default. Use the icon beside the search box to switch to Claude, Perplexity, or Google for this visit. To save a default, choose it in **Preferences**. Google receives partial queries for autocomplete as you type. The selected service receives the query you submit.
 
-Type `@` to include a bookmark link in a question. For example, select Vercel and ask how to deploy a static site. Type `/` to add a bookmark or open **Preferences**.
+Type `@` to find a bookmark by name or domain. Click a result or press Enter to open it in the current tab. Type `/` to add a bookmark or open **Preferences**.
 
 C2Tab starts with a built-in bookmark catalog. Add your own links and organize the same catalog. In **Settings → Edit bookmarks**, you can edit links and drag them into order. Choose **Import & organize** to import a bookmark HTML file or review duplicates.
 
@@ -26,7 +26,7 @@ The daily banner shows a featured bookmark and a rotating landscape photo. In **
 
 ## Sync and back up
 
-C2Tab saves bookmarks and preferences in your browser. Connect Google Drive to sync edits across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. To save a separate copy or restore one, use **Export JSON** or **Import JSON** in **Preferences**. [Google Drive sync guide](docs/google-drive-backup.md)
+C2Tab saves bookmarks and preferences in your browser. Select the cloud icon on the home page to connect Google Drive and sync edits across devices. If the linked file disappears or is replaced, sync pauses and your local data stays on this device. To save a separate copy or restore one, use **Export JSON** or **Import JSON** in **Preferences**. [Google Drive sync guide](docs/google-drive-backup.md)
 
 ## Organize bookmarks with an AI assistant
 

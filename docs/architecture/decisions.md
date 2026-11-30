@@ -24,7 +24,7 @@ The destination starts with the saved preference, initially ChatGPT. The selecto
 
 Google supplies suggestions for ordinary text while the user types, regardless of the selected destination. Selecting a suggestion submits it to that destination. The Google autocomplete script runs in a sandboxed iframe with an opaque origin, which keeps C2Tab's saved data out of reach of the script.
 
-Typing `@` at the caret opens a local search of the active catalog. A picked bookmark adds a reference to the draft. Select Open or press Alt+Enter to visit the highlighted bookmark in the current tab. The launcher tracks only the ranges it inserted, so email addresses and ordinary text are preserved. On submission it expands those references into Markdown links and sends them with the question. Attaching a bookmark while Google is selected switches the destination to ChatGPT.
+Start a query with `@` to search the bookmark catalog locally. Click a result or press Enter to open the selected bookmark in the current tab. The launcher sends ordinary questions to the selected provider.
 
 `/add` opens the bookmark form and saves to Quick saves on confirmation. `/settings` opens Preferences. Both actions stay inside C2Tab. The slash menu and bookmark picker use the same launcher input and suggestions list.
 
