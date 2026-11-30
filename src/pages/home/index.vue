@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { AsyncComponentLoader, Component } from 'vue'
-import { defineAsyncComponent, provide, shallowReactive } from 'vue'
+import { defineAsyncComponent, onMounted, provide, shallowReactive } from 'vue'
 import { useMessage } from 'naive-ui'
-import { RouterLink, onBeforeRouteUpdate, useRouter } from 'vue-router'
+import { RouterLink, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import MainHeader from './components/MainHeader.vue'
 import MainClock from './components/MainClock.vue'
 import MainSearch from './components/MainSearch.vue'
@@ -11,11 +11,14 @@ import SiteContainer from './components/SiteContainer.vue'
 import SettingsLoading from './components/SettingsLoading.vue'
 import SettingsContextAction from './components/SettingsContextAction.vue'
 import './components/toolkit.css'
+import { driveProblems } from './drive-messages'
 import { loadedFaviconsKey } from './loaded-favicons'
 import type { Site } from '@/types'
+import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useModalStore } from '@/stores/modal'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
+import { offlineDrive } from '@/utils/google-drive'
 
 defineOptions({ name: 'HomePage' })
 
@@ -33,8 +36,26 @@ const settingStore = useSettingStore()
 const { t } = settingStore
 const siteStore = useSiteStore()
 const modalStore = useModalStore()
+const drive = useDriveBackupStore()
+const route = useRoute()
 const router = useRouter()
 const message = useMessage()
+
+onMounted(async () => {
+  const result = settingStore.driveCallback
+  if (!result)
+    return drive.resume()
+  if (!offlineDrive)
+    return
+
+  const query = { ...route.query }
+  delete query.drive
+  await router.replace({ query })
+  if (result === 'connected')
+    await drive.connect('callback')
+  else
+    message.error(t(...driveProblems[result === 'denied' ? 'auth' : 'network']))
+})
 
 onBeforeRouteUpdate(async (to, from) => {
   if (to.name !== from.name && ['setting', 'edit-bookmarks', 'bookmark-import'].includes(String(to.name))) {

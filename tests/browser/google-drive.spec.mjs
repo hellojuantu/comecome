@@ -624,12 +624,15 @@ test('a replaced Drive file pauses sync and preserves both catalogs until the us
 })
 
 persistentTest.describe('persistent Drive backup', () => {
+  const connectRequest = /\/api\/drive\/connect(?:\?|$)/
+
   async function authorizeDevice(context) {
     const device = { authorized: false, consents: 0, tokens: 0 }
-    await context.route('**/api/drive/connect', (route) => {
+    await context.route(connectRequest, (route) => {
       device.authorized = true
       device.consents++
-      return route.fulfill({ contentType: 'text/html', body: '<script>location.replace("/setting?drive=connected")</script>' })
+      const path = new URL(route.request().url()).searchParams.get('return') === 'home' ? '/' : '/setting'
+      return route.fulfill({ contentType: 'text/html', body: `<script>location.replace("${path}?drive=connected")</script>` })
     })
     await context.route('**/api/drive/token', (route) => {
       expect(route.request().method()).toBe('POST')
@@ -646,7 +649,7 @@ persistentTest.describe('persistent Drive backup', () => {
     return device
   }
 
-  persistentTest('Drive authorization starts only on click and returns to the homepage', async ({ page, context, driveOrigin }) => {
+  persistentTest('Drive authorization starts only on click and returns directly to the homepage', async ({ page, context, driveOrigin }) => {
     await stubDrive(context)
     const device = await authorizeDevice(context)
     await page.goto(driveOrigin)
@@ -654,9 +657,15 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect(connect).toBeVisible()
     expect(device.consents).toBe(0)
     expect(device.tokens).toBe(0)
+    const pages = []
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame())
+        pages.push(new URL(frame.url()).pathname)
+    })
     await connect.click()
     await expect(driveButton(page, 'Synced')).toBeVisible()
     await expect(page).toHaveURL(`${driveOrigin}/`)
+    expect(pages).not.toContain('/setting')
     expect(device.consents).toBe(1)
     await page.reload()
     await expect(driveButton(page, 'Synced')).toBeVisible()
@@ -809,8 +818,8 @@ persistentTest.describe('persistent Drive backup', () => {
 
     // Leave this tab at consent while the other tab changes the sync setting.
     await page.route('**/api/drive/token', route => route.fulfill({ status: 401, json: {} }), { times: 1 })
-    await page.route('**/api/drive/connect', route => route.fulfill({
-      contentType: 'text/html', body: '<a href="/api/drive/connect">Complete authorization</a>',
+    await page.route(connectRequest, route => route.fulfill({
+      contentType: 'text/html', body: `<a href="${route.request().url()}">Complete authorization</a>`,
     }), { times: 1 })
     await (await openRecoveryAction(page)).click()
     const finish = page.getByRole('link', { name: 'Complete authorization' })
@@ -820,9 +829,8 @@ persistentTest.describe('persistent Drive backup', () => {
     const requests = drive.requests
 
     await finish.click()
-    await expect(driveButton(page, 'Disconnect')).toBeVisible()
-    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
     await expect(driveButton(page, 'Sync paused')).toBeVisible()
+    await expect(page).toHaveURL(`${driveOrigin}/`)
     const resume = await openRecoveryAction(page)
     expect((await readBrowserState(page)).driveStatus).toBe('paused')
     expect(drive.requests).toBe(requests)
@@ -1028,7 +1036,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await expect(disconnect).toHaveAttribute('title', pause)
 
     device.authorized = false
-    await context.route('**/api/drive/connect', route => route.fulfill({
+    await context.route(connectRequest, route => route.fulfill({
       contentType: 'text/html',
       body: '<script>location.replace("/setting?drive=denied")</script>',
     }), { times: 1 })

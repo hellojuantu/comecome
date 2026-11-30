@@ -1,38 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useMessage } from 'naive-ui'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import ConfirmationDialog from './ConfirmationDialog.vue'
 import PreferenceActionRow from './PreferenceActionRow.vue'
 import { useSettingStore } from '@/stores/setting'
 import { useDriveBackupStore } from '@/stores/drive-backup'
-import { driveConfigured, offlineDrive } from '@/utils/google-drive'
+import { driveConfigured } from '@/utils/google-drive'
 
 const settings = useSettingStore()
 const { t } = settings
 const drive = useDriveBackupStore()
-const message = useMessage()
-const router = useRouter()
-const route = useRoute()
-
-onMounted(async () => {
-  const result = settings.driveCallback
-  if (!offlineDrive || !result)
-    return
-  const query = { ...route.query }
-  delete query.drive
-  await router.replace({ query })
-  const callbackPath = route.fullPath
-  if (result === 'connected') {
-    const destination = await drive.connect('callback')
-    if (destination === 'home' && route.fullPath === callbackPath)
-      await router.replace({ name: 'home' })
-  }
-  else {
-    message.error(t(...driveProblems[result === 'denied' ? 'auth' : 'network']))
-  }
-})
 
 const confirmingDisconnect = ref(false)
 const disconnecting = ref(false)
