@@ -6,7 +6,7 @@ import { createBackupSnapshot, readDriveFile, readDriveSnapshot, serializeDriveS
 import { normalizeSettings } from '@/domain/settings'
 import { mergeBackups } from '@/domain/sync-merge'
 import type { DriveToken } from '@/utils/google-drive'
-import { DriveError, authorizeDrive, beginDriveAuthorization, createDriveBackup, endDriveSession, offlineDrive, readDriveBackup, refreshDriveToken, saveDriveBackup, takeDriveAuthorizationIntent } from '@/utils/google-drive'
+import { DriveError, authorizeDrive, beginDriveAuthorization, createDriveBackup, endDriveSession, offlineDrive, readDriveBackup, refreshDriveToken, saveDriveBackup, takeDriveAuthorization } from '@/utils/google-drive'
 
 export type DriveProblem = Exclude<DriveError['code'], 'conflict'> | 'storage' | 'busy' | 'file-changed'
 type Phase = 'paused' | 'disconnected' | 'connecting' | 'connected' | 'saving' | 'retry' | 'reconnect'
@@ -41,7 +41,7 @@ function driveProblem(error: unknown): DriveProblem {
 
 export const useDriveBackupStore = defineStore('drive-backup', () => {
   const saved = useSavedStateStore()
-  let redirectIntent = offlineDrive ? takeDriveAuthorizationIntent() : null
+  let pendingAuthorization = offlineDrive ? takeDriveAuthorization() : null
   const phase = ref<Phase>('disconnected')
   const problem = ref<DriveProblem>()
   const lastSaved = computed(() => {
@@ -235,7 +235,7 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     }
   }
 
-  async function connect(mode: 'interactive' | 'automatic' | 'callback' = 'interactive') {
+  async function connect(mode: 'interactive' | 'automatic' | 'callback' = 'interactive', { fromHome = false } = {}) {
     if (session)
       return sync(true)
     if (phase.value === 'connecting')
@@ -243,8 +243,9 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
     const cached = tokenIsCurrent(pausedToken) ? pausedToken : undefined
     if (mode === 'automatic' && !offlineDrive && !cached)
       return
-    const intent = mode === 'callback' ? redirectIntent : saved.driveIntent
-    redirectIntent = null
+    const authorization = mode === 'callback' ? pendingAuthorization : null
+    const intent = mode === 'callback' ? authorization?.intent : saved.driveIntent
+    pendingAuthorization = null
     if (!intent || (mode === 'callback' && intent !== saved.driveIntent))
       return
     const attempt = ++generation
@@ -272,12 +273,13 @@ export const useDriveBackupStore = defineStore('drive-backup', () => {
         tabs?.postMessage('connection-changed')
       session = { token, queued: false, pull: false }
       await sync(true)
+      return authorization?.fromHome ? 'home' : undefined
     }
     catch (error) {
       if (generation !== attempt)
         return
       if (offlineDrive && mode === 'interactive' && error instanceof DriveError && error.code === 'auth') {
-        beginDriveAuthorization(intent)
+        beginDriveAuthorization(intent, fromHome)
         return
       }
       fail(driveProblem(error))

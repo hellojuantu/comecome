@@ -9,7 +9,8 @@ test('the Drive popover points at the center of the cloud icon on narrow and wid
     await page.goto('/')
     const status = page.getByRole('button', { name: 'Sync paused' })
     await status.click()
-    const arrow = page.locator('.n-popover-arrow')
+    const panel = page.getByRole('group', { name: 'Google Drive', exact: true })
+    const arrow = page.locator('.n-popover').filter({ has: panel }).locator('.n-popover-arrow')
     await expect(arrow).toBeVisible()
     await expect.poll(async () => {
       const icon = await status.locator('[aria-hidden="true"]').boundingBox()

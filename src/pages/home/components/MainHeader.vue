@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { NPopover } from 'naive-ui'
+import { NPopover, NTooltip } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import { useDriveBackupStore } from '@/stores/drive-backup'
@@ -11,6 +11,7 @@ const settingStore = useSettingStore()
 const { t } = settingStore
 const drive = useDriveBackupStore()
 const showDetails = ref(false)
+const showTooltip = ref(false)
 const statusButton = ref<HTMLButtonElement>()
 const connectLabel = computed(() => t('连接 Google Drive', 'Connect Google Drive'))
 onMounted(() => {
@@ -28,14 +29,34 @@ const status = computed(() => {
     default: return settingStore.driveUsed ? t('同步已暂停', 'Sync paused') : ''
   }
 })
-const hoverStatus = computed(() => drive.problem ? `${status.value} · ${t(...driveProblems[drive.problem])}` : status.value)
+const cloudLabel = computed(() => status.value || connectLabel.value)
+const problemText = computed(() => drive.problem ? t(...driveProblems[drive.problem]) : undefined)
+const hoverStatus = computed(() => problemText.value ? `${cloudLabel.value} · ${problemText.value}` : cloudLabel.value)
+
+function showPointerTooltip(event: PointerEvent) {
+  if (event.pointerType === 'mouse' || event.pointerType === 'pen')
+    showTooltip.value = true
+}
+
+function showFocusTooltip(event: FocusEvent) {
+  if (event.currentTarget instanceof HTMLElement && event.currentTarget.matches(':focus-visible'))
+    showTooltip.value = true
+}
+
+function handleCloudClick() {
+  showTooltip.value = false
+  if (!status.value)
+    return drive.connect('interactive', { fromHome: true })
+}
+
 function closeDetails() {
   showDetails.value = false
   statusButton.value?.focus()
+  showTooltip.value = false
 }
 function reconnect() {
   closeDetails()
-  return drive.connect()
+  return drive.connect('interactive', { fromHome: true })
 }
 const syncAction = computed(() => {
   if (drive.phase === 'connected')
@@ -53,38 +74,48 @@ const syncAction = computed(() => {
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <button v-if="!settingStore.isSetting && driveConfigured && !status" type="button" class="backup-status" :aria-label="connectLabel" :title="connectLabel" @click="drive.connect()">
-      <span i-carbon:cloud aria-hidden="true" />
-    </button>
-    <NPopover v-else-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
+    <NTooltip
+      v-if="!settingStore.isSetting && (driveConfigured || status)" :show="showTooltip && (!showDetails || !syncAction)" trigger="manual"
+      placement="bottom-end" arrow-point-to-center style="max-width: min(18rem, calc(100vw - 24px));"
+    >
       <template #trigger>
-        <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
-          <svg v-if="drive.phase === 'connected'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
-            <path d="m9 12.5 2.1 2.1 4.2-4.2" />
-          </svg>
-          <svg v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
-            <circle v-if="drive.phase === 'connecting'" class="drive-spinner" cx="12" cy="13" r="2.75" pathLength="100" stroke-dasharray="72 28" />
-            <path v-else class="drive-upload-arrow" d="M12 16v-5m-2.5 2.5L12 11l2.5 2.5" />
-          </svg>
-          <span v-else i-carbon:cloud-offline class="drive-offline-icon" aria-hidden="true" />
-        </button>
+        <NPopover v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
+          <template #trigger>
+            <button
+              ref="statusButton" type="button" class="backup-status" :aria-label="cloudLabel" :aria-description="problemText"
+              :aria-expanded="syncAction ? showDetails : undefined" @click="handleCloudClick" @keydown.esc="closeDetails"
+              @pointerenter="showPointerTooltip" @pointerleave="showTooltip = false" @focus="showFocusTooltip" @blur="showTooltip = false"
+            >
+              <span v-if="!status" i-carbon:cloud aria-hidden="true" />
+              <svg v-else-if="drive.phase === 'connected'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
+                <path d="m9 12.5 2.1 2.1 4.2-4.2" />
+              </svg>
+              <svg v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
+                <circle v-if="drive.phase === 'connecting'" class="drive-spinner" cx="12" cy="13" r="2.75" pathLength="100" stroke-dasharray="72 28" />
+                <path v-else class="drive-upload-arrow" d="M12 16v-5m-2.5 2.5L12 11l2.5 2.5" />
+              </svg>
+              <span v-else i-carbon:cloud-offline class="drive-offline-icon" aria-hidden="true" />
+            </button>
+          </template>
+          <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
+            <strong>Google Drive</strong>
+            <div v-if="drive.lastSaved" class="backup-updated">
+              <span>{{ t(...lastCloudUpdateLabel) }}</span>
+              <time :datetime="drive.lastSaved.toISOString()">
+                {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'short', timeStyle: 'short' }) }}
+              </time>
+            </div>
+            <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
+            <button v-if="syncAction" type="button" @click="syncAction.run()">
+              {{ syncAction.label }}
+            </button>
+          </div>
+        </NPopover>
       </template>
-      <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
-        <strong>Google Drive</strong>
-        <div v-if="drive.lastSaved" class="backup-updated">
-          <span>{{ t(...lastCloudUpdateLabel) }}</span>
-          <time :datetime="drive.lastSaved.toISOString()">
-            {{ drive.lastSaved.toLocaleString(settingStore.locale, { dateStyle: 'short', timeStyle: 'short' }) }}
-          </time>
-        </div>
-        <span v-else-if="drive.phase === 'connected'">{{ t('已与 Google Drive 同步。', 'Up to date') }}</span>
-        <button v-if="syncAction" type="button" @click="syncAction.run()">
-          {{ syncAction.label }}
-        </button>
-      </div>
-    </NPopover>
+      <span role="tooltip">{{ hoverStatus }}</span>
+    </NTooltip>
     <RouterLink
       class="settings-link"
       :to="settingStore.isSetting ? '/' : '/setting'"

@@ -23,10 +23,15 @@ onMounted(async () => {
   const query = { ...route.query }
   delete query.drive
   await router.replace({ query })
-  if (result === 'connected')
-    await drive.connect('callback')
-  else
+  const callbackPath = route.fullPath
+  if (result === 'connected') {
+    const destination = await drive.connect('callback')
+    if (destination === 'home' && route.fullPath === callbackPath)
+      await router.replace({ name: 'home' })
+  }
+  else {
     message.error(t(...driveProblems[result === 'denied' ? 'auth' : 'network']))
+  }
 })
 
 const confirmingDisconnect = ref(false)

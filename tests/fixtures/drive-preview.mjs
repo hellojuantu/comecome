@@ -121,9 +121,8 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
   }
   else {
     await status.hover()
-    const title = await status.getAttribute('title')
-    expect(title).toContain(state)
-    await capture('home', `Home. Hover text: ${title}`)
+    await expect(page.getByRole('tooltip')).toHaveText(state)
+    await capture('home', 'Hover over the cloud icon to see the status.')
     await status.click()
   }
   const panel = page.getByRole('group', { name: 'Google Drive', exact: true })
@@ -155,7 +154,7 @@ async function captureScenario(browser, origin, viewport, paused, output, figure
     expect(receipt.driveRevision.id).toBe(drive.fileId)
     drive.fileId = 'replacement-fixture'
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(status).toHaveAttribute('title', /find the previous sync file in Google Drive/)
+    await expect(status).toHaveAccessibleDescription(/find the previous sync file in Google Drive/)
     await status.click()
     await panel.getByRole('button', { name: 'Resume syncing', exact: true }).click()
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
@@ -177,11 +176,15 @@ async function openSettings(page) {
 }
 
 async function captureStatus(browser, origin, viewport, state, output, figures) {
-  const { page } = await openScenario(browser, origin, viewport, state)
+  const { page, status, touch } = await openScenario(browser, origin, viewport, state)
   const prefix = `${viewport.width}-${state}`
   const label = `${viewport.width}px · ${statusLabels[state]}`
   const home = `${prefix}-home.png`
   await page.locator('.daily-bookmark img').evaluate(image => image.decode())
+  if (!touch) {
+    await status.hover()
+    await expect(page.getByRole('tooltip')).toContainText(statusLabels[state])
+  }
   await page.screenshot({ path: join(output, home), animations: 'disabled' })
   figures.push({ file: home, caption: `${label} · Home cloud icon.` })
   if (state === 'checking' || state === 'syncing') {

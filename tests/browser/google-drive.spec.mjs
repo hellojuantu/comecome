@@ -104,6 +104,25 @@ async function saveBookmarkFromHome(page, name = 'Local notes', url = 'https://s
   await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
 }
 
+test('the unconnected cloud shows a tooltip on hover and keyboard focus', async ({ page, driveOrigin }) => {
+  await page.goto(driveOrigin)
+  const cloud = driveButton(page, 'Connect Google Drive')
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toBeHidden()
+  await cloud.hover()
+  await expect(tooltip).toHaveText('Connect Google Drive')
+  await page.mouse.move(0, 0)
+  await expect(tooltip).toBeHidden()
+
+  await page.getByRole('link', { name: 'C2Tab', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(cloud).toBeFocused()
+  await expect(tooltip).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(tooltip).toBeHidden()
+  await expect(cloud).toBeFocused()
+})
+
 test.describe('mobile Drive', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 680 } })
 
@@ -120,6 +139,7 @@ test.describe('mobile Drive', () => {
 
     await connect.tap()
     await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(page.getByRole('tooltip')).toBeHidden()
     expect(await page.evaluate(() => window.driveConsent)).toEqual({ clientId, scope, includeGranted: false })
   })
 })
@@ -246,8 +266,9 @@ test('an unsuccessful first sync offers retry without an invented cloud timestam
   await page.getByRole('link', { name: 'Back to home', exact: true }).click()
   const status = driveButton(page, 'Sync failed')
   await status.hover()
-  await expect(status).toHaveAttribute('title', /Could not reach Google Drive/)
+  await expect(page.getByRole('tooltip')).toContainText('Could not reach Google Drive.')
   const retry = await openRecoveryAction(page, 'Sync failed')
+  await expect(page.getByRole('tooltip')).toBeHidden()
   const details = page.getByRole('group', { name: 'Google Drive', exact: true })
   await expect(details.locator('time')).toHaveCount(0)
   await expect(details.getByText('Last cloud update')).toHaveCount(0)
@@ -317,7 +338,8 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   await page.getByRole('link', { name: 'Back', exact: true }).click()
   const indicator = page.getByRole('button', { name: 'Synced', exact: true })
   await expect(indicator).toHaveText('')
-  await expect(indicator).toHaveAttribute('title', 'Synced')
+  await indicator.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Synced')
   await indicator.focus()
   await indicator.press('Enter')
   await expect(page.getByRole('group', { name: 'Google Drive' }).locator('time')).toHaveAttribute('datetime', /^\d{4}-/)
@@ -328,7 +350,7 @@ test('Drive distinguishes a live session, a returning browser and an explicit di
   const paused = other.getByRole('button', { name: 'Sync paused' })
   await expect(paused).toHaveText('')
   await paused.hover()
-  await expect(paused).toHaveAttribute('title', 'Sync paused')
+  await expect(other.getByRole('tooltip')).toHaveText('Sync paused')
   await expect(await openRecoveryAction(other)).toBeVisible()
   const details = other.getByRole('group', { name: 'Google Drive', exact: true })
   await expect(details.locator('time')).toHaveAttribute('datetime', drive.modifiedDate)
@@ -624,7 +646,7 @@ persistentTest.describe('persistent Drive backup', () => {
     return device
   }
 
-  persistentTest('the home cloud icon starts the OAuth redirect only when clicked', async ({ page, context, driveOrigin }) => {
+  persistentTest('Drive authorization starts only on click and returns to the homepage', async ({ page, context, driveOrigin }) => {
     await stubDrive(context)
     const device = await authorizeDevice(context)
     await page.goto(driveOrigin)
@@ -633,12 +655,12 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(device.consents).toBe(0)
     expect(device.tokens).toBe(0)
     await connect.click()
-    await expect(driveButton(page, 'Disconnect')).toBeEnabled()
-    await expect(page).toHaveURL(`${driveOrigin}/setting`)
-    expect(device.consents).toBe(1)
-
-    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
     await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(page).toHaveURL(`${driveOrigin}/`)
+    expect(device.consents).toBe(1)
+    await page.reload()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    expect(device.consents).toBe(1)
   })
 
   persistentTest('busy sync animates the home cloud and explains why disconnect is disabled', async ({ page, context, driveOrigin }) => {
@@ -919,7 +941,7 @@ persistentTest.describe('persistent Drive backup', () => {
     await page.goto(driveOrigin)
     const paused = page.getByRole('button', { name: 'Sync paused' })
     await expect(paused).toHaveText('')
-    await expect(paused).toHaveAttribute('title', /Google Drive authorization is required/)
+    await expect(paused).toHaveAccessibleDescription(/Google Drive authorization is required/)
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
     await page.getByLabel('Theme palette').selectOption('EarlySpring')
     expect(drive.uploads).toEqual(['POST'])
@@ -949,7 +971,7 @@ persistentTest.describe('persistent Drive backup', () => {
     const local = (await readBrowserState(page)).settings
     drive.backup = null
     await page.reload()
-    await expect(driveButton(page, 'Sync paused')).toHaveAttribute('title', /C2Tab couldn’t find the previous sync file/)
+    await expect(driveButton(page, 'Sync paused')).toHaveAccessibleDescription(/C2Tab couldn’t find the previous sync file/)
     await openRecoveryAction(page)
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('link', { name: 'Settings', exact: true }).click()
@@ -1019,11 +1041,13 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(drive.uploads).toEqual(writesBeforePause)
 
     await recoverFromSettings(page)
-    await expect(disconnect).toBeEnabled()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(page).toHaveURL(`${driveOrigin}/`)
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
     expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])
     expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
     await expect(disconnect).toHaveAttribute('title', /^Last cloud update ·/)
   })
 })
