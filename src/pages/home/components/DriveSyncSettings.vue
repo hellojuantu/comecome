@@ -31,6 +31,15 @@ onMounted(async () => {
 
 const confirmingDisconnect = ref(false)
 const disconnecting = ref(false)
+const busyLabel = computed(() => {
+  if (disconnecting.value)
+    return t('正在断开…', 'Disconnecting…')
+  if (drive.phase === 'connecting')
+    return settings.driveUsed ? t('正在检查…', 'Checking…') : t('正在连接…', 'Connecting…')
+  if (drive.phase === 'saving')
+    return t('正在同步…', 'Syncing…')
+  return undefined
+})
 
 function confirmDisconnect(event: MouseEvent) {
   if (event.currentTarget instanceof HTMLButtonElement)
@@ -63,15 +72,15 @@ const syncStatus = computed(() => {
 </script>
 
 <template>
-  <PreferenceActionRow :label="t('Google Drive 同步', 'Google Drive sync')">
-    <button v-if="settings.driveUsed" type="button" :disabled="drive.phase === 'connecting' || drive.phase === 'saving'" :title="syncStatus" @click="confirmDisconnect">
-      {{ t('断开', 'Disconnect') }}
+  <PreferenceActionRow :label="t('Google Drive 同步', 'Google Drive sync')" aria-live="polite">
+    <button v-if="settings.driveUsed" type="button" :disabled="!!busyLabel" :title="syncStatus" @click="confirmDisconnect">
+      {{ busyLabel ?? t('断开', 'Disconnect') }}
     </button>
     <button v-else-if="!driveConfigured" type="button" disabled :title="t(...driveProblems.config)">
       {{ t('未配置', 'Unavailable') }}
     </button>
-    <button v-else type="button" :disabled="drive.phase === 'connecting'" :title="syncStatus" @click="drive.connect()">
-      {{ drive.phase === 'connecting' ? t('正在连接…', 'Connecting…') : t('连接', 'Connect') }}
+    <button v-else type="button" :disabled="!!busyLabel" :title="syncStatus" @click="drive.connect()">
+      {{ busyLabel ?? t('连接', 'Connect') }}
     </button>
   </PreferenceActionRow>
   <ConfirmationDialog

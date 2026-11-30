@@ -5,12 +5,14 @@ import { RouterLink } from 'vue-router'
 import { driveProblems, lastCloudUpdateLabel } from '../drive-messages'
 import { useDriveBackupStore } from '@/stores/drive-backup'
 import { useSettingStore } from '@/stores/setting'
+import { driveConfigured } from '@/utils/google-drive'
 
 const settingStore = useSettingStore()
 const { t } = settingStore
 const drive = useDriveBackupStore()
 const showDetails = ref(false)
 const statusButton = ref<HTMLButtonElement>()
+const connectLabel = computed(() => t('连接 Google Drive', 'Connect Google Drive'))
 onMounted(() => {
   if (!settingStore.driveCallback)
     drive.resume()
@@ -51,15 +53,22 @@ const syncAction = computed(() => {
     <RouterLink class="brand-link" to="/" aria-label="C2Tab">
       <img src="/svg/logo.svg" width="32" height="22" alt="">
     </RouterLink>
-    <NPopover v-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
+    <button v-if="!settingStore.isSetting && driveConfigured && !status" type="button" class="backup-status" :aria-label="connectLabel" :title="connectLabel" @click="drive.connect()">
+      <span i-carbon:cloud aria-hidden="true" />
+    </button>
+    <NPopover v-else-if="!settingStore.isSetting && status" v-model:show="showDetails" :to="false" :disabled="!syncAction" trigger="click" placement="bottom-end" arrow-point-to-center>
       <template #trigger>
         <button ref="statusButton" type="button" class="backup-status" :aria-label="status" :title="hoverStatus" :aria-expanded="showDetails" @keydown.esc="showDetails = false">
-          <svg v-if="drive.phase === 'connected'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg v-if="drive.phase === 'connected'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
             <path d="m9 12.5 2.1 2.1 4.2-4.2" />
           </svg>
-          <span v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" i-carbon:cloud-upload aria-hidden="true" />
-          <span v-else i-carbon:cloud-offline aria-hidden="true" />
+          <svg v-else-if="drive.phase === 'connecting' || drive.phase === 'saving'" class="drive-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 19a5 5 0 0 1-.6-10 7 7 0 0 1 13.4 1.7A4.2 4.2 0 0 1 18 19Z" />
+            <circle v-if="drive.phase === 'connecting'" class="drive-spinner" cx="12" cy="13" r="2.75" pathLength="100" stroke-dasharray="72 28" />
+            <path v-else class="drive-upload-arrow" d="M12 16v-5m-2.5 2.5L12 11l2.5 2.5" />
+          </svg>
+          <span v-else i-carbon:cloud-offline class="drive-offline-icon" aria-hidden="true" />
         </button>
       </template>
       <div class="backup-detail" role="group" aria-label="Google Drive" @keydown.esc="closeDetails">
@@ -102,7 +111,23 @@ const syncAction = computed(() => {
   cursor: pointer;
 }
 .backup-status span { font-size: 17px; }
+.drive-status-icon { width: 22px; height: 22px; }
+.backup-status .drive-offline-icon { font-size: 19px; }
 .backup-status:hover { color: var(--text-c); }
+.backup-status:focus-visible { border-radius: 9px; background: var(--site-hover-c); }
+@media (prefers-reduced-motion: no-preference) {
+  .drive-spinner { transform-box: fill-box; transform-origin: center; animation: drive-spin .9s linear infinite; }
+  .drive-upload-arrow { animation: drive-upload 1.1s ease-in-out infinite; }
+}
+@keyframes drive-spin {
+  to { transform: rotate(1turn); }
+}
+@keyframes drive-upload {
+  50% { transform: translateY(-1.5px); }
+}
+@media (pointer: coarse) {
+  .backup-status { min-width: 44px; min-height: 44px; }
+}
 .backup-detail { display: grid; gap: 4px; max-width: calc(100vw - 3rem); }
 .backup-updated { display: flex; align-items: baseline; gap: .4em; white-space: nowrap; }
 .backup-detail > button {

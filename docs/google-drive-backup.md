@@ -1,6 +1,6 @@
 # Google Drive sync
 
-In **Preferences → Sync and backups**, choose **Connect** beside **Google Drive sync**. Use the same Google account on each device and authorize C2Tab when Google asks. Your browser sends bookmark and preference changes directly to one JSON file in C2Tab's private Drive app folder. Edits and deletions can reach every device connected to the file.
+Select the cloud icon on the home page to connect Google Drive. You can also choose **Connect** beside **Google Drive sync** under **Preferences → Sync and backups**. Use the same Google account on each device and authorize C2Tab when Google asks. Your browser sends bookmark and preference changes directly to one JSON file in C2Tab's private Drive app folder. Edits and deletions can reach every device connected to the file.
 
 ## How edits sync
 

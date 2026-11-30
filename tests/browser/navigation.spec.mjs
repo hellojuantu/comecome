@@ -456,7 +456,6 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
   const catalog = [{ id: 1, name: 'Personal', groupList: [{ id: 2, name: 'Reading', siteList: [bookmark] }] }]
   const serveDestination = route => route.fulfill({ contentType: 'text/html', body: '<title>Destination</title>' })
   await context.route(destination, serveDestination)
-  await context.route('https://chatgpt.com/**', serveDestination)
 
   await page.goto('/setting')
   await importBackup(page, { version: 2, data: catalog, settings: {} })
@@ -472,10 +471,9 @@ test('restored bookmark URLs open consistently and survive renaming', async ({ p
   const search = page.getByRole('combobox', { name: 'Ask ChatGPT' })
   const result = page.getByRole('listbox').getByRole('option').filter({ hasText: 'Notes' })
   await page.goto('/')
-  await search.fill('Explain @Not')
+  await search.fill('@Not')
   await result.click()
-  await search.press('Enter')
-  await expect(page).toHaveURL(url => url.origin === 'https://chatgpt.com' && url.searchParams.get('q') === `Explain [Notes](${destination})`)
+  await expect(page).toHaveURL(destination)
 
   await page.goto('/setting/bookmarks')
   await page.getByRole('button', { name: 'Notes', exact: true }).click()
