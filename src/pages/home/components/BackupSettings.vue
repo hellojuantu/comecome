@@ -4,7 +4,7 @@ import { syncChangeNotice } from '../drive-messages'
 import DriveSyncSettings from './DriveSyncSettings.vue'
 import ConfirmationDialog from './ConfirmationDialog.vue'
 import PreferenceActionRow from './PreferenceActionRow.vue'
-import { readBackup, writeBackup } from '@/domain/backup'
+import { readBackup } from '@/domain/backup'
 import type { Backup } from '@/domain/backup'
 import { useSettingStore } from '@/stores/setting'
 import { useSiteStore } from '@/stores/site'
@@ -41,7 +41,7 @@ async function restore() {
 async function exportFile() {
   let json: string
   try {
-    json = writeBackup(await siteStore.readSavedBackup())
+    json = await siteStore.exportSavedBackup()
   }
   catch {
     status.value = t('无法读取保存的书签和设置。', 'Your saved bookmarks and preferences could not be read.')

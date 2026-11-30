@@ -3,6 +3,7 @@
 | Rule | Check |
 | --- | --- |
 | Read and write saved state through the site or settings store. Seed browser tests through `tests/browser/support/browser-state.mjs`. | `npm run lint` reserves IndexedDB access for the app and test modules that own it. It rejects `localStorage` in both. |
+| Encode v2 browser settings and backup files through `domain/backup.ts`. Export saved JSON through `siteStore.exportSavedBackup()`. | `npm run check:architecture` checks the encoders. `navigation.spec.mjs` verifies both the saved settings and the downloaded file for implicit defaults and a deliberately empty catalog. |
 | Start temporary HTTP servers through `tests/support/http-server.mjs`. | `npm run lint` checks server imports. `npm run check:static-site` verifies that the server closes open connections at shutdown. |
 | Render dropdowns with `AppSelect.vue`. Preserve native keyboard focus and touch targets. | `npm run check:architecture` enforces the dropdown boundary. `npm run check:browser` checks touch sizing, focus and keyboard operation. |
 | Always show the home banner, open links in the current tab, and render Google autocomplete suggestions as plain text. | `npm run check:architecture` checks preference normalization. Browser tests exercise old settings values and check the Preferences screen. |

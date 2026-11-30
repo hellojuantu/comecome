@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
-import { createBackupSnapshot, prepareSyncCatalog, readDriveSnapshot, serializeDriveSnapshot, writeDriveFile } from '../src/domain/backup.ts'
+import { createBackupSnapshot, prepareSyncCatalog, readBackup, readDriveSnapshot, serializeDriveSnapshot, writeBackup, writeDriveFile, writeStoredSettings } from '../src/domain/backup.ts'
 import { normalizeSettings } from '../src/domain/settings.ts'
 import { addCategory, addGroup, addSite, deleteSite, readSiteTree, updateSite } from '../src/domain/site-tree.ts'
 
@@ -121,11 +121,18 @@ const reorderedKeys = JSON.parse(JSON.stringify(sync), (_, value) => {
 })
 assert.equal(serializeDriveSnapshot(reorderedKeys), serializeDriveSnapshot(sync))
 assert.deepEqual(readDriveSnapshot(serializeDriveSnapshot(sync)), sync)
-assert.equal(JSON.parse(serializeDriveSnapshot(sync)).settings.catalogSource, 'custom')
 assert.equal(prepareSyncCatalog(sync.data), sync.data)
 assert.notEqual(prepareSyncCatalog(inputCatalog)[0].groupList[0].siteList[1].id, syncedSites[1].id)
 
-const emptyDrive = createBackupSnapshot(undefined, normalizeSettings())
-assert.equal(JSON.parse(writeDriveFile(emptyDrive, {})).settings.catalogSource, 'global')
-assert.equal(JSON.parse(writeDriveFile(sync, {})).settings.catalogSource, 'custom')
-assert.deepEqual(readDriveSnapshot(writeDriveFile(sync, {})), sync)
+for (const data of [undefined, [], sync.data]) {
+  const snapshot = createBackupSnapshot(data, sync.settings)
+  const hasCatalog = snapshot.data !== null
+  const expected = { ...snapshot.settings, catalogSource: hasCatalog ? 'custom' : 'global' }
+  const manual = writeBackup(snapshot)
+  const drive = writeDriveFile(snapshot, {})
+  assert.deepEqual(JSON.parse(writeStoredSettings(snapshot.settings, hasCatalog)), expected)
+  for (const json of [manual, drive, serializeDriveSnapshot(snapshot)])
+    assert.deepEqual(JSON.parse(json).settings, expected)
+  assert.deepEqual(readBackup(manual), snapshot)
+  assert.deepEqual(readDriveSnapshot(drive), snapshot)
+}
