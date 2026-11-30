@@ -292,6 +292,21 @@ async function importBackup(page, backup) {
   })
 }
 
+test('version 2 browser writes and exports derive the source from the saved catalog', async ({ page }) => {
+  await page.goto('/setting')
+  await page.getByLabel('Theme palette').selectOption('VastOcean')
+  const savedSettings = async () => JSON.parse((await readBrowserState(page)).settings)
+  await expect.poll(savedSettings).toMatchObject({ theme: 'VastOcean', catalogSource: 'global' })
+  expect(await exportBackup(page)).toMatchObject({ version: 2, data: null, settings: { catalogSource: 'global' } })
+
+  const empty = { version: 2, data: [], settings: { theme: 'VastOcean', catalogSource: 'global' } }
+  await importBackup(page, empty)
+  await page.getByRole('dialog', { name: 'Restore backup?' }).getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Backup restored.')
+  expect(await savedSettings()).toMatchObject({ theme: 'VastOcean', catalogSource: 'custom' })
+  expect(await exportBackup(page)).toMatchObject({ ...empty, settings: { ...empty.settings, catalogSource: 'custom' } })
+})
+
 test('a valid JSON backup can be retried after the browser fails to save it', async ({ page }) => {
   await page.addInitScript(() => {
     const read = File.prototype.text

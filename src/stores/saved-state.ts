@@ -3,7 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { changeBrowserState, readBrowserState, sameDriveRevision } from './browser-state'
 import type { BrowserState, PendingUpload, StateChange } from './browser-state'
 import type { Backup, BackupFormat } from '@/domain/backup'
-import { backupV2Settings, decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings } from '@/domain/backup'
+import { decodeBackupCatalog, decodeBackupContents, prepareSyncCatalog, readBackupSettings, writeBackup, writeStoredSettings } from '@/domain/backup'
 import type { DriveBackup, DriveIntent } from '@/utils/google-drive'
 import type { Category, Settings, Site } from '@/types'
 import { copyBuiltInCatalog } from '@/domain/preset'
@@ -23,13 +23,9 @@ function storedSettings(raw: string | null): unknown {
   return raw === null ? normalizeSettings() : parseStoredJson<unknown>(raw)
 }
 
-function serializeSettings(settings: Settings, catalog: string | null) {
-  return JSON.stringify(backupV2Settings(settings, catalog !== null))
-}
-
 function snapshotFields(data: Category[] | null, settings: Settings) {
   const catalog = data === null ? null : JSON.stringify(data)
-  return { catalog, settings: serializeSettings(settings, catalog) }
+  return { catalog, settings: writeStoredSettings(settings, data !== null) }
 }
 
 function storedCatalog(raw: string | null): unknown {
@@ -50,8 +46,8 @@ export async function readSavedCatalog() {
   return { catalog: decodeBackupCatalog(storedCatalog(rawRevision)), rawRevision }
 }
 
-export async function readSavedBackup(): Promise<Backup> {
-  return localBackupSnapshot(await readBrowserState(), 'manual')
+export async function exportSavedBackup(): Promise<string> {
+  return writeBackup(localBackupSnapshot(await readBrowserState(), 'manual'))
 }
 
 export function matchesSnapshot(current: BrowserState, expected: BrowserState) {
@@ -149,7 +145,7 @@ export const useSavedStateStore = defineStore('saved-state', () => {
     return write((current) => {
       const settings = readBackupSettings(storedSettings(current.settings))
       const next = normalizeSettings({ ...settings, ...changes })
-      return { result: undefined, next: { ...current, settings: serializeSettings(next, current.catalog) } }
+      return { result: undefined, next: { ...current, settings: writeStoredSettings(next, current.catalog !== null) } }
     })
   }
 

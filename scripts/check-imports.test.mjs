@@ -65,6 +65,16 @@ test('only AppSelect can render a native or Naive UI dropdown', (t) => {
   assert.doesNotMatch(result.stderr, /AppSelect\.vue renders its own dropdown/)
 })
 
+test('only PreferenceActionRow owns the Preferences action layout', (t) => {
+  const result = check(t, {
+    'src/pages/home/components/PreferenceActionRow.vue': '<template><div class="preference-row"><div class="preference-actions" /></div></template>',
+    'src/pages/home/components/DriveSyncSettings.vue': '<template><div class="drive-row preference-row"><h3>Drive</h3></div></template>',
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /DriveSyncSettings\.vue renders its own Preferences action layout\. Use PreferenceActionRow\.vue\./)
+  assert.doesNotMatch(result.stderr, /PreferenceActionRow\.vue renders/)
+})
+
 test('Vite root imports and resource queries respect source boundaries and preset ownership', (t) => {
   const result = check(t, {
     'src/preset.json': '{}',

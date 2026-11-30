@@ -84,8 +84,12 @@ export function readDriveFile(json: string) {
   return { backup: decodeBackup(raw, 'sync'), writes }
 }
 
-export function backupV2Settings(settings: Settings, hasCatalog: boolean) {
+function backupV2Settings(settings: Settings, hasCatalog: boolean) {
   return { ...settings, catalogSource: hasCatalog ? 'custom' : 'global' }
+}
+
+export function writeStoredSettings(settings: Settings, hasCatalog: boolean): string {
+  return JSON.stringify(backupV2Settings(settings, hasCatalog))
 }
 
 function backupV2(backup: Backup) {
