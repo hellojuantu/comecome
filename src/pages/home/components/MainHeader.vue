@@ -46,7 +46,7 @@ function showFocusTooltip(event: FocusEvent) {
 function handleCloudClick() {
   showTooltip.value = false
   if (!status.value)
-    return drive.connect()
+    return drive.connect('interactive', { fromHome: true })
 }
 
 function closeDetails() {
@@ -56,7 +56,7 @@ function closeDetails() {
 }
 function reconnect() {
   closeDetails()
-  return drive.connect()
+  return drive.connect('interactive', { fromHome: true })
 }
 const syncAction = computed(() => {
   if (drive.phase === 'connected')

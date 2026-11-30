@@ -646,7 +646,7 @@ persistentTest.describe('persistent Drive backup', () => {
     return device
   }
 
-  persistentTest('the home cloud icon starts the OAuth redirect only when clicked', async ({ page, context, driveOrigin }) => {
+  persistentTest('Drive authorization starts only on click and returns to the homepage', async ({ page, context, driveOrigin }) => {
     await stubDrive(context)
     const device = await authorizeDevice(context)
     await page.goto(driveOrigin)
@@ -655,12 +655,12 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(device.consents).toBe(0)
     expect(device.tokens).toBe(0)
     await connect.click()
-    await expect(driveButton(page, 'Disconnect')).toBeEnabled()
-    await expect(page).toHaveURL(`${driveOrigin}/setting`)
-    expect(device.consents).toBe(1)
-
-    await page.getByRole('link', { name: 'Back to home', exact: true }).click()
     await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(page).toHaveURL(`${driveOrigin}/`)
+    expect(device.consents).toBe(1)
+    await page.reload()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    expect(device.consents).toBe(1)
   })
 
   persistentTest('busy sync animates the home cloud and explains why disconnect is disabled', async ({ page, context, driveOrigin }) => {
@@ -1041,11 +1041,13 @@ persistentTest.describe('persistent Drive backup', () => {
     expect(drive.uploads).toEqual(writesBeforePause)
 
     await recoverFromSettings(page)
-    await expect(disconnect).toBeEnabled()
+    await expect(driveButton(page, 'Synced')).toBeVisible()
+    await expect(page).toHaveURL(`${driveOrigin}/`)
     await expect.poll(async () => (await readBrowserState(page)).driveRevision?.id).toBe(drive.fileId)
     const titles = drive.backup.data[0].groupList[0].siteList.map(site => site.name)
     expect(titles.sort()).toEqual(['Remote notes', 'Replacement note'])
     expect(JSON.parse((await readBrowserState(page)).catalog)).toEqual(drive.backup.data)
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
     await expect(disconnect).toHaveAttribute('title', /^Last cloud update ·/)
   })
 })
